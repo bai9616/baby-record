@@ -1,0 +1,71 @@
+const S = require("../../utils/store.js");
+
+Page({
+  data: {
+    type: "", stage: "", feedKind: "奶粉", diaperKind: "尿", birthMethod: "顺产",
+    date: "", time: "", kickCount: 0
+  },
+  onLoad(q) {
+    const db = S.load();
+    const now = new Date();
+    this.setData({
+      type: q.type, stage: db.stage,
+      date: S.todayStr(),
+      time: S.pad(now.getHours()) + ":" + S.pad(now.getMinutes())
+    });
+    const titles = {
+      feed: "记录喂奶", sleep: "记录睡眠", diaper: "记录尿布", growth: "记录身高体重",
+      note: "记录里程碑", period: "记录经期", checkup: "记录产检", kick: "数胎动",
+      birth: db.stage === "prep" ? "怀上了！" : "宝宝出生了！"
+    };
+    wx.setNavigationBarTitle({ title: titles[q.type] || "记录" });
+    this.kickStart = Date.now();
+  },
+  setSeg(e) { this.setData({ [e.currentTarget.dataset.k]: e.currentTarget.dataset.v }); },
+  onInput(e) { this.setData({ [e.currentTarget.dataset.k]: e.detail.value }); },
+  kickTap() { this.setData({ kickCount: this.data.kickCount + 1 }); },
+  submit() {
+    const db = S.load(); const d = this.data;
+    const ts = new Date(d.date + "T" + d.time + ":00").getTime();
+    if (d.type === "birth" && db.stage === "prep") {
+      db.due = d.due || ""; db.stage = "preg";
+      db.records.push({ id: S.uid(), type: "note", ts, text: "🎉 怀上了！", note: d.note || "" });
+      S.save(db); wx.navigateBack(); return;
+    }
+    if (d.type === "kick") {
+      const mins = Math.max(1, Math.round((Date.now() - this.kickStart) / 6e4));
+      db.records.push({ id: S.uid(), type: "kick", ts: Date.now(), count: d.kickCount, note: "用时约 " + mins + " 分钟" });
+      S.save(db); wx.navigateBack(); return;
+    }
+    const r = { id: S.uid(), type: d.type, ts, note: d.note || "" };
+    if (d.type === "feed") {
+      r.kind = d.feedKind;
+      r.minutes = +d.minutes || 0; r.ml = +d.ml || 0; r.food = d.food || "";
+    }
+    if (d.type === "sleep") r.minutes = +d.minutes || 0;
+    if (d.type === "diaper") r.kind = d.diaperKind;
+    if (d.type === "growth") {
+      r.height = +d.height || 0; r.weight = +d.weight || 0;
+      if (!r.height && !r.weight) { wx.showToast({ title: "身高体重至少填一个", icon: "none" }); return; }
+    }
+    if (d.type === "checkup") {
+      r.item = d.item || "";
+      r.note = [d.text || "", r.note].filter(Boolean).join("；");
+    }
+    if (d.type === "note") {
+      r.text = (d.text || "").trim();
+      if (!r.text) { wx.showToast({ title: "写点什么吧", icon: "none" }); return; }
+    }
+    if (d.type === "birth") {
+      r.method = d.birthMethod; r.hospital = d.hospital || "";
+      db.baby.birth = d.date;
+      if ((d.babyName || "").trim()) db.baby.name = d.babyName.trim();
+      db.stage = "born";
+      const w = +d.weight || 0, h = +d.height || 0;
+      if (w || h) db.records.push({ id: S.uid(), type: "growth", ts, height: h, weight: w, note: "出生时" });
+    }
+    db.records.push(r);
+    S.save(db);
+    wx.navigateBack();
+  }
+});

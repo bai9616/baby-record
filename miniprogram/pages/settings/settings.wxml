@@ -1,0 +1,33 @@
+<view class="wrap">
+  <view class="card">
+    <view class="card-title">当前阶段</view>
+    <view class="seg">
+      <view class="seg-btn {{stage === 'prep' ? 'on' : ''}}" bindtap="setStage" data-stage="prep">备孕</view>
+      <view class="seg-btn {{stage === 'preg' ? 'on' : ''}}" bindtap="setStage" data-stage="preg">孕期</view>
+      <view class="seg-btn {{stage === 'born' ? 'on' : ''}}" bindtap="setStage" data-stage="born">已出生</view>
+    </view>
+    <view class="field-label">末次月经第一天（备孕推算用）</view>
+    <picker mode="date" value="{{lmp}}" bindchange="onDate" data-k="lmp">
+      <view class="field">{{lmp || '点选日期'}}</view>
+    </picker>
+    <view class="field-label">月经周期天数</view>
+    <input class="field" type="number" value="{{cycle}}" bindinput="onInput" data-k="cycle" />
+    <view class="field-label">预产期（孕期用）</view>
+    <picker mode="date" value="{{due}}" bindchange="onDate" data-k="due">
+      <view class="field">{{due || '点选日期'}}</view>
+    </picker>
+    <view class="field-label">宝宝名字</view>
+    <input class="field" value="{{name}}" placeholder="比如：小满" bindinput="onInput" data-k="name" />
+    <view class="field-label">出生日期</view>
+    <picker mode="date" value="{{birth}}" bindchange="onDate" data-k="birth">
+      <view class="field">{{birth || '点选日期'}}</view>
+    </picker>
+    <view class="primary-btn" bindtap="saveSettings">保存</view>
+  </view>
+  <view class="card">
+    <view class="card-title">数据</view>
+    <view class="row-btn" bindtap="exportData">⬇️ 导出备份（复制到剪贴板）</view>
+    <view class="row-btn" bindtap="importData">⬆️ 从剪贴板导入</view>
+    <view class="hint">所有数据只存在这台手机的微信里，不上传任何服务器。换手机前记得先导出备份。</view>
+  </view>
+</view>

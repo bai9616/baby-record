@@ -1,0 +1,17 @@
+<view class="wrap">
+  <block wx:if="{{groups.length}}">
+    <block wx:for="{{groups}}" wx:key="day" wx:for-item="g">
+      <view class="day-title">{{g.day}}</view>
+      <view class="item" wx:for="{{g.items}}" wx:key="id" bindlongpress="del" data-id="{{item.id}}">
+        <view class="dot" style="background:{{item.color}}">{{item.ico}}</view>
+        <view class="item-body">
+          <view class="item-title">{{item.title}}</view>
+          <view class="item-note" wx:if="{{item.note}}">{{item.note}}</view>
+        </view>
+        <view class="item-time">{{item.time}}</view>
+      </view>
+    </block>
+    <view class="hint" style="text-align:center;margin-top:20rpx;">长按一条记录可以删除</view>
+  </block>
+  <view class="card" wx:else><view class="empty">还没有记录</view></view>
+</view>

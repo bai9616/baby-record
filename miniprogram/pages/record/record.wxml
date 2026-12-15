@@ -1,0 +1,106 @@
+<view class="wrap">
+  <block wx:if="{{type === 'kick'}}">
+    <view class="hint" style="text-align:center;">宝宝每动一次（连续动算一次），点一下大按钮。\n一般 1 小时 ≥3 次、2 小时 ≥6 次为正常。</view>
+    <view bindtap="kickTap"
+      style="width:300rpx;height:300rpx;border-radius:50%;background:#e56b9a;color:#fff;
+             margin:60rpx auto;display:flex;align-items:center;justify-content:center;
+             font-size:44rpx;font-weight:700;">{{kickCount}} 次</view>
+    <view class="primary-btn" bindtap="submit">保存这次胎动</view>
+  </block>
+
+  <block wx:else>
+    <block wx:if="{{type === 'feed'}}">
+      <view class="field-label">类型</view>
+      <view class="seg">
+        <view class="seg-btn {{feedKind === '母乳' ? 'on' : ''}}" bindtap="setSeg" data-k="feedKind" data-v="母乳">母乳</view>
+        <view class="seg-btn {{feedKind === '奶粉' ? 'on' : ''}}" bindtap="setSeg" data-k="feedKind" data-v="奶粉">奶粉</view>
+        <view class="seg-btn {{feedKind === '辅食' ? 'on' : ''}}" bindtap="setSeg" data-k="feedKind" data-v="辅食">辅食</view>
+      </view>
+      <block wx:if="{{feedKind === '母乳'}}">
+        <view class="field-label">时长（分钟）</view>
+        <input class="field" type="number" placeholder="15" bindinput="onInput" data-k="minutes" />
+      </block>
+      <block wx:elif="{{feedKind === '奶粉'}}">
+        <view class="field-label">奶量（ml）</view>
+        <input class="field" type="number" placeholder="120" bindinput="onInput" data-k="ml" />
+      </block>
+      <block wx:else>
+        <view class="field-label">吃了什么</view>
+        <input class="field" placeholder="比如：米粉、南瓜泥" bindinput="onInput" data-k="food" />
+      </block>
+    </block>
+
+    <block wx:if="{{type === 'sleep'}}">
+      <view class="field-label">睡了多久（分钟）</view>
+      <input class="field" type="number" placeholder="90" bindinput="onInput" data-k="minutes" />
+    </block>
+
+    <block wx:if="{{type === 'diaper'}}">
+      <view class="field-label">情况</view>
+      <view class="seg">
+        <view class="seg-btn {{diaperKind === '尿' ? 'on' : ''}}" bindtap="setSeg" data-k="diaperKind" data-v="尿">尿</view>
+        <view class="seg-btn {{diaperKind === '便' ? 'on' : ''}}" bindtap="setSeg" data-k="diaperKind" data-v="便">便</view>
+        <view class="seg-btn {{diaperKind === '尿+便' ? 'on' : ''}}" bindtap="setSeg" data-k="diaperKind" data-v="尿+便">尿+便</view>
+      </view>
+    </block>
+
+    <block wx:if="{{type === 'growth'}}">
+      <view class="field-label">身高（cm）</view>
+      <input class="field" type="digit" placeholder="65.0" bindinput="onInput" data-k="height" />
+      <view class="field-label">体重（kg）</view>
+      <input class="field" type="digit" placeholder="7.20" bindinput="onInput" data-k="weight" />
+    </block>
+
+    <block wx:if="{{type === 'period'}}">
+      <view class="hint">记录经期开始的这一天，用于推算排卵日。</view>
+    </block>
+
+    <block wx:if="{{type === 'checkup'}}">
+      <view class="field-label">检查项目</view>
+      <input class="field" placeholder="比如：NT、四维、糖耐" bindinput="onInput" data-k="item" />
+      <view class="field-label">结果/医生交代</view>
+      <textarea class="field" placeholder="一切正常" bindinput="onInput" data-k="text" />
+    </block>
+
+    <block wx:if="{{type === 'note'}}">
+      <view class="field-label">记下这一刻</view>
+      <textarea class="field" placeholder="比如：第一次自己翻身了" bindinput="onInput" data-k="text" />
+    </block>
+
+    <block wx:if="{{type === 'birth' && stage === 'prep'}}">
+      <view class="field-label">预产期</view>
+      <picker mode="date" value="{{due}}" bindchange="onInput" data-k="due">
+        <view class="field">{{due || '点选日期（可先空着）'}}</view>
+      </picker>
+      <view class="hint" style="margin-top:16rpx;">保存后切换到孕期模式。</view>
+    </block>
+
+    <block wx:if="{{type === 'birth' && stage !== 'prep'}}">
+      <view class="field-label">分娩方式</view>
+      <view class="seg">
+        <view class="seg-btn {{birthMethod === '顺产' ? 'on' : ''}}" bindtap="setSeg" data-k="birthMethod" data-v="顺产">顺产</view>
+        <view class="seg-btn {{birthMethod === '剖腹产' ? 'on' : ''}}" bindtap="setSeg" data-k="birthMethod" data-v="剖腹产">剖腹产</view>
+      </view>
+      <view class="field-label">医院</view>
+      <input class="field" placeholder="比如：市妇幼保健院" bindinput="onInput" data-k="hospital" />
+      <view class="field-label">宝宝名字</view>
+      <input class="field" placeholder="小名也可以" bindinput="onInput" data-k="babyName" />
+      <view class="field-label">出生体重（kg）</view>
+      <input class="field" type="digit" placeholder="3.30" bindinput="onInput" data-k="weight" />
+      <view class="field-label">出生身高（cm）</view>
+      <input class="field" type="digit" placeholder="50" bindinput="onInput" data-k="height" />
+    </block>
+
+    <view class="field-label">日期</view>
+    <picker mode="date" value="{{date}}" bindchange="onInput" data-k="date">
+      <view class="field">{{date}}</view>
+    </picker>
+    <view class="field-label">时间</view>
+    <picker mode="time" value="{{time}}" bindchange="onInput" data-k="time">
+      <view class="field">{{time}}</view>
+    </picker>
+    <view class="field-label">备注（可选）</view>
+    <input class="field" bindinput="onInput" data-k="note" />
+    <view class="primary-btn" bindtap="submit">保存</view>
+  </block>
+</view>

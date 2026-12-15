@@ -1,0 +1,91 @@
+<view class="wrap">
+  <!-- 备孕 -->
+  <block wx:if="{{stage === 'prep'}}">
+    <view class="card hero" wx:if="{{cycle}}">
+      <view class="hero-big">{{cycle.ovu}}</view>
+      <view class="hero-sub">预计排卵日\n易孕期 {{cycle.fertile}}\n下次经期预计 {{cycle.next}}（周期 {{cycle.cycleDays}} 天）</view>
+    </view>
+    <view class="card hero" wx:else>
+      <view class="hero-big">🌱</view>
+      <view class="hero-sub">记录一次经期开始日，\n这里会推算排卵日和易孕期</view>
+    </view>
+    <view class="card">
+      <view class="card-title">快速记录</view>
+      <view class="quick">
+        <view class="quick-btn" bindtap="goRecord" data-type="period"><text class="quick-ico">🌸</text>经期</view>
+        <view class="quick-btn" bindtap="toggleFolic"><text class="quick-ico">{{folicDone ? '✅' : '💊'}}</text>叶酸{{folicDone ? '已吃' : '打卡'}}</view>
+        <view class="quick-btn" bindtap="goRecord" data-type="note"><text class="quick-ico">⭐</text>备忘</view>
+        <view class="quick-btn" bindtap="goRecord" data-type="birth"><text class="quick-ico">🎉</text>已怀上</view>
+      </view>
+    </view>
+    <view class="card">
+      <view class="card-title">备孕小提醒</view>
+      <view class="hint">· 叶酸建议从备孕前 3 个月吃到孕早期，每天 0.4mg\n· 排卵推算只是参考，配合排卵试纸更准\n· 怀上后点上面「已怀上」，切换到孕期模式</view>
+    </view>
+  </block>
+
+  <!-- 孕期 -->
+  <block wx:elif="{{stage === 'preg'}}">
+    <view class="card hero" wx:if="{{week}}">
+      <view class="hero-big">孕 {{week.w}} 周 {{week.d}} 天</view>
+      <view class="hero-sub">预产期 {{dueText}} · 还有 {{week.left}} 天</view>
+    </view>
+    <view class="card hero" wx:else>
+      <view class="hero-big">🤰</view>
+      <view class="hero-sub">在「设置」里填上预产期，\n这里会显示孕周和倒计时</view>
+    </view>
+    <view class="card">
+      <view class="card-title">快速记录</view>
+      <view class="quick">
+        <view class="quick-btn" bindtap="goRecord" data-type="checkup"><text class="quick-ico">🏥</text>产检</view>
+        <view class="quick-btn" bindtap="goRecord" data-type="kick"><text class="quick-ico">👣</text>数胎动</view>
+        <view class="quick-btn" bindtap="goRecord" data-type="note"><text class="quick-ico">⭐</text>备忘</view>
+        <view class="quick-btn" bindtap="goRecord" data-type="birth"><text class="quick-ico">🎉</text>生了</view>
+      </view>
+    </view>
+    <view class="card">
+      <view class="card-title">待产包清单（{{bagDone}}/{{bagTotal}}）</view>
+      <view wx:for="{{bag}}" wx:key="i" class="check-row {{item.done ? 'done' : ''}}"
+            bindtap="toggleBag" data-i="{{item.i}}">
+        <text>{{item.done ? '☑️' : '⬜'}}</text><text>{{item.name}}</text>
+      </view>
+    </view>
+  </block>
+
+  <!-- 已出生 -->
+  <block wx:else>
+    <view class="card hero" wx:if="{{ageText}}">
+      <view class="hero-sub" style="font-size:32rpx;color:#3d2c29;">{{ageText}}</view>
+    </view>
+    <view class="card">
+      <view class="card-title">快速记录</view>
+      <view class="quick">
+        <view class="quick-btn" bindtap="goRecord" data-type="feed"><text class="quick-ico">🍼</text>喂奶</view>
+        <view class="quick-btn" bindtap="goRecord" data-type="sleep"><text class="quick-ico">😴</text>睡眠</view>
+        <view class="quick-btn" bindtap="goRecord" data-type="diaper"><text class="quick-ico">🧷</text>尿布</view>
+        <view class="quick-btn" bindtap="goRecord" data-type="note"><text class="quick-ico">⭐</text>里程碑</view>
+      </view>
+    </view>
+    <view class="card">
+      <view class="card-title">今日概览</view>
+      <view class="today">
+        <view><view class="today-num">{{today.feeds}}</view>
+          <view class="today-lbl">喂奶次数{{today.milk ? ' · ' + today.milk + 'ml' : ''}}</view></view>
+        <view><view class="today-num">{{today.sleep}}</view><view class="today-lbl">睡眠时长</view></view>
+        <view><view class="today-num">{{today.diapers}}</view><view class="today-lbl">换尿布</view></view>
+      </view>
+    </view>
+    <view class="card">
+      <view class="card-title">最近一条</view>
+      <view class="item" wx:if="{{last}}" style="margin-bottom:0;">
+        <view class="dot" style="background:{{last.color}}">{{last.ico}}</view>
+        <view class="item-body">
+          <view class="item-title">{{last.title}}</view>
+          <view class="item-note" wx:if="{{last.note}}">{{last.note}}</view>
+        </view>
+        <view class="item-time">{{last.time}}</view>
+      </view>
+      <view class="empty" wx:else>还没有记录，点上面的按钮记第一条吧</view>
+    </view>
+  </block>
+</view>

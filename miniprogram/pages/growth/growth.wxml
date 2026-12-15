@@ -1,0 +1,32 @@
+<view class="wrap">
+  <view class="row-btn" bindtap="goGrowth">📏 记录一次身高体重</view>
+  <block wx:if="{{born}}">
+    <view class="day-title">按月成长档案</view>
+    <view class="card" wx:for="{{months}}" wx:key="m">
+      <view bindtap="toggle" data-m="{{item.m}}" style="display:flex;justify-content:space-between;align-items:center;">
+        <view>
+          <text style="font-weight:700;font-size:32rpx;">{{item.title}}</text>
+          <text style="color:#9a7f78;font-size:26rpx;">  {{item.range}}</text>
+        </view>
+        <text style="color:#9a7f78;">{{item.open ? '▾' : '▸'}}</text>
+      </view>
+      <block wx:if="{{item.open}}">
+        <view class="today" style="margin-top:28rpx;">
+          <view><view class="today-num">{{item.feeds}}</view>
+            <view class="today-lbl">喂奶{{item.milk ? ' · ' + item.milk + 'ml' : ''}}</view></view>
+          <view><view class="today-num">{{item.sleepAvg}}h</view><view class="today-lbl">日均睡眠</view></view>
+          <view><view class="today-num">{{item.diapers}}</view><view class="today-lbl">换尿布</view></view>
+        </view>
+        <view class="hint" wx:if="{{item.growthText}}" style="margin-top:20rpx;">📏 本月末：{{item.growthText}}</view>
+        <view class="hint" wx:for="{{item.notes}}" wx:key="title" wx:for-item="n" style="margin-top:12rpx;">
+          ⭐ {{n.day}} {{n.title}}</view>
+        <view class="hint" wx:if="{{item.tip}}"
+          style="margin-top:20rpx;border-top:1rpx solid #f3e2d8;padding-top:20rpx;">
+          这个月龄常见发展（参考）：{{item.tip}}</view>
+      </block>
+    </view>
+  </block>
+  <view class="card" wx:else>
+    <view class="empty">宝宝出生后，这里会按月生成成长档案：\n每个月一页，汇总喂养、睡眠和里程碑</view>
+  </view>
+</view>
