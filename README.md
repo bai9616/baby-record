@@ -1,8 +1,8 @@
 # 宝宝成长记录 · Baby Record
 
-一个给新手爸妈用的宝宝日常记录小工具：喂奶、睡眠、尿布、身高体重、成长里程碑，一键记录。
+从备孕到出生的全程记录小工具：备孕排卵推算、叶酸打卡，孕期孕周倒计时、产检、数胎动、待产包清单，分娩记录（顺产/剖腹产），以及出生后的喂奶、睡眠、尿布、身高体重和成长里程碑。
 
-A tiny, private baby-tracking web app for new parents: feeding, sleep, diapers, growth, and milestones.
+A tiny, private web app that follows the whole journey: trying to conceive, pregnancy, birth, and baby's daily life.
 
 ## 特点
 
@@ -21,13 +21,12 @@ A tiny, private baby-tracking web app for new parents: feeding, sleep, diapers, 
 
 ## 功能
 
-| 记录类型 | 内容 |
+| 阶段 | 功能 |
 | --- | --- |
-| 🍼 喂奶 | 母乳时长 / 奶粉毫升 / 辅食内容 |
-| 😴 睡眠 | 睡眠时长 |
-| 🧷 尿布 | 尿 / 便 / 尿+便 |
-| 📏 身高体重 | cm / kg，自动画体重曲线 |
-| ⭐ 里程碑 | 第一次翻身、第一颗牙……自由记录 |
+| 🌱 备孕 | 经期记录、排卵日/易孕期推算、叶酸打卡 |
+| 🤰 孕期 | 孕周与预产期倒计时、产检记录、数胎动、待产包清单 |
+| 🎉 分娩 | 顺产/剖腹产、医院、出生体重身高，自动切换到宝宝模式 |
+| 🍼 出生后 | 喂奶（母乳/奶粉/辅食）、睡眠、尿布、身高体重曲线、里程碑 |
 
 ## 路线图
 
