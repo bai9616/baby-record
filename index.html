@@ -328,14 +328,65 @@ function viewTimeline(){
   }
   return html;
 }
+const MONTH_TIPS=[
+  "追视、听声转头，趴着能短暂抬头",
+  "会微笑回应，抬头更稳，发出咕咕声",
+  "大笑出声，抓握玩具，尝试翻身",
+  "翻身熟练，伸手抓东西，认人",
+  "靠坐、吃手探索，可能出牙流口水",
+  "独坐，添加辅食，咿呀学语",
+  "爬行准备，换手拿玩具，认生",
+  "会爬，扶站，拇指食指捏小物",
+  "扶走，挥手拜拜，叫爸爸妈妈（无意识）",
+  "独站片刻，听懂简单指令",
+  "扶走熟练，模仿动作，玩躲猫猫",
+  "尝试独走，说一两个词，叠积木"
+];
+function addMonths(d,m){ const x=new Date(d); x.setMonth(x.getMonth()+m); return x; }
 function viewGrowth(){
   const gs=db.records.filter(r=>r.type==="growth").sort((a,b)=>a.ts-b.ts);
-  return `<div class="card"><h2>体重曲线（kg）</h2>
+  let html=`<div class="card"><h2>体重曲线（kg）</h2>
     ${gs.length>=2?'<canvas id="chart" width="1000" height="360"></canvas>'
       :'<div class="empty">记录两次以上身高体重，这里会画出曲线</div>'}
     </div>
-    <button class="row-btn" onclick="openSheet('growth')">📏 记录一次身高体重</button>
-    ${gs.slice().reverse().map(itemHtml).join("")}`;
+    <button class="row-btn" onclick="openSheet('growth')">📏 记录一次身高体重</button>`;
+  if(db.stage!=="born"||!db.baby.birth){
+    return html+`<div class="card"><div class="empty">宝宝出生后，这里会按月生成成长档案：<br>每个月一页，汇总喂养、睡眠和里程碑</div></div>`;
+  }
+  const birth=new Date(db.baby.birth+"T00:00:00");
+  const now=new Date();
+  let months=0; while(addMonths(birth,months+1)<=now) months++;
+  html+=`<div class="day-title">按月成长档案</div>`;
+  for(let m=months;m>=0;m--){
+    const start=addMonths(birth,m), end=addMonths(birth,m+1);
+    const inMonth=db.records.filter(r=>r.ts>=start.getTime()&&r.ts<end.getTime());
+    const feeds=inMonth.filter(r=>r.type==="feed");
+    const milk=feeds.reduce((s,r)=>s+(+r.ml||0),0);
+    const sleepMin=inMonth.filter(r=>r.type==="sleep").reduce((s,r)=>s+(+r.minutes||0),0);
+    const diapers=inMonth.filter(r=>r.type==="diaper").length;
+    const growths=inMonth.filter(r=>r.type==="growth").sort((a,b)=>a.ts-b.ts);
+    const lastG=growths[growths.length-1];
+    const notes=inMonth.filter(r=>r.type==="note"||r.type==="birth")
+      .sort((a,b)=>a.ts-b.ts);
+    const days=Math.max(1,Math.round((Math.min(end,now)-start)/864e5));
+    html+=`<details class="card" ${m===months?"open":""} style="padding:14px 16px;">
+      <summary style="cursor:pointer;font-weight:700;font-size:16px;">
+        ${m===0?"出生第一个月":"第 "+(m+1)+" 个月 · "+m+" 月龄"}
+        <span style="color:var(--muted);font-weight:400;font-size:13px;">
+          ${fmtDate(start)} 起${m===months?" · 进行中":""}</span>
+      </summary>
+      <div class="today" style="margin-top:14px;">
+        <div><div class="num">${feeds.length}</div><div class="lbl">喂奶${milk?" · "+milk+"ml":""}</div></div>
+        <div><div class="num">${(sleepMin/60/days).toFixed(1)}h</div><div class="lbl">日均睡眠</div></div>
+        <div><div class="num">${diapers}</div><div class="lbl">换尿布</div></div>
+      </div>
+      ${lastG?`<p class="hint" style="margin-top:10px;">📏 本月末：${recordTitle(lastG)}</p>`:""}
+      ${notes.length?notes.map(r=>`<p class="hint" style="margin-top:6px;">⭐ ${fmtDay(r.ts)} ${escapeHtml(recordTitle(r))}</p>`).join(""):""}
+      ${m<12?`<p class="hint" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px;">
+        这个月龄常见发展（参考）：${MONTH_TIPS[m]}</p>`:""}
+    </details>`;
+  }
+  return html;
 }
 function drawChart(){
   const c=document.getElementById("chart"); if(!c) return;
