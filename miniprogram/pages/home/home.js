@@ -31,6 +31,14 @@ Page({
         sleep: Math.floor(sleepMin / 60) + "h" + (sleepMin % 60) + "m",
         diapers: tr.filter(r => r.type === "diaper").length
       };
+      if (db.baby.birth) {
+        const next = S.VACCINES.find(([id]) => !db.vaccines[id]);
+        if (next) {
+          const due = S.addMonths(new Date(db.baby.birth + "T00:00:00"), next[1]);
+          d.nextVaccine = { name: next[2],
+            sub: (next[1] === 0 ? "出生时" : next[1] + " 月龄") + " · " + S.fmtDate(due) };
+        }
+      }
       const last = db.records.slice().sort((a, b) => b.ts - a.ts)[0];
       d.last = last ? S.decorate(last) : null;
       if (db.baby.birth) {
@@ -42,6 +50,7 @@ Page({
     }
     this.setData(d);
   },
+  goVaccine() { wx.switchTab({ url: "/pages/vaccine/vaccine" }); },
   goRecord(e) {
     wx.navigateTo({ url: "/pages/record/record?type=" + e.currentTarget.dataset.type });
   },

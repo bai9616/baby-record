@@ -1,0 +1,78 @@
+<view class="wrap">
+  <block wx:if="{{born}}">
+    <view class="card">
+      <view class="card-title">免费疫苗（国家免疫规划 0–6 岁）</view>
+      <view class="hint">月龄是可以打的最小年龄，推迟了尽早补、不必从头打。具体以预防接种证和门诊安排为准。点任意一针标记已打。</view>
+    </view>
+    <block wx:for="{{groups}}" wx:key="label" wx:for-item="g">
+      <view class="day-title">{{g.label}}</view>
+      <view class="item" wx:for="{{g.items}}" wx:key="id" bindtap="tapVaccine" data-id="{{item.id}}">
+        <view class="dot" style="background:{{item.done ? '#4caf7d' : '#f3e2d8'}}">{{item.done ? '✓' : '💉'}}</view>
+        <view class="item-body">
+          <view class="item-title">{{item.name}}</view>
+          <view class="item-note" wx:if="{{item.sub}}">{{item.sub}}</view>
+        </view>
+        <view class="item-time" style="color:{{item.color}}">{{item.status}}</view>
+      </view>
+    </block>
+
+    <view class="day-title">自费疫苗（自定义）</view>
+    <view class="item" wx:for="{{customs}}" wx:key="id" bindtap="tapCustom" data-id="{{item.id}}">
+      <view class="dot" style="background:{{item.done ? '#4caf7d' : '#f3e2d8'}}">{{item.done ? '✓' : '💉'}}</view>
+      <view class="item-body">
+        <view class="item-title">{{item.name}}</view>
+        <view class="item-note" wx:if="{{item.sub}}">{{item.sub}}</view>
+      </view>
+      <view class="item-time" style="color:{{item.done ? '#4caf7d' : '#9a7f78'}}">{{item.done ? '已打' : '待打'}}</view>
+    </view>
+    <view class="row-btn" bindtap="tapCustom">＋ 添加自费疫苗</view>
+
+    <view class="day-title">儿保体检</view>
+    <view class="item" wx:for="{{checkups}}" wx:key="id" bindtap="tapCheckup" data-id="{{item.id}}">
+      <view class="dot" style="background:{{item.done ? '#4caf7d' : '#f3e2d8'}}">{{item.done ? '✓' : '🩺'}}</view>
+      <view class="item-body">
+        <view class="item-title">{{item.name}}</view>
+        <view class="item-note">{{item.sub}}</view>
+      </view>
+      <view class="item-time" style="color:{{item.color}}">{{item.status}}</view>
+    </view>
+  </block>
+  <view class="card" wx:else>
+    <view class="empty">宝宝出生后填上出生日期，\n这里会按月龄生成疫苗与体检表</view>
+  </view>
+
+  <!-- 编辑弹层 -->
+  <view wx:if="{{editing}}" style="position:fixed;inset:0;background:rgba(61,44,41,.45);z-index:10;" bindtap="cancelEdit"></view>
+  <view wx:if="{{editing}}"
+    style="position:fixed;left:0;right:0;bottom:0;background:#fff;z-index:11;border-radius:40rpx 40rpx 0 0;padding:40rpx;">
+    <view style="font-size:34rpx;font-weight:700;">{{editing.title}}</view>
+    <block wx:if="{{editing.kind === 'custom'}}">
+      <view class="field-label">疫苗名称</view>
+      <input class="field" value="{{editing.name}}" placeholder="比如：五联①、13 价肺炎、轮状" bindinput="onInput" data-k="name" />
+      <view class="field-label">计划日期（可选）</view>
+      <picker mode="date" value="{{editing.plan}}" bindchange="onInput" data-k="plan">
+        <view class="field">{{editing.plan || '点选日期'}}</view>
+      </picker>
+      <view class="field-label">已打日期（打完再填）</view>
+      <picker mode="date" value="{{editing.date}}" bindchange="onInput" data-k="date">
+        <view class="field">{{editing.date || '点选日期'}}</view>
+      </picker>
+    </block>
+    <block wx:else>
+      <view class="field-label">{{editing.kind === 'vaccine' ? '接种日期' : '体检日期'}}</view>
+      <picker mode="date" value="{{editing.date}}" bindchange="onInput" data-k="date">
+        <view class="field">{{editing.date}}</view>
+      </picker>
+      <block wx:if="{{editing.kind === 'vaccine'}}">
+        <view class="field-label">接种地点（可选）</view>
+        <input class="field" value="{{editing.place}}" placeholder="比如：社区卫生服务中心" bindinput="onInput" data-k="place" />
+      </block>
+    </block>
+    <view class="field-label">备注（可选）</view>
+    <input class="field" value="{{editing.note}}" placeholder="比如：当晚低烧 37.8" bindinput="onInput" data-k="note" />
+    <view class="primary-btn" bindtap="saveEdit">{{editing.kind === 'custom' ? '保存' : '标记完成'}}</view>
+    <view wx:if="{{editing.marked}}" bindtap="unmark"
+      style="text-align:center;color:#9a7f78;padding:24rpx 0 4rpx;">
+      {{editing.kind === 'custom' ? '删除这条' : '取消标记'}}</view>
+  </view>
+</view>

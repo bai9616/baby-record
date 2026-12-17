@@ -75,6 +75,11 @@
         <view><view class="today-num">{{today.diapers}}</view><view class="today-lbl">换尿布</view></view>
       </view>
     </view>
+    <view class="card" wx:if="{{nextVaccine}}" bindtap="goVaccine">
+      <view class="card-title">💉 下一针</view>
+      <view style="font-size:34rpx;font-weight:700;">{{nextVaccine.name}}
+        <text style="color:#9a7f78;font-weight:400;font-size:26rpx;">  {{nextVaccine.sub}}</text></view>
+    </view>
     <view class="card">
       <view class="card-title">最近一条</view>
       <view class="item" wx:if="{{last}}" style="margin-bottom:0;">

@@ -11,6 +11,9 @@ function load() {
   d.cycle = d.cycle || 28;
   d.folic = d.folic || {};
   d.checklist = d.checklist || {};
+  d.vaccines = d.vaccines || {};
+  d.customVaccines = d.customVaccines || [];
+  d.checkupsDone = d.checkupsDone || {};
   return d;
 }
 function save(db) { wx.setStorageSync(KEY, db); }
@@ -83,4 +86,27 @@ const MONTH_TIPS = [
   "扶走熟练，模仿动作，玩躲猫猫", "尝试独走，说一两个词，叠积木"
 ];
 
-module.exports = { load, save, uid, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS };
+const VACCINES = [
+  ["hepb1",0,"乙肝①","出生 24 小时内"],["bcg",0,"卡介苗",""],
+  ["hepb2",1,"乙肝②",""],
+  ["ipv1",2,"脊灰 IPV①",""],["dtap1",2,"百白破①","2025 新程序"],
+  ["ipv2",3,"脊灰 IPV②",""],
+  ["bopv3",4,"脊灰 bOPV③",""],["dtap2",4,"百白破②",""],
+  ["hepb3",6,"乙肝③",""],["dtap3",6,"百白破③",""],["mena1",6,"A 群流脑①",""],
+  ["mmr1",8,"麻腮风①",""],["je1",8,"乙脑①","减毒 1 剂 / 灭活 2 剂，二选一"],
+  ["mena2",9,"A 群流脑②",""],
+  ["mmr2",18,"麻腮风②",""],["dtap4",18,"百白破④",""],["hepa1",18,"甲肝①","减毒 1 剂 / 灭活 2 剂"],
+  ["je2",24,"乙脑②","减毒路线；甲肝灭活路线此时打②"],
+  ["menac1",36,"A+C 群流脑①",""],
+  ["bopv4",48,"脊灰 bOPV④","已打满 4 剂含 IPV 疫苗（如五联）可免"],
+  ["dtap5",72,"百白破⑤",""],["menac2",72,"A+C 群流脑②",""]
+];
+const CHECKUP_NODES = [
+  ["c1",1,"满月体检"],["c3",3,"3 月龄体检"],["c6",6,"6 月龄体检"],
+  ["c8",8,"8 月龄体检"],["c12",12,"12 月龄体检"],["c18",18,"18 月龄体检"],
+  ["c24",24,"24 月龄体检"],["c36",36,"3 岁体检"],["c48",48,"4 岁体检"],
+  ["c60",60,"5 岁体检"],["c72",72,"6 岁体检"]
+];
+function addMonths(d, m) { const x = new Date(d); x.setMonth(x.getMonth() + m); return x; }
+
+module.exports = { load, save, uid, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };
