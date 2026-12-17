@@ -92,6 +92,7 @@
   <button data-tab="home" class="on"><span class="ico">🏠</span>首页</button>
   <button data-tab="timeline"><span class="ico">🕐</span>记录</button>
   <button data-tab="growth"><span class="ico">📈</span>成长</button>
+  <button data-tab="vaccine"><span class="ico">💉</span>疫苗</button>
   <button data-tab="settings"><span class="ico">⚙️</span>设置</button>
 </nav>
 
@@ -117,6 +118,9 @@ function load(){
   d.cycle = d.cycle || 28;    // 周期天数
   d.folic = d.folic || {};    // 叶酸打卡 {yyyy-mm-dd:true}
   d.checklist = d.checklist || {};
+  d.vaccines = d.vaccines || {};        // 预置疫苗 {id:{date,place,note}}
+  d.customVaccines = d.customVaccines || [];
+  d.checkupsDone = d.checkupsDone || {}; // 儿保节点 {id:{date,note}}
   return d;
 }
 function save(){ localStorage.setItem(LS_KEY, JSON.stringify(db)); }
@@ -193,6 +197,7 @@ function render(){
   if(tab==="home") v.innerHTML = db.stage==="prep"?viewPrep():db.stage==="preg"?viewPreg():viewHome();
   else if(tab==="timeline") v.innerHTML=viewTimeline();
   else if(tab==="growth") v.innerHTML=viewGrowth();
+  else if(tab==="vaccine") v.innerHTML=viewVaccine();
   else v.innerHTML=viewSettings();
   if(tab==="growth") drawChart();
 }
@@ -303,6 +308,7 @@ function viewHome(){
     <div><div class="num">${Math.floor(sleeps/60)}h${sleeps%60}m</div><div class="lbl">睡眠时长</div></div>
     <div><div class="num">${diapers}</div><div class="lbl">换尿布</div></div>
   </div></div>
+  ${nextVaccineCard()}
   <div class="card"><h2>最近一条</h2>
     ${last?itemHtml(last):'<div class="empty">还没有记录，点上面的按钮记第一条吧</div>'}
   </div>`;
@@ -409,6 +415,158 @@ function drawChart(){
     ctx.beginPath(); ctx.arc(x,y,9,0,7); ctx.fill();
     ctx.fillText(r.weight+"kg",x,y-22); });
 }
+
+
+/* ---------- 疫苗与体检（v5） ---------- */
+const VACCINES=[
+  ["hepb1",0,"乙肝①","出生 24 小时内"],["bcg",0,"卡介苗",""],
+  ["hepb2",1,"乙肝②",""],
+  ["ipv1",2,"脊灰 IPV①",""],["dtap1",2,"百白破①","2025 新程序"],
+  ["ipv2",3,"脊灰 IPV②",""],
+  ["bopv3",4,"脊灰 bOPV③",""],["dtap2",4,"百白破②",""],
+  ["hepb3",6,"乙肝③",""],["dtap3",6,"百白破③",""],["mena1",6,"A 群流脑①",""],
+  ["mmr1",8,"麻腮风①",""],["je1",8,"乙脑①","减毒 1 剂 / 灭活 2 剂，二选一"],
+  ["mena2",9,"A 群流脑②",""],
+  ["mmr2",18,"麻腮风②",""],["dtap4",18,"百白破④",""],["hepa1",18,"甲肝①","减毒 1 剂 / 灭活 2 剂"],
+  ["je2",24,"乙脑②","减毒路线；甲肝灭活路线此时打②"],
+  ["menac1",36,"A+C 群流脑①",""],
+  ["bopv4",48,"脊灰 bOPV④","已打满 4 剂含 IPV 疫苗（如五联）可免"],
+  ["dtap5",72,"百白破⑤",""],["menac2",72,"A+C 群流脑②",""]
+];
+const CHECKUP_NODES=[
+  ["c1",1,"满月体检"],["c3",3,"3 月龄体检"],["c6",6,"6 月龄体检"],
+  ["c8",8,"8 月龄体检"],["c12",12,"12 月龄体检"],["c18",18,"18 月龄体检"],
+  ["c24",24,"24 月龄体检"],["c36",36,"3 岁体检"],["c48",48,"4 岁体检"],
+  ["c60",60,"5 岁体检"],["c72",72,"6 岁体检"]
+];
+function vaccineDue(months){
+  if(!db.baby.birth) return null;
+  return addMonths(new Date(db.baby.birth+"T00:00:00"), months);
+}
+function vaccineStatus(id,months){
+  if(db.vaccines[id]) return ["已打","#4caf7d"];
+  const due=vaccineDue(months); if(!due) return ["","var(--muted)"];
+  const now=new Date(); now.setHours(0,0,0,0);
+  if(now>=due) return ["待补，尽早约门诊","#e0a83c"];
+  if(due-now<=14*864e5) return ["临近","#e8836b"];
+  return ["未到时间","var(--muted)"];
+}
+function nextVaccineCard(){
+  if(!db.baby.birth) return "";
+  const next=VACCINES.find(([id])=>!db.vaccines[id]);
+  if(!next) return `<div class="card"><h2>💉 疫苗</h2><p class="hint">预置疫苗已全部打完 🎉</p></div>`;
+  const [id,months,name]=next;
+  const [st]=vaccineStatus(id,months);
+  return `<div class="card" onclick="tab='vaccine';render()" style="cursor:pointer;">
+    <h2>💉 下一针</h2>
+    <div style="font-size:17px;font-weight:700;">${name}
+      <span style="color:var(--muted);font-weight:400;font-size:13px;">
+      ${months===0?"出生时":months+" 月龄"} · ${fmtDate(vaccineDue(months))} · ${st}</span></div>
+  </div>`;
+}
+function viewVaccine(){
+  if(!db.baby.birth)
+    return `<div class="card"><div class="empty">宝宝出生后填上出生日期，<br>这里会按月龄生成疫苗与体检表</div></div>`;
+  let html=`<div class="card"><h2>免费疫苗（国家免疫规划 0–6 岁）</h2>
+    <p class="hint">月龄是可以打的最小年龄，推迟了尽早补、不必从头打。具体以预防接种证和门诊安排为准。</p></div>`;
+  let lastMonth=-1;
+  for(const [id,months,name,note] of VACCINES){
+    if(months!==lastMonth){
+      html+=`<div class="day-title">${months===0?"出生时":months<12?months+" 月龄":(months/12)+" 岁"} · ${fmtDate(vaccineDue(months))}</div>`;
+      lastMonth=months;
+    }
+    const rec=db.vaccines[id];
+    const [st,color]=vaccineStatus(id,months);
+    html+=`<div class="item" onclick="openVaccine('${id}')" style="cursor:pointer;">
+      <div class="dot" style="background:${rec?"#4caf7d":"#f3e2d8"}">${rec?"✓":"💉"}</div>
+      <div class="body"><div class="t">${name}</div>
+      <div class="s">${rec?rec.date+(rec.place?" · "+escapeHtml(rec.place):"")+(rec.note?" · "+escapeHtml(rec.note):""):escapeHtml(note)}</div></div>
+      <div class="time" style="color:${color}">${st}</div></div>`;
+  }
+  html+=`<div class="day-title">自费疫苗（自定义）</div>`;
+  for(const c of db.customVaccines){
+    html+=`<div class="item" onclick="openCustomVaccine('${c.id}')" style="cursor:pointer;">
+      <div class="dot" style="background:${c.date?"#4caf7d":"#f3e2d8"}">${c.date?"✓":"💉"}</div>
+      <div class="body"><div class="t">${escapeHtml(c.name)}</div>
+      <div class="s">${c.date?"已打 "+c.date:(c.plan?"计划 "+c.plan:"")}${c.note?" · "+escapeHtml(c.note):""}</div></div>
+      <div class="time" style="color:${c.date?"#4caf7d":"var(--muted)"}">${c.date?"已打":"待打"}</div></div>`;
+  }
+  html+=`<button class="row-btn" onclick="openCustomVaccine('')">＋ 添加自费疫苗</button>`;
+  html+=`<div class="day-title">儿保体检</div>`;
+  for(const [id,months,name] of CHECKUP_NODES){
+    const rec=db.checkupsDone[id];
+    const due=vaccineDue(months);
+    const near=!rec && new Date()>=due;
+    html+=`<div class="item" onclick="openCheckup('${id}')" style="cursor:pointer;">
+      <div class="dot" style="background:${rec?"#4caf7d":"#f3e2d8"}">${rec?"✓":"🩺"}</div>
+      <div class="body"><div class="t">${name}</div>
+      <div class="s">${rec?rec.date+(rec.note?" · "+escapeHtml(rec.note):""):fmtDate(due)}</div></div>
+      <div class="time" style="color:${rec?"#4caf7d":near?"#e0a83c":"var(--muted)"}">${rec?"已做":near?"待做":"未到"}</div></div>`;
+  }
+  return html;
+}
+function openSheetHtml(html){
+  const s=document.getElementById("sheet");
+  s.innerHTML=html;
+  document.getElementById("mask").style.display="block";
+  s.style.display="block";
+}
+function openVaccine(id){
+  const v=VACCINES.find(x=>x[0]===id);
+  const rec=db.vaccines[id]||{};
+  openSheetHtml(`<h3>💉 ${v[2]}</h3>
+    <p class="hint">${v[1]===0?"出生时":v[1]+" 月龄"} · 预计 ${fmtDate(vaccineDue(v[1]))}${v[3]?" · "+v[3]:""}</p>
+    <label>接种日期</label><input id="vDate" type="date" value="${rec.date||todayStr()}">
+    <label>接种地点（可选）</label><input id="vPlace" value="${escapeHtml(rec.place||"")}" placeholder="比如：社区卫生服务中心">
+    <label>备注（可选）</label><input id="vNote" value="${escapeHtml(rec.note||"")}" placeholder="比如：当晚低烧 37.8">
+    <button class="save" onclick="submitVaccine('${id}')">标记已打</button>
+    ${db.vaccines[id]?`<button class="cancel" onclick="unmarkVaccine('${id}')">取消已打标记</button>`:""}
+    <button class="cancel" onclick="closeSheet()">关闭</button>`);
+}
+function submitVaccine(id){
+  db.vaccines[id]={date:val("vDate")||todayStr(),place:val("vPlace"),note:val("vNote")};
+  save(); closeSheet(); render();
+}
+function unmarkVaccine(id){ delete db.vaccines[id]; save(); closeSheet(); render(); }
+function openCustomVaccine(id){
+  const c=db.customVaccines.find(x=>x.id===id)||{};
+  openSheetHtml(`<h3>💉 ${id?"自费疫苗":"添加自费疫苗"}</h3>
+    <label>疫苗名称</label><input id="cName" value="${escapeHtml(c.name||"")}" placeholder="比如：五联①、13 价肺炎、轮状">
+    <label>计划日期（可选）</label><input id="cPlan" type="date" value="${c.plan||""}">
+    <label>已打日期（打完再填）</label><input id="cDate" type="date" value="${c.date||""}">
+    <label>备注（可选）</label><input id="cNote" value="${escapeHtml(c.note||"")}" placeholder="比如：替代脊灰+百白破对应剂次">
+    <button class="save" onclick="submitCustomVaccine('${id}')">保存</button>
+    ${id?`<button class="cancel" onclick="delCustomVaccine('${id}')">删除这条</button>`:""}
+    <button class="cancel" onclick="closeSheet()">关闭</button>`);
+}
+function submitCustomVaccine(id){
+  const name=val("cName"); if(!name){ alert("填一下疫苗名称"); return; }
+  const data={name,plan:val("cPlan"),date:val("cDate"),note:val("cNote")};
+  if(id){ Object.assign(db.customVaccines.find(x=>x.id===id),data); }
+  else db.customVaccines.push(Object.assign({id:uid()},data));
+  save(); closeSheet(); render();
+}
+function delCustomVaccine(id){
+  if(!confirm("删除这条自费疫苗记录？")) return;
+  db.customVaccines=db.customVaccines.filter(x=>x.id!==id);
+  save(); closeSheet(); render();
+}
+function openCheckup(id){
+  const n=CHECKUP_NODES.find(x=>x[0]===id);
+  const rec=db.checkupsDone[id]||{};
+  openSheetHtml(`<h3>🩺 ${n[2]}</h3>
+    <p class="hint">预计 ${fmtDate(vaccineDue(n[1]))}。身高体重在「成长」页记录，这里只记结论。</p>
+    <label>体检日期</label><input id="kDate" type="date" value="${rec.date||todayStr()}">
+    <label>医生结论（可选）</label><input id="kNote" value="${escapeHtml(rec.note||"")}" placeholder="比如：发育正常，继续补 AD">
+    <button class="save" onclick="submitCheckup('${id}')">标记已做</button>
+    ${db.checkupsDone[id]?`<button class="cancel" onclick="unmarkCheckup('${id}')">取消标记</button>`:""}
+    <button class="cancel" onclick="closeSheet()">关闭</button>`);
+}
+function submitCheckup(id){
+  db.checkupsDone[id]={date:val("kDate")||todayStr(),note:val("kNote")};
+  save(); closeSheet(); render();
+}
+function unmarkCheckup(id){ delete db.checkupsDone[id]; save(); closeSheet(); render(); }
 
 /* ---------- 设置 ---------- */
 function viewSettings(){
