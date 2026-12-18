@@ -25,7 +25,7 @@
   </block>
   <block wx:else>
     <view class="row">
-      <view class="brand"><image src="/images/tinyjar.png" mode="aspectFit"/>{{family?'家人相册':album?'成长相册':'成长路线'}}</view>
+      <view class="brand"><image src="/images/tinyjar.png" mode="aspectFit"/>{{family?'家人相册':album?'成长相册':'时光'}}</view>
       <text class="link" bindtap="switchRole">{{family?'退出预览':'家人预览'}}</text>
     </view>
     <block wx:if="{{!family}}">
@@ -34,7 +34,12 @@
           <view class="circle"></view>{{item}}
         </view>
       </view>
-      <view class="row tabs"><text class="link" bindtap="openAlbum">{{album?'‹ 返回路线':'按天看相册 ›'}}</text>
+      <view class="row tabs entries">
+        <text class="link" bindtap="goGrowth">📈 成长</text>
+        <text class="link" bindtap="goVaccine">💉 疫苗</text>
+        <text class="link" bindtap="goSettings">⚙️ 设置</text>
+      </view>
+      <view class="row tabs"><text class="link" bindtap="openAlbum">{{album?'‹ 返回时光':'按天看相册 ›'}}</text>
         <text class="link" bindtap="chat" wx:if="{{album||day <= today}}">从聊天选图</text>
         <button class="green" bindtap="pick" wx:if="{{album||day <= today}}">相册 / 拍照</button>
       </view>

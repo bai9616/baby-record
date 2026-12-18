@@ -17,23 +17,11 @@
     "list": [
       {
         "pagePath": "pages/journey/journey",
-        "text": "路线"
+        "text": "时光"
       },
       {
         "pagePath": "pages/timeline/timeline",
         "text": "记录"
-      },
-      {
-        "pagePath": "pages/growth/growth",
-        "text": "成长"
-      },
-      {
-        "pagePath": "pages/vaccine/vaccine",
-        "text": "疫苗"
-      },
-      {
-        "pagePath": "pages/settings/settings",
-        "text": "设置"
       }
     ],
     "selectedColor": "#167361"

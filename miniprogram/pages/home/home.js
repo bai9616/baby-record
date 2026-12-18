@@ -50,7 +50,7 @@ Page({
     }
     this.setData(d);
   },
-  goVaccine() { wx.switchTab({ url: "/pages/vaccine/vaccine" }); },
+  goVaccine() { wx.navigateTo({ url: "/pages/vaccine/vaccine" }); },
   goRecord(e) {
     wx.navigateTo({ url: "/pages/record/record?type=" + e.currentTarget.dataset.type });
   },

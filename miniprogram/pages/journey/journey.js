@@ -55,10 +55,13 @@ Page({
   today(){this.selectDay(S.todayStr())},
   add(e){
     const k=e.currentTarget.dataset.k
-    if(k==='vaccine'){getApp().activeDay=this.data.day;wx.switchTab({url:'/pages/vaccine/vaccine'});return}
+    if(k==='vaccine'){getApp().activeDay=this.data.day;wx.navigateTo({url:'/pages/vaccine/vaccine'});return}
     wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+this.data.day})
   },
   overview(){wx.navigateTo({url:'/pages/home/home'})},
+  goGrowth(){wx.navigateTo({url:'/pages/growth/growth'})},
+  goVaccine(){wx.navigateTo({url:'/pages/vaccine/vaccine'})},
+  goSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
   openAlbum(){this.setData({album:!this.data.album,limit:20});this.draw()},
   switchRole(){
     const family=!this.data.family
