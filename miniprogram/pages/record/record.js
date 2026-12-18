@@ -1,4 +1,5 @@
 const S = require("../../utils/store.js");
+const B = require("../../utils/vendor/feeding-backup.js");
 
 Page({
   data: {
@@ -20,6 +21,13 @@ Page({
     };
     wx.setNavigationBarTitle({ title: titles[q.type] || "记录" });
     this.kickStart = Date.now();
+    if(q.id && q.type==='feed'){
+      const r=db.records.find(r=>r.id===q.id&&r.type==='feed');
+      if(!r){ wx.showToast({title:'记录不存在',icon:'none'}); return; }
+      const dt=new Date(r.ts);
+      this.setData({editId:r.id,feedKind:r.kind,minutes:r.minutes,ml:r.ml,food:r.food,note:r.note,
+        date:dt.getFullYear()+'-'+S.pad(dt.getMonth()+1)+'-'+S.pad(dt.getDate()),time:S.fmtTime(r.ts)});
+    }
   },
   setSeg(e) { this.setData({ [e.currentTarget.dataset.k]: e.currentTarget.dataset.v }); },
   choosePhoto() {
@@ -28,7 +36,22 @@ Page({
   },
   onInput(e) { this.setData({ [e.currentTarget.dataset.k]: e.detail.value }); },
   kickTap() { this.setData({ kickCount: this.data.kickCount + 1 }); },
+  saveFeed(){
+    if(this.feedSaved) return;
+    this.feedSaved=true;
+    try {
+      const db=S.load(), d=this.data;
+      const old=d.editId&&db.records.find(r=>r.id===d.editId && r.type==='feed');
+      if(d.editId&&!old) throw new Error('记录已被删除');
+      const feed=B.validateEntry({id:old?.id||S.uid(),type:'feed',ts:new Date(d.date+'T'+d.time+':00').getTime(),
+        kind:d.feedKind,minutes:+d.minutes||0,ml:+d.ml||0,food:d.food||'',note:d.note||''});
+      db.records=old?db.records.map(r=>r.id===old.id?Object.assign({},r,feed):r):db.records.concat(feed);
+      S.save(db);
+      wx.navigateBack();
+    } catch(e){ this.feedSaved=false; wx.showToast({title:e.message||'保存失败',icon:'none'}); }
+  },
   async submit() {
+    if(this.data.type==='feed'){this.saveFeed();return;}
     const db = S.load(); const d = this.data;
     const ts = new Date(d.date + "T" + d.time + ":00").getTime();
     if (d.type === "birth" && db.stage === "prep") {

@@ -13,6 +13,10 @@ Page({
     }
     this.setData({ groups });
   },
+  editFeed(e) {
+    const id=e.currentTarget.dataset.id;
+    if(id) wx.navigateTo({url:'/pages/record/record?type=feed&id='+encodeURIComponent(id)});
+  },
   preview(e) {
     const path = e.currentTarget.dataset.path;
     if (path) wx.previewImage({ urls: [path] });

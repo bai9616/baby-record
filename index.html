@@ -88,6 +88,7 @@
   #viewer button{padding:10px 22px;border:none;border-radius:10px;font-size:15px;cursor:pointer;}
   .field{width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:10px;margin:6px 0 12px;background:#fffaf7;color:var(--ink);}
 </style>
+<link rel="manifest" href="./manifest.webmanifest">
 </head>
 <body>
 <header>
@@ -115,6 +116,7 @@
 <div class="sheet-mask" id="mask" onclick="closeSheet()"></div>
 <div class="sheet" id="sheet"></div>
 
+<script src="./vendor/feeding-backup.js"></script>
 <script>
 "use strict";
 const LS_KEY = "baby-record-v1";
@@ -294,6 +296,13 @@ function openKick(){
     <button class="kick-btn" onclick="kickTap()"><span id="kickNum">0</span> 次</button>
     <button class="save" onclick="kickSave()">保存这次胎动</button>
     <button class="cancel" onclick="closeSheet()">取消</button>`;
+  if(existing){
+    setSeg('feedKind',existing.kind);
+    document.getElementById('fNote').value=existing.note||'';
+    for(const [field,value] of [['fMinutes',existing.minutes],['fMl',existing.ml],['fFood',existing.food]]){
+      const input=document.getElementById(field); if(input) input.value=value ?? '';
+    }
+  }
   document.getElementById("mask").style.display="block";
   s.style.display="block";
 }
@@ -330,6 +339,10 @@ function viewHome(){
     ${last?itemHtml(last):'<div class="empty">还没有记录，点上面的按钮记第一条吧</div>'}
   </div>`;
 }
+function editFeed(id){
+  const r=db.records.find(x=>x.id===id&&x.type==='feed');
+  if(r) openSheet('feed',r);
+}
 function itemHtml(r){
   const t=TYPES[r.type]||TYPES.note;
   return `<div class="item">
@@ -338,6 +351,7 @@ function itemHtml(r){
     ${r.note?`<div class="s">${escapeHtml(r.note)}</div>`:""}</div>
     ${r.photoId?`<img class="thumb" data-photo="${r.photoId}" onclick="openViewer('${r.id}')" alt="">`:""}
     <div class="time">${fmtTime(r.ts)}</div>
+    ${r.type==='feed' && /^[a-z0-9]{6,80}$/.test(r.id)?`<button onclick="editFeed('${r.id}')" aria-label="编辑喂养">编辑</button>`:""}
     <button class="del" onclick="delRecord('${r.id}')" title="删除">✕</button>
   </div>`;
 }
@@ -528,6 +542,13 @@ function viewVaccine(){
 function openSheetHtml(html){
   const s=document.getElementById("sheet");
   s.innerHTML=html;
+  if(existing){
+    setSeg('feedKind',existing.kind);
+    document.getElementById('fNote').value=existing.note||'';
+    for(const [field,value] of [['fMinutes',existing.minutes],['fMl',existing.ml],['fFood',existing.food]]){
+      const input=document.getElementById(field); if(input) input.value=value ?? '';
+    }
+  }
   document.getElementById("mask").style.display="block";
   s.style.display="block";
 }
@@ -722,6 +743,12 @@ function viewSettings(){
     <button class="row-btn" style="text-align:center;background:var(--accent);color:#fff;font-weight:700;border:none;"
       onclick="saveSettings()">保存</button></div>
   <div class="card"><h2>数据</h2>
+    <label for="feedPassword">喂养备份密码（至少 12 字符）</label>
+    <input id="feedPassword" class="field" type="password" autocomplete="off" maxlength="128">
+    <button class="row-btn" onclick="doFeedBackup()">导出加密喂养备份</button>
+    <button class="row-btn" onclick="document.getElementById('feedBackupFile').click()">导入加密喂养备份</button>
+    <input type="file" id="feedBackupFile" accept=".json" style="display:none" onchange="doFeedRestore(this)">
+    <p class="hint">加密备份仅包含喂养记录。重复导入不新增同编号记录；密码无法找回。旧版备份不加密。</p>
     <button class="row-btn" onclick="exportData()">⬇️ 轻备份：只导出文字记录（JSON）</button>
     <button class="row-btn" onclick="exportFull()">⬇️ 全备份：文字 + 照片（单文件）</button>
     <button class="row-btn" onclick="document.getElementById('importFile').click()">⬆️ 导入记录</button>
@@ -737,6 +764,33 @@ function saveSettings(){
   db.baby.name=document.getElementById("setName").value.trim();
   db.baby.birth=document.getElementById("setBirth").value;
   save(); render(); alert("已保存");
+}
+function feedRows(records){ return records.filter(r=>r.type==='feed').map(r=>({...r,ml:r.ml||0,minutes:r.minutes||0,food:r.food||'',note:r.note||''})); }
+async function doFeedBackup(){
+  if(backupBusy) return; backupBusy=true;
+  const input=document.getElementById('feedPassword');
+  try {
+    const data=await FeedingBackup.encryptBackup(feedRows(load().records),input.value,async n=>crypto.getRandomValues(new Uint8Array(n)));
+    const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+    const a=document.createElement('a'); a.href=url; a.download='baby-record-feeding-encrypted.json';
+    document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); input.value='';
+  } catch(e){ alert(e.message||'备份失败'); } finally{ backupBusy=false; }
+}
+async function doFeedRestore(input){
+  const file=input.files[0]; input.value='';
+  if(!file||backupBusy) return; backupBusy=true;
+  try {
+    if(file.size>FeedingBackup.MAX_BYTES*2+512) throw new Error('备份文件过大');
+    const restored=await FeedingBackup.decryptBackup(await file.text(),document.getElementById('feedPassword').value);
+    if(!confirm('合并 '+restored.length+' 条喂养备份？同编号保留本机记录。')) return;
+    const original=load();
+    const {feeds,added,conflicts}=FeedingBackup.mergeFeeds(feedRows(original.records),restored);
+    const ids=new Set(original.records.map(r=>r.id));
+    const append=feeds.filter(r=>!ids.has(r.id));
+    original.records.push(...append);
+    localStorage.setItem(LS_KEY,JSON.stringify(original));
+    db=original; render(); alert('新增 '+append.length+' 条，保留本机冲突 '+(conflicts+added-append.length)+' 条');
+  } catch(e){ alert(e.message||'导入失败，原记录未修改'); } finally{ backupBusy=false; }
 }
 function exportData(){
   const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"});
@@ -785,10 +839,13 @@ function feedFieldsHtml(kind){
   if(kind==="奶粉") return `<label>奶量（ml）</label><input id="fMl" type="number" inputmode="numeric" placeholder="120">`;
   return `<label>吃了什么</label><input id="fFood" placeholder="比如：米粉、南瓜泥">`;
 }
-function openSheet(type){
+let editingFeedId=null, activeSave=false, backupBusy=false;
+function openSheet(type, existing=null){
+  editingFeedId=existing?.id || null;
+  activeSave=false;
   pendingPhotoData=null;
   const s=document.getElementById("sheet");
-  const now=new Date(); const local=new Date(now.getTime()-now.getTimezoneOffset()*6e4)
+  const now=new Date(existing?.ts ?? Date.now()); const local=new Date(now.getTime()-now.getTimezoneOffset()*6e4)
     .toISOString().slice(0,16);
   let body="", title=TYPES[type].ico+" 记录"+TYPES[type].label;
   if(type==="feed") body=`<label>类型</label>${segHtml("feedKind",["母乳","奶粉","辅食"],"奶粉")}
@@ -829,6 +886,13 @@ function openSheet(type){
     <label>备注（可选）</label><input id="fNote" placeholder="">
     <button class="save" onclick="submitRecord('${type}')">保存</button>
     <button class="cancel" onclick="closeSheet()">取消</button>`;
+  if(existing){
+    setSeg('feedKind',existing.kind);
+    document.getElementById('fNote').value=existing.note||'';
+    for(const [field,value] of [['fMinutes',existing.minutes],['fMl',existing.ml],['fFood',existing.food]]){
+      const input=document.getElementById(field); if(input) input.value=value ?? '';
+    }
+  }
   document.getElementById("mask").style.display="block";
   s.style.display="block";
 }
@@ -837,7 +901,23 @@ function closeSheet(){
   document.getElementById("sheet").style.display="none";
 }
 function val(id){ const e=document.getElementById(id); return e?e.value.trim():""; }
+function saveFeed(){
+  if(activeSave || document.getElementById('sheet').style.display!=='block') return;
+  activeSave=true;
+  try {
+    const original=load();
+    const old=editingFeedId&&original.records.find(x=>x.id===editingFeedId&&x.type==='feed');
+    if(editingFeedId&&!old) throw new Error('记录已被删除，请重新打开记录列表');
+    const r=FeedingBackup.validateEntry({id:old?.id||uid(),type:'feed',ts:new Date(val('fTime')).getTime(),
+      note:val('fNote'),kind:segState.feedKind,minutes:+val('fMinutes')||0,ml:+val('fMl')||0,food:val('fFood')});
+    original.records=old?original.records.map(x=>x.id===old.id?{...x,...r}:x):[...original.records,r];
+    localStorage.setItem(LS_KEY,JSON.stringify(original));
+    db=original; closeSheet(); render();
+  } catch(e){ alert(e.message||'保存失败，原记录未修改'); }
+  finally { activeSave=false; }
+}
 async function submitRecord(type){
+  if(type==='feed'){ saveFeed(); return; }
   const ts=new Date(val("fTime")||Date.now()).getTime();
   if(type==="birth"&&db.stage==="prep"){
     db.due=val("fDue"); db.stage="preg";
@@ -869,6 +949,7 @@ async function submitRecord(type){
 document.querySelectorAll("nav button").forEach(b=>
   b.onclick=()=>{ tab=b.dataset.tab; render(); });
 render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body>
 </html>

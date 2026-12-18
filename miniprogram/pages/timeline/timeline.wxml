@@ -11,6 +11,7 @@
         <image wx:if="{{item.photoPath}}" src="{{item.photoPath}}" mode="aspectFill"
           style="width:112rpx;height:112rpx;border-radius:24rpx;flex:none;"
           catchtap="preview" data-path="{{item.photoPath}}" />
+        <button wx:if="{{item.type === 'feed'}}" size="mini" catchtap="editFeed" data-id="{{item.id}}">编辑</button>
         <view class="item-time">{{item.time}}</view>
       </view>
     </block>

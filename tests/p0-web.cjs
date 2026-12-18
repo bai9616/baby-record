@@ -1,0 +1,35 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const { chromium }=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,args:['--no-sandbox']});
+ try{
+  const origin=process.env.TEST_URL||'http://127.0.0.1:4178';
+  const ctx=await browser.newContext({viewport:{width:390,height:844}});const external=[];
+  ctx.on('request',r=>{if(!r.url().startsWith(origin+'/')||r.method()!=='GET')external.push(r.url());});
+  let p=await ctx.newPage();let notices=[];const listen=()=>p.on('dialog',d=>{notices.push(d.message());return d.accept();});listen();
+  await p.goto(origin); await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await ctx.setOffline(true);
+  await p.evaluate(()=>openSheet('feed'));await p.locator('#fMl').fill('98');await p.locator('#fNote').fill('合成样本');
+  await p.evaluate(()=>{submitRecord('feed');submitRecord('feed');});
+  const rows=()=>p.evaluate(()=>load().records.filter(x=>x.type==='feed'));
+  let [r]=await rows();assert.equal((await rows()).length,1);
+  await p.close();p=await ctx.newPage();listen();await p.goto(origin);assert.equal((await rows()).length,1);
+  await p.evaluate(id=>editFeed(id),r.id);await p.locator('#fMl').fill('105');await p.evaluate(()=>submitRecord('feed'));
+  await p.reload();assert.equal((await rows())[0].ml,105);assert.equal((await rows())[0].ts,r.ts);
+  await p.evaluate(()=>{tab='settings';render();});await p.locator('#feedPassword').fill('test password 123');
+  const download=p.waitForEvent('download');await p.getByRole('button',{name:'导出加密喂养备份'}).click();
+  const buffer=await fs.readFile(await (await download).path());assert.ok(!buffer.toString().includes('合成样本'));
+  await p.evaluate(id=>delRecord(id),r.id);assert.equal((await rows()).length,0);
+  for(const password of ['wrong password 123','test password 123','test password 123']){
+    await p.locator('#feedPassword').fill(password);
+    const before=notices.length;
+    await p.locator('#feedBackupFile').setInputFiles({name:'backup.json',mimeType:'application/json',buffer});
+    await p.waitForFunction(()=>!backupBusy);
+    assert.ok(notices.length>before);
+    assert.equal((await rows()).length,password.startsWith('wrong')?0:1);
+  }
+  assert.deepEqual(external,[]);
+  console.log('PASS Chromium mobile: offline/reopen, double save, edit/delete, encrypted backup/restore, no external requests');
+ } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

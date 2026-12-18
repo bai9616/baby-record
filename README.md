@@ -42,3 +42,12 @@ A tiny, private web app that follows the whole journey: trying to conceive, preg
 ## 许可
 
 [MIT](LICENSE)
+
+## P0 本机喂养与离线使用
+
+在现有 v6 数据和页面中增加喂养编辑、保存防重复，以及喂养专用加密备份。原有出生、成长、疫苗、体检、照片和旧的备份入口保留；旧版全量备份仍是明文，请谨慎保存。新增入口只备份喂养记录，不包含宝宝资料或照片。密码至少 12 个字符，无法找回；两端使用同一版本的加密格式，同编号不重复导入，不覆盖其他记录。没有后台同步。清缓存或换机前，请先自行保存备份。
+
+- 网页：用 HTTPS 或 localhost 打开 `index.html` 所在目录。首次加载需要联网；离线缓存就绪后，可断网重新打开。需要测试时请使用测试资料，不用家庭数据。
+- 微信：导入现有 `miniprogram` 目录，设置页可手动复制或粘贴加密备份，不自动上传。真机首次加载、退出后离线重新打开、长文本和存储容量仍需 iOS/Android 验证。
+- 测试：`node tests/p0-mini.cjs` 使用合成记录和微信接口模拟；`tests/p0-web.cjs` 使用 Playwright Chromium 手机视口，测试地址默认为 `http://127.0.0.1:4178`，依赖可在独立测试环境安装。它们都不接触生产数据。
+- 备份加密使用 PBKDF2-SHA256 和 AES-256-GCM，依赖许可证在 `vendor`。以 esbuild 0.25.12、`@noble/ciphers` 1.3.0、`@noble/hashes` 1.8.0 从 `scripts/feeding-backup.ts` 生成两个入口：浏览器 IIFE（全局 `FeedingBackup`）与微信 CommonJS；浏览器端目标 ES2020。

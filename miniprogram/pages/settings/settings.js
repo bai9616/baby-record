@@ -1,4 +1,12 @@
 const S = require("../../utils/store.js");
+const B = require("../../utils/vendor/feeding-backup.js");
+const feedRows=records=>records.filter(r=>r.type==='feed').map(r=>({...r,ml:r.ml||0,minutes:r.minutes||0,food:r.food||'',note:r.note||''}));
+function localRandom(length){
+  return new Promise((resolve,reject)=>{
+    if(typeof wx.getRandomValues!=='function') return reject(new Error('当前微信不支持安全随机数'));
+    wx.getRandomValues({length,success:r=>resolve(new Uint8Array(r.randomValues)),fail:()=>reject(new Error('随机数获取失败'))});
+  });
+}
 
 Page({
   data: {},
@@ -22,6 +30,32 @@ Page({
     db.baby.name = (d.name || "").trim(); db.baby.birth = d.birth || "";
     S.save(db);
     wx.showToast({ title: "已保存" });
+  },
+  clearFeedBackup(){this.setData({feedPassword:'',feedBackup:''});},
+  onHide(){this.clearFeedBackup();},
+  async exportFeedBackup(){
+    if(this.backupBusy) return; this.backupBusy=true;
+    try {
+      const feedBackup=await B.encryptBackup(feedRows(S.load().records),this.data.feedPassword||'',localRandom);
+      this.setData({feedBackup,feedPassword:''});
+      wx.showToast({title:'密文已生成',icon:'none'});
+    } catch(e){ wx.showModal({title:'备份失败',content:e.message||'请重试',showCancel:false}); }
+    finally{this.backupBusy=false;}
+  },
+  async importFeedBackup(){
+    if(this.backupBusy) return; this.backupBusy=true;
+    try {
+      const restored=await B.decryptBackup((this.data.feedBackup||'').trim(),this.data.feedPassword||'');
+      const confirm=await new Promise((resolve,reject)=>wx.showModal({title:'导入喂养备份',
+        content:'合并 '+restored.length+' 条？同编号保留本机记录。',success:r=>resolve(r.confirm),fail:reject}));
+      if(!confirm) return;
+      const db=S.load(), result=B.mergeFeeds(feedRows(db.records),restored);
+      const ids=new Set(db.records.map(r=>r.id));
+      const added=result.feeds.filter(r=>!ids.has(r.id)); db.records=db.records.concat(added); S.save(db);
+      this.clearFeedBackup();
+      wx.showModal({title:'导入完成',content:'新增 '+added.length+' 条，保留本机冲突 '+(result.conflicts+result.added-added.length)+' 条',showCancel:false});
+    } catch(e){ wx.showModal({title:'导入失败',content:e.message||'原记录未修改',showCancel:false}); }
+    finally{this.backupBusy=false;}
   },
   exportData() {
     wx.setClipboardData({

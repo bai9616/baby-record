@@ -18,21 +18,21 @@
       </view>
       <block wx:if="{{feedKind === '母乳'}}">
         <view class="field-label">时长（分钟）</view>
-        <input class="field" type="number" placeholder="15" bindinput="onInput" data-k="minutes" />
+        <input class="field" type="number" placeholder="15" bindinput="onInput" data-k="minutes" value="{{minutes}}" />
       </block>
       <block wx:elif="{{feedKind === '奶粉'}}">
         <view class="field-label">奶量（ml）</view>
-        <input class="field" type="number" placeholder="120" bindinput="onInput" data-k="ml" />
+        <input class="field" type="number" placeholder="120" bindinput="onInput" data-k="ml" value="{{ml}}" />
       </block>
       <block wx:else>
         <view class="field-label">吃了什么</view>
-        <input class="field" placeholder="比如：米粉、南瓜泥" bindinput="onInput" data-k="food" />
+        <input class="field" placeholder="比如：米粉、南瓜泥" bindinput="onInput" data-k="food" value="{{food}}" />
       </block>
     </block>
 
     <block wx:if="{{type === 'sleep'}}">
       <view class="field-label">睡了多久（分钟）</view>
-      <input class="field" type="number" placeholder="90" bindinput="onInput" data-k="minutes" />
+      <input class="field" type="number" placeholder="90" bindinput="onInput" data-k="minutes" value="{{minutes}}" />
     </block>
 
     <block wx:if="{{type === 'diaper'}}">
@@ -103,7 +103,7 @@
       <view class="field">{{time}}</view>
     </picker>
     <view class="field-label">备注（可选）</view>
-    <input class="field" bindinput="onInput" data-k="note" />
+    <input class="field" bindinput="onInput" data-k="note" value="{{note}}" />
     <view class="primary-btn" bindtap="submit">保存</view>
   </block>
 </view>

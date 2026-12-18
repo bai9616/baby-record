@@ -26,6 +26,12 @@
   </view>
   <view class="card">
     <view class="card-title">数据</view>
+    <view class="field-label">喂养备份密码（至少 12 字符）</view>
+    <input class="field" password maxlength="128" value="{{feedPassword}}" data-k="feedPassword" bindinput="onInput" />
+    <view class="row-btn" bindtap="exportFeedBackup">生成加密喂养备份</view>
+    <textarea class="field" value="{{feedBackup}}" data-k="feedBackup" bindinput="onInput" maxlength="-1" placeholder="手动复制或粘贴加密备份" />
+    <view class="row-btn" bindtap="importFeedBackup">导入加密喂养备份</view>
+    <view class="hint">加密备份仅含喂养记录。应用不自动复制或上传。以下旧版备份不加密。</view>
     <view class="row-btn" bindtap="exportData">⬇️ 轻备份：只导出文字（复制到剪贴板）</view>
     <view class="row-btn" bindtap="exportFull">⬇️ 全备份：文字 + 照片（单文件）</view>
     <view class="row-btn" bindtap="importData">⬆️ 从剪贴板导入</view>
