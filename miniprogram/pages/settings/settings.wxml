@@ -31,9 +31,9 @@
     <view class="row-btn" bindtap="exportFeedBackup">生成加密喂养备份</view>
     <textarea class="field" value="{{feedBackup}}" data-k="feedBackup" bindinput="onInput" maxlength="-1" placeholder="手动复制或粘贴加密备份" />
     <view class="row-btn" bindtap="importFeedBackup">导入加密喂养备份</view>
-    <view class="hint">加密备份仅含喂养记录。应用不自动复制或上传。以下旧版备份不加密。</view>
+    <view class="hint">加密备份仅含喂养记录。应用不自动复制或上传。以下备份含私密记录和已保存的坐标，不加密，请勿发给他人。</view>
     <view class="row-btn" bindtap="exportData">⬇️ 轻备份：只导出文字（复制到剪贴板）</view>
-    <view class="row-btn" bindtap="exportFull">⬇️ 全备份：文字 + 照片（单文件）</view>
+    <view class="row-btn" bindtap="exportFull">⬇️ 全备份：文字 + 照片（复制到剪贴板）</view>
     <view class="row-btn" bindtap="importData">⬆️ 从剪贴板导入</view>
     <view class="hint">所有数据只存在这台手机的微信里，不上传任何服务器。换手机前要用「全备份」，否则照片找不回。</view>
   </view>

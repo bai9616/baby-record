@@ -2,7 +2,7 @@
   <block wx:if="{{born}}">
     <view class="card">
       <view class="card-title">免费疫苗（国家免疫规划 0–6 岁）</view>
-      <view class="hint">月龄是可以打的最小年龄，推迟了尽早补、不必从头打。具体以预防接种证和门诊安排为准。点任意一针标记已打。</view>
+      <view class="hint">以下为原型中的参考项目，请以接种证和门诊安排为准。需要日历提醒时，在下方添加自定义疫苗并选择计划日期。</view>
     </view>
     <block wx:for="{{groups}}" wx:key="label" wx:for-item="g">
       <view class="day-title">{{g.label}}</view>
@@ -16,7 +16,7 @@
       </view>
     </block>
 
-    <view class="day-title">自费疫苗（自定义）</view>
+    <view class="day-title">我的疫苗预约</view>
     <view class="item" wx:for="{{customs}}" wx:key="id" bindtap="tapCustom" data-id="{{item.id}}">
       <view class="dot" style="background:{{item.done ? '#4caf7d' : '#f3e2d8'}}">{{item.done ? '✓' : '💉'}}</view>
       <view class="item-body">
@@ -25,7 +25,7 @@
       </view>
       <view class="item-time" style="color:{{item.done ? '#4caf7d' : '#9a7f78'}}">{{item.done ? '已打' : '待打'}}</view>
     </view>
-    <view class="row-btn" bindtap="tapCustom">＋ 添加自费疫苗</view>
+    <view class="row-btn" bindtap="tapCustom">＋ 添加自定义疫苗</view>
 
     <view class="day-title">儿保体检</view>
     <view class="item" wx:for="{{checkups}}" wx:key="id" bindtap="tapCheckup" data-id="{{item.id}}">

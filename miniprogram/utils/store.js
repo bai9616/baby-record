@@ -48,6 +48,7 @@ function cycleInfo(db) {
   return { last, next, ovu, fertileStart };
 }
 const TYPES = {
+  photo:{ico:"📷",label:"照片",color:"#16876d"},
   feed: { ico: "🍼", label: "喂奶", color: "#e8836b" },
   sleep: { ico: "😴", label: "睡眠", color: "#7b8cde" },
   diaper: { ico: "🧷", label: "尿布", color: "#e0a83c" },
@@ -59,6 +60,7 @@ const TYPES = {
   birth: { ico: "🎉", label: "分娩", color: "#e8836b" }
 };
 function recordTitle(r) {
+  if(r.type==="photo")return r.story||"成长照片";
   if (r.type === "feed") return r.kind === "母乳" ? "母乳 " + (r.minutes || 0) + " 分钟"
     : r.kind === "奶粉" ? "奶粉 " + (r.ml || 0) + " ml" : "辅食 " + (r.food || "");
   if (r.type === "sleep") return "睡了 " + Math.floor((r.minutes || 0) / 60) + " 小时 " + ((r.minutes || 0) % 60) + " 分钟";

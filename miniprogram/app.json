@@ -1,1 +1,47 @@
-{"pages": ["pages/home/home", "pages/timeline/timeline", "pages/growth/growth", "pages/vaccine/vaccine", "pages/settings/settings", "pages/record/record"], "sitemapLocation": "sitemap.json", "style": "v2", "tabBar": {"backgroundColor": "#ffffff", "borderStyle": "white", "color": "#9a7f78", "list": [{"pagePath": "pages/home/home", "text": "首页"}, {"pagePath": "pages/timeline/timeline", "text": "记录"}, {"pagePath": "pages/growth/growth", "text": "成长"}, {"pagePath": "pages/vaccine/vaccine", "text": "疫苗"}, {"pagePath": "pages/settings/settings", "text": "设置"}], "selectedColor": "#e8836b"}, "window": {"backgroundColor": "#fdf6f0", "navigationBarBackgroundColor": "#fdf6f0", "navigationBarTextStyle": "black", "navigationBarTitleText": "小陶罐"}}
+{
+  "pages": [
+    "pages/journey/journey",
+    "pages/home/home",
+    "pages/timeline/timeline",
+    "pages/growth/growth",
+    "pages/vaccine/vaccine",
+    "pages/settings/settings",
+    "pages/record/record"
+  ],
+  "sitemapLocation": "sitemap.json",
+  "style": "v2",
+  "tabBar": {
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "color": "#9a7f78",
+    "list": [
+      {
+        "pagePath": "pages/journey/journey",
+        "text": "路线"
+      },
+      {
+        "pagePath": "pages/timeline/timeline",
+        "text": "记录"
+      },
+      {
+        "pagePath": "pages/growth/growth",
+        "text": "成长"
+      },
+      {
+        "pagePath": "pages/vaccine/vaccine",
+        "text": "疫苗"
+      },
+      {
+        "pagePath": "pages/settings/settings",
+        "text": "设置"
+      }
+    ],
+    "selectedColor": "#167361"
+  },
+  "window": {
+    "backgroundColor": "#fdf6f0",
+    "navigationBarBackgroundColor": "#fdf6f0",
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "小陶罐"
+  }
+}

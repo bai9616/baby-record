@@ -20,6 +20,7 @@ Page({
   setStage(e) {
     const db = S.load();
     db.stage = e.currentTarget.dataset.stage;
+    db.stop = db.stage==='born'?3:db.stage==='preg'?1:0;
     S.save(db); this.onShow();
   },
   onInput(e) { this.setData({ [e.currentTarget.dataset.k]: e.detail.value }); },
@@ -98,12 +99,13 @@ Page({
             title: "导入会覆盖现有记录，确定？",
             success: async r => {
               if (!r.confirm) return;
-              if (fullPhotos) {
-                for (const rec of d.records) {
-                  if (rec.photoId && fullPhotos[rec.photoId]) {
-                    rec.photoPath = await S.writePhotoBase64(rec.photoId, fullPhotos[rec.photoId]);
-                  }
-                }
+              for (const rec of d.records) {
+                delete rec.photoPath;
+                const raw = fullPhotos && fullPhotos[rec.photoId];
+                if (typeof raw==='string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(raw)) {
+                  rec.photoId=S.uid();
+                  rec.photoPath=await S.writePhotoBase64(rec.photoId,raw);
+                } else { delete rec.photoId; delete rec.photoHash; }
               }
               wx.setStorageSync("baby-record-v1", d);
               this.onShow();

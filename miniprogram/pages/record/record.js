@@ -11,7 +11,7 @@ Page({
     const now = new Date();
     this.setData({
       type: q.type, stage: db.stage,
-      date: S.todayStr(),
+      date: q.day || S.todayStr(),
       time: S.pad(now.getHours()) + ":" + S.pad(now.getMinutes())
     });
     const titles = {

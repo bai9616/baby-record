@@ -2,6 +2,16 @@
 
 装下小时光，慢慢长大。
 
+## P1 成长路线与相册
+
+- [微信小程序](miniprogram/README.md) 为主要入口。用微信开发者工具导入 `miniprogram` 目录，选择成长阶段和日期，按天登记。照片可从手机相册、相机和微信聊天中选取，导入前可以核对日期、地点和家人可见范围。
+- [成长路线网页版](web-journey/) 独立放在 `web-journey` 目录，使用 HTTPS 或 localhost 访问。支持按日归档、家人预览和导出只读相册。随附的第三方依赖及许可见 [vendor](web-journey/vendor/sources.txt)。
+- 两端均为本机体验版，数据不会跨设备同步。家人预览是本机展示效果，尚未接入家庭账号权限或微信订阅通知。请保留原图。
+- 在仓库根目录运行 `node tests/check.cjs` 验证成长相册，运行 `node tests/p0-mini.cjs` 回归测试喂养记录。测试图片为带模拟拍摄信息的应用图标。
+
+## 原版首页
+
+
 从备孕到出生的全程记录小工具：备孕排卵推算、叶酸打卡，孕期孕周倒计时、产检、数胎动、待产包清单，分娩记录（顺产/剖腹产），以及出生后的喂奶、睡眠、尿布、身高体重和成长里程碑。
 
 A tiny, private web app that follows the whole journey: trying to conceive, pregnancy, birth, and baby's daily life.

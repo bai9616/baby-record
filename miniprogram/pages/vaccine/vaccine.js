@@ -5,6 +5,7 @@ Page({
   onShow() { this.refresh(); },
   refresh() {
     const db = S.load();
+    this.activeDay=getApp().activeDay||S.todayStr();getApp().activeDay=null;
     if (!db.baby.birth) { this.setData({ born: false }); return; }
     const birth = new Date(db.baby.birth + "T00:00:00");
     const now = new Date(); now.setHours(0, 0, 0, 0);
@@ -14,7 +15,7 @@ Page({
       const rec = db.vaccines[id];
       let status, color;
       if (rec) { status = "已打"; color = "#4caf7d"; }
-      else if (now >= due) { status = "待补，尽早约门诊"; color = "#e0a83c"; }
+      else if (now >= due) { status = "未登记"; color = "#e0a83c"; }
       else if (due - now <= 14 * 864e5) { status = "临近"; color = "#e8836b"; }
       else { status = "未到时间"; color = "#9a7f78"; }
       const label = (months === 0 ? "出生时" : months < 12 ? months + " 月龄" : (months / 12) + " 岁")
@@ -49,7 +50,7 @@ Page({
     const rec = db.vaccines[id] || {};
     this.setData({ editing: {
       kind: "vaccine", id, title: "💉 " + v[2],
-      date: rec.date || S.todayStr(), place: rec.place || "", note: rec.note || "",
+      date: rec.date || this.activeDay, place: rec.place || "", note: rec.note || "",
       marked: !!db.vaccines[id]
     }});
   },
@@ -57,7 +58,7 @@ Page({
     const db = S.load(); const id = e.currentTarget.dataset.id || "";
     const c = db.customVaccines.find(x => x.id === id) || {};
     this.setData({ editing: {
-      kind: "custom", id, title: "💉 " + (id ? "自费疫苗" : "添加自费疫苗"),
+      kind: "custom", id, title: "💉 " + (id ? "自定义疫苗" : "添加自定义疫苗"),
       name: c.name || "", plan: c.plan || "", date: c.date || "", note: c.note || "",
       marked: !!id
     }});
@@ -68,7 +69,7 @@ Page({
     const rec = db.checkupsDone[id] || {};
     this.setData({ editing: {
       kind: "checkup", id, title: "🩺 " + n[2],
-      date: rec.date || S.todayStr(), note: rec.note || "",
+      date: rec.date || this.activeDay, note: rec.note || "",
       marked: !!db.checkupsDone[id]
     }});
   },

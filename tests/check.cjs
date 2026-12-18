@@ -1,0 +1,65 @@
+const assert=require('node:assert/strict')
+const bytes=Uint8Array.from(require('node:fs').readFileSync(__dirname+'/metadata.jpg')).buffer
+let data,page,selected,clicked
+const copy=x=>x&&JSON.parse(JSON.stringify(x))
+global.wx={
+ getStorageSync(){return copy(data)},setStorageSync(k,x){data=copy(x)},
+ getFileSystemManager:()=>({getFileInfo:o=>o.success({size:bytes.byteLength,digest:'sample'}),readFile:o=>o.success({data:bytes})}),
+ showLoading(){},hideLoading(){},hideTabBar(){},showTabBar(){},pageScrollTo(){},showToast(){},
+ chooseMessageFile:opts=>opts.success({tempFiles:[{path:"chat.jpg"}]}),
+ chooseMedia:opts=>{selected=opts;return opts.success({tempFiles:[{tempFilePath:'sample'},{tempFilePath:'same'}]})},
+ navigateTo:({url})=>clicked=url
+}
+global.Page=p=>{page=p;p.setData=o=>Object.assign(p.data,o)}
+const R=require('../miniprogram/utils/route'),P=require('../miniprogram/utils/photo')
+require('../miniprogram/pages/journey/journey')
+const tap=dataset=>({currentTarget:{dataset}})
+async function check(){
+ assert.deepEqual(P.readMeta(bytes,'2026-12-19'),{date:'2025-10-27',time:'12:34',gps:'34.25000, 108.50000'})
+ assert.deepEqual(P.readMeta(bytes.slice(0,20),'2026-12-19'),{})
+ assert.equal(R.age('2024-03-01','2024-02-28'),'出生第 3 天')
+ assert.equal(R.age('2024-02-28','2024-02-28'),'出生第 1 天')
+ page.onShow()
+ assert.equal(page.data.stop,-1)
+ page.station(tap({i:3}))
+ assert(page.data.birthday)
+ page.birthChange({detail:{value:'2025-10-12'}});page.confirmBirth()
+ assert.equal(data.stop,3)
+ assert.equal(page.data.actions.length,6)
+ page.station(tap({i:2}));assert.equal(data.stop,3)
+ page.station(tap({i:3}));page.selectDay('2025-10-27')
+ page.add(tap({k:'feed'}));assert(clicked.endsWith('type=feed&day=2025-10-27'))
+ page.chat()
+ await new Promise(ok=>setImmediate(ok))
+ assert.equal(page.data.drafts[0].path,'chat.jpg')
+ page.cancel()
+ page.pick()
+ await new Promise(ok=>setImmediate(ok))
+ assert.equal(page.data.drafts.length,1)
+ assert.equal(page.data.skipped,1)
+ assert(!page.data.drafts[0].keep)
+ assert(!page.data.drafts[0].shared)
+ Object.assign(page.data.drafts[0],{story:'sample story',shared:true,place:'secret'})
+ page.data.drafts.push({...page.data.drafts[0],date:'2025-10-28',story:'hidden',shared:false,hash:'other'})
+ P.savePixels=async (_,id)=>'/local/'+id
+ await page.save()
+ assert.equal(data.records.length,2)
+ assert.equal(data.records[0].gps,'')
+ data.records.push({type:'feed',ts:new Date('2025-10-27T12:00:00').getTime(),kind:'奶粉',ml:100})
+ data.customVaccines.push({plan:'2025-10-28',name:'reminder'})
+ page.draw()
+ assert.equal(page.data.cards.length,2)
+ assert(page.data.cells.some(c=>c.pic&&c.log))
+ assert(page.data.cells.some(c=>c.pic&&c.plan))
+ page.switchRole()
+ const view=JSON.stringify(page.data.cards)
+ assert(view.includes('sample story')&&!/hidden|secret|奶粉|reminder|34.25000|12:34/.test(view))
+ assert.equal(page.data.cards.length,1)
+ assert.equal(page.data.cards[0].age,'出生第 16 天')
+ page.switchRole()
+ page.edit(tap({id:data.records[0].id}));page.data.drafts[0].date='2025-10-28';await page.save()
+ assert.equal(page.data.cards[0].pics.length,2)
+ assert.equal(page.data.cards[1].pics.length,0)
+ console.log('PASS: date/GPS, damaged EXIF, age, stage, record link, duplicates, save, calendar, reminder, viewer privacy and regrouping')
+}
+check().catch(e=>{console.error(e);process.exitCode=1})
