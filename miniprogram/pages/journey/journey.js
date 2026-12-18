@@ -78,6 +78,7 @@ Page({
     if(urls.includes(current))wx.previewImage({urls,current})
   },
   chat(){this.pick('chat')},
+  file(){this.pick('file')},
   pick(source){
     if(this.busy||this.data.family)return
     this.busy=true
@@ -98,6 +99,7 @@ Page({
         if(!this.data.drafts.length)tip('这些照片已导入')
       },fail:e=>{this.busy=false;if(!/cancel/.test(e.errMsg))tip('未能选择照片，请检查授权')}}
     if(source==='chat')wx.chooseMessageFile({count:9,type:'image',...callbacks})
+    else if(source==='file')wx.chooseMessageFile({count:9,type:'file',extension:['jpg','jpeg','heic','heif','png'],...callbacks})
     else wx.chooseMedia({count:9,mediaType:['image'],sourceType:['album','camera'],sizeType:['original'],...callbacks})
   },
   change(e){

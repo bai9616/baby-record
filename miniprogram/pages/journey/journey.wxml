@@ -59,6 +59,7 @@
     <view wx:if="{{!family}}" class="importrow">
       <button class="orange" bindtap="pick">📷 导入照片</button>
       <button class="plain" bindtap="chat">从聊天选图</button>
+      <button class="plain" bindtap="file">从文件导入</button>
     </view>
 
     <view wx:if="{{!family && actions.length}}" class="actions">
