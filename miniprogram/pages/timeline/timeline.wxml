@@ -1,4 +1,9 @@
 <view class="wrap">
+  <view class="quick">
+    <view wx:for="{{quick}}" wx:key="k" class="qbtn" bindtap="add" data-k="{{item.k}}">
+      <text class="qico">{{item.ico}}</text><text>{{item.label}}</text>
+    </view>
+  </view>
   <block wx:if="{{groups.length}}">
     <block wx:for="{{groups}}" wx:key="day" wx:for-item="g">
       <view class="day-title">{{g.day}}</view>
@@ -8,14 +13,11 @@
           <view class="item-title">{{item.title}}</view>
           <view class="item-note" wx:if="{{item.note}}">{{item.note}}</view>
         </view>
-        <image wx:if="{{item.photoPath}}" src="{{item.photoPath}}" mode="aspectFill"
-          style="width:112rpx;height:112rpx;border-radius:24rpx;flex:none;"
-          catchtap="preview" data-path="{{item.photoPath}}" />
         <button wx:if="{{item.type === 'feed'}}" size="mini" catchtap="editFeed" data-id="{{item.id}}">编辑</button>
         <view class="item-time">{{item.time}}</view>
       </view>
     </block>
     <view class="hint" style="text-align:center;margin-top:20rpx;">长按一条记录可以删除</view>
   </block>
-  <view class="card" wx:else><view class="empty">还没有记录</view></view>
+  <view class="card" wx:else><view class="empty">还没有记录，点上方按钮记第一笔吧</view></view>
 </view>

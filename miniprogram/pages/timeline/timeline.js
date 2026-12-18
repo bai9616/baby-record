@@ -1,10 +1,14 @@
 const S = require("../../utils/store.js");
 
 Page({
-  data: { groups: [] },
+  data: { groups: [], quick: [
+    { k: "feed", ico: "🍼", label: "喂奶" }, { k: "diaper", ico: "🧷", label: "尿布" },
+    { k: "sleep", ico: "😴", label: "睡眠" }, { k: "growth", ico: "📏", label: "身高体重" },
+    { k: "note", ico: "⭐", label: "里程碑" }, { k: "vaccine", ico: "💉", label: "疫苗体检" }
+  ] },
   onShow() {
     const db = S.load();
-    const sorted = db.records.slice().sort((a, b) => b.ts - a.ts).map(S.decorate);
+    const sorted = db.records.filter(r => r.type !== 'photo').slice().sort((a, b) => b.ts - a.ts).map(S.decorate);
     const groups = [];
     for (const r of sorted) {
       const g = groups[groups.length - 1];
@@ -12,6 +16,11 @@ Page({
       else groups.push({ day: r.day, items: [r] });
     }
     this.setData({ groups });
+  },
+  add(e) {
+    const k = e.currentTarget.dataset.k;
+    if (k === "vaccine") { getApp().activeDay = S.todayStr(); wx.navigateTo({ url: "/pages/vaccine/vaccine" }); return; }
+    wx.navigateTo({ url: "/pages/record/record?type=" + k + "&day=" + S.todayStr() });
   },
   editFeed(e) {
     const id=e.currentTarget.dataset.id;
