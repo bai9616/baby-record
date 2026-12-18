@@ -7,25 +7,40 @@ const types=[
   ['feed','sleep','growth','vaccine','note'],['growth','vaccine','note']
 ]
 const titles={note:'成长日记',vaccine:'疫苗体检'}
+const emojis=['🌱','🤰','🎂','🍼','🧸','🎒']
+function addDays(d,n){const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+n);return R.dayOf(t)}
+function range(db,stop){
+  const b=db.baby.birth
+  if(stop===2)return b?[b,b]:[null,null]
+  if(!b)return stop===0?['0000-01-01',db.due?addDays(db.due,-280):'9999-12-31']:['0000-01-01','9999-12-31']
+  if(stop===0)return ['0000-01-01',addDays(b,-281)]
+  if(stop===1)return [addDays(b,-280),addDays(b,-1)]
+  if(stop===3)return [b,R.dayOf(S.addMonths(b,12))]
+  if(stop===4)return [addDays(R.dayOf(S.addMonths(b,12)),1),R.dayOf(S.addMonths(b,36))]
+  return [addDays(R.dayOf(S.addMonths(b,36)),1),'9999-12-31']
+}
 Page({
-  data:{labels:R.labels,week:'一二三四五六日'.split(''),stop:-1,family:false,album:false,drafts:[],limit:20},
+  data:{labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false},
   onLoad(){wx.hideShareMenu()},
   onShow(){
     if(this.data.drafts.length)return
     const db=S.load(),today=S.todayStr()
     const current=R.current(db)
-    const stop=current!==this.data.current||this.data.stop<0?current:this.data.stop
-    this.setData({current,stop,today,day:this.data.day||today,ym:this.data.ym||today.slice(0,7)})
+    const first=current<0
+    const stop=first?-1:(this.data.stop<0?current:this.data.stop)
+    this.setData({current,stop,today,first,scrollTo:'st'+Math.max(stop,0)})
     this.draw()
   },
   draw(){
-    const db=S.load(),{stop,family,day,ym,limit,album}=this.data
+    const db=S.load(),{stop,family,limit}=this.data
     const groups=R.group(db,family)
-    const dates=Object.keys(groups).sort().reverse()
-    const cards=album?dates.slice(0,limit).map(d=>groups[d]):[groups[day]||{date:day,age:R.age(day,db.baby.birth),pics:[],logs:[],plans:[]}]
+    const [from,to]=range(db,stop)
+    let dates=Object.keys(groups).filter(d=>!from||(d>=from&&d<=to)).sort().reverse()
+    if(family)dates=Object.keys(groups).sort().reverse()
+    const cards=dates.slice(0,limit).map(d=>groups[d])
     const actions=(types[stop]||[]).map(k=>({k,title:titles[k]||S.TYPES[k].label}))
-    const plans=db.customVaccines.filter(c=>c.plan&&!c.date).sort((a,b)=>a.plan.localeCompare(b.plan))
-    this.setData({actions,cards,more:dates.length>limit,cells:family?[]:R.calendar(ym,groups),next:family?null:plans[0]||null,birth:db.baby.birth})
+    this.setData({actions,cards,more:dates.length>limit,birth:db.baby.birth,
+      empty:!cards.length,stageName:R.labels[stop]||''})
   },
   station(e){
     const stop=+e.currentTarget.dataset.i
@@ -40,36 +55,23 @@ Page({
     this.setData({birthday:false});this.visit(this.data.pending)
   },
   visit(stop){
-    this.setData({stop,album:false})
-    if(this.data.current<0)this.makeCurrent()
-    this.selectDay(stop===2?S.load().baby.birth:S.todayStr())
+    const db=S.load();db.stop=stop;db.stage=R.stage(stop);S.save(db)
+    this.setData({stop,current:stop,first:false,limit:30,scrollTo:'st'+stop})
+    this.draw();wx.pageScrollTo({scrollTop:0,duration:200})
   },
-  makeCurrent(){
-    const db=S.load();db.stop=this.data.stop;db.stage=R.stage(db.stop)
-    S.save(db);this.setData({current:db.stop});this.draw()
-  },
-  selectDay(day){this.setData({day,ym:day.slice(0,7),album:false});this.draw()},
-  tapDay(e){const d=e.currentTarget.dataset.day;if(d)this.selectDay(d)},
-  month(e){this.selectDay(e.detail.value===S.todayStr().slice(0,7)?S.todayStr():e.detail.value+'-01')},
-  step(e){const [y,m]=this.data.ym.split('-').map(Number);this.selectDay(R.dayOf(new Date(y,m-1+Number(e.currentTarget.dataset.n),1)))},
-  today(){this.selectDay(S.todayStr())},
   add(e){
     const k=e.currentTarget.dataset.k
-    if(k==='vaccine'){getApp().activeDay=this.data.day;wx.navigateTo({url:'/pages/vaccine/vaccine'});return}
-    wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+this.data.day})
+    if(k==='vaccine'){getApp().activeDay=S.todayStr();wx.navigateTo({url:'/pages/vaccine/vaccine'});return}
+    wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+S.todayStr()})
   },
-  overview(){wx.navigateTo({url:'/pages/home/home'})},
-  goGrowth(){wx.navigateTo({url:'/pages/growth/growth'})},
-  goVaccine(){wx.navigateTo({url:'/pages/vaccine/vaccine'})},
   goSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
-  openAlbum(){this.setData({album:!this.data.album,limit:20});this.draw()},
   switchRole(){
     const family=!this.data.family
     if(family)wx.hideTabBar();else wx.showTabBar()
-    this.setData({family,album:true,limit:20});this.draw()
+    this.setData({family,limit:30});this.draw()
     wx.pageScrollTo({scrollTop:0,duration:0})
   },
-  older(){this.setData({limit:this.data.limit+20});this.draw()},
+  older(){this.setData({limit:this.data.limit+30});this.draw()},
   preview(e){
     const urls=[].concat(...this.data.cards.map(c=>c.pics.map(p=>p.path)))
     const current=e.currentTarget.dataset.path
@@ -85,7 +87,7 @@ Page({
         try{
           const seen=new Set(S.load().records.map(r=>r.photoHash).filter(Boolean)),drafts=[]
           for(const f of res.tempFiles){
-            const item=await P.inspect({...f,tempFilePath:f.tempFilePath||f.path},S.todayStr(),this.data.album?S.todayStr():this.data.day)
+            const item=await P.inspect({...f,tempFilePath:f.tempFilePath||f.path},S.todayStr(),S.todayStr())
             if(item.hash&&seen.has(item.hash))continue
             if(item.hash)seen.add(item.hash)
             drafts.push(item)
@@ -138,9 +140,7 @@ Page({
       return tip(e.message==='date'?'请核对照片日期':'保存失败，请检查空间或改选 JPEG')
     }
     wx.hideLoading();this.busy=false;this.cancel()
-    this.setData({limit:20})
-    if(dates.size===1&&!this.data.album&&this.data.stop>=0)this.selectDay([...dates][0])
-    else {this.setData({album:true});this.draw()}
+    this.setData({limit:30});this.draw()
     tip('已归入 '+dates.size+' 天')
   }
 })
