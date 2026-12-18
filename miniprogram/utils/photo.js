@@ -1,6 +1,6 @@
 // Parse only EXIF capture time and GPS. A missing or damaged header is not a capture date.
 function readMeta(buffer,today) {
-  const v=new DataView(buffer), end=Math.min(v.byteLength,1048576)
+  const v=new DataView(buffer), end=v.byteLength
   for(let base=0;base+8<=end;base++){
     const sig=v.getUint32(base)
     if(sig!==0x49492a00 && sig!==0x4d4d002a)continue
@@ -42,6 +42,14 @@ function readMeta(buffer,today) {
       if(out.date||out.gps)return out
     } catch (_) {}
   }
+  try {
+    const text=new TextDecoder('latin1').decode(new Uint8Array(buffer,0,end))
+    const m=text.match(/(?:CreateDate|DateCreated|ModifyDate)[^0-9]{0,24}(\d{4})[-:](\d{2})[-:](\d{2})[T ](\d{2}):(\d{2})/)
+    if(m){
+      const date=m[1]+'-'+m[2]+'-'+m[3]
+      if(date>='1900-01-01'&&date<=today)return {date,time:m[4]+':'+m[5]}
+    }
+  } catch (_) {}
   return {}
 }
 function fileCall(op,options){
@@ -54,7 +62,7 @@ async function inspect(f,today,day) {
   try {
     const stat=await fileCall('getFileInfo',{filePath:path,digestAlgorithm:'sha1'})
     hash=stat.digest||''
-    const header=await fileCall('readFile',{filePath:path,position:0,length:Math.min(stat.size,1048576)})
+    const header=await fileCall('readFile',{filePath:path,position:0,length:Math.min(stat.size,4194304)})
     meta=readMeta(header.data,today)
   }catch(_){}
   return {path,hash,date:meta.date||day,time:meta.time||'',auto:!!meta.date,
