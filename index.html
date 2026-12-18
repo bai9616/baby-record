@@ -296,13 +296,6 @@ function openKick(){
     <button class="kick-btn" onclick="kickTap()"><span id="kickNum">0</span> 次</button>
     <button class="save" onclick="kickSave()">保存这次胎动</button>
     <button class="cancel" onclick="closeSheet()">取消</button>`;
-  if(existing){
-    setSeg('feedKind',existing.kind);
-    document.getElementById('fNote').value=existing.note||'';
-    for(const [field,value] of [['fMinutes',existing.minutes],['fMl',existing.ml],['fFood',existing.food]]){
-      const input=document.getElementById(field); if(input) input.value=value ?? '';
-    }
-  }
   document.getElementById("mask").style.display="block";
   s.style.display="block";
 }
@@ -542,13 +535,6 @@ function viewVaccine(){
 function openSheetHtml(html){
   const s=document.getElementById("sheet");
   s.innerHTML=html;
-  if(existing){
-    setSeg('feedKind',existing.kind);
-    document.getElementById('fNote').value=existing.note||'';
-    for(const [field,value] of [['fMinutes',existing.minutes],['fMl',existing.ml],['fFood',existing.food]]){
-      const input=document.getElementById(field); if(input) input.value=value ?? '';
-    }
-  }
   document.getElementById("mask").style.display="block";
   s.style.display="block";
 }
