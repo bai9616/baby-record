@@ -1,6 +1,8 @@
-const cacheName='muse-baby-record-p0-v1';
+const cacheName='muse-baby-record-p0-v2-tinyjar';
 const scope=new URL(self.registration.scope);
-const shell=['./','./index.html','./manifest.webmanifest','./icon.svg','./vendor/feeding-backup.js'];
+const shell=['./','./index.html','./manifest.webmanifest','./icon.svg',
+  './icons/tinyjar-32.png','./icons/tinyjar-180.png','./icons/tinyjar-192.png',
+  './icons/tinyjar-512.png','./icons/tinyjar-maskable-512.png','./vendor/feeding-backup.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(shell))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('muse-baby-record-p0-')&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{

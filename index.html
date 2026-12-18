@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>宝宝成长记录 · 从备孕到出生</title>
+<title>小陶罐 · 宝宝成长记录</title>
+<meta name="application-name" content="小陶罐">
+<meta name="apple-mobile-web-app-title" content="小陶罐">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#fdf6f0">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/tinyjar-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/tinyjar-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/tinyjar-192.png">
 <style>
   :root{
     --bg:#fdf6f0; --card:#ffffff; --ink:#3d2c29; --muted:#9a7f78;
@@ -16,7 +23,9 @@
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   body{margin:0; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
        background:var(--bg); color:var(--ink); padding-bottom:84px;}
-  header{padding:20px 16px 8px;}
+  header{display:flex;align-items:center;gap:12px;max-width:560px;margin:0 auto;padding:20px 16px 8px;}
+  header img{flex:none;border-radius:14px;}
+  header div{min-width:0;overflow-wrap:anywhere;}
   header h1{font-size:22px; margin:0 0 4px;}
   header .age{color:var(--muted); font-size:14px;}
   main{padding:8px 16px; max-width:560px; margin:0 auto;}
@@ -92,8 +101,11 @@
 </head>
 <body>
 <header>
-  <h1 id="babyName">宝宝成长记录</h1>
-  <div class="age" id="babyAge"></div>
+  <img src="./icons/tinyjar-180.png" width="54" height="54" alt="小陶罐">
+  <div>
+    <h1 id="babyName">小陶罐</h1>
+    <div class="age" id="babyAge"></div>
+  </div>
 </header>
 <main id="view"></main>
 
@@ -171,7 +183,7 @@ function headerText(){
     if(days>=0){ const months=Math.floor(days/30.44);
       sub="出生第 "+(days+1)+" 天 · "+months+" 个月 "+(days-Math.floor(months*30.44))+" 天"; }
   }
-  return [db.baby.name?db.baby.name+" 的成长记录":"宝宝成长记录", sub];
+  return [db.baby.name?db.baby.name+" 的成长记录":"小陶罐", sub];
 }
 function pregWeek(){
   const due=new Date(db.due+"T00:00:00"); const now=new Date(); now.setHours(0,0,0,0);
