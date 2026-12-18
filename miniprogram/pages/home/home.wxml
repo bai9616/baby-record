@@ -1,4 +1,8 @@
 <view class="wrap">
+  <view class="tinyjar-brand">
+    <image src="/images/tinyjar.png" mode="aspectFit" aria-label="小陶罐" />
+    <text>装下小时光，慢慢长大。</text>
+  </view>
   <!-- 备孕 -->
   <block wx:if="{{stage === 'prep'}}">
     <view class="card hero" wx:if="{{cycle}}">
