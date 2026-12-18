@@ -78,6 +78,14 @@
   .kick-btn:active{transform:scale(.95);}
   canvas{width:100%; height:180px;}
   .hint{font-size:12px; color:var(--muted); line-height:1.7;}
+  .thumb{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;cursor:pointer;}
+  .wall{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;}
+  .wall img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:pointer;}
+  #viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:20;display:none;
+    flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+  #viewer img{max-width:96vw;max-height:78vh;border-radius:12px;}
+  #viewer .vbtns{display:flex;gap:12px;}
+  #viewer button{padding:10px 22px;border:none;border-radius:10px;font-size:15px;cursor:pointer;}
   .field{width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:10px;margin:6px 0 12px;background:#fffaf7;color:var(--ink);}
 </style>
 </head>
@@ -96,6 +104,14 @@
   <button data-tab="settings"><span class="ico">⚙️</span>设置</button>
 </nav>
 
+<div id="viewer">
+  <img id="viewerImg" alt="">
+  <div class="vbtns">
+    <button onclick="viewerReplace()">更换照片</button>
+    <button onclick="viewerDelete()">删除照片</button>
+    <button onclick="closeViewer()">关闭</button>
+  </div>
+</div>
 <div class="sheet-mask" id="mask" onclick="closeSheet()"></div>
 <div class="sheet" id="sheet"></div>
 
@@ -200,6 +216,7 @@ function render(){
   else if(tab==="vaccine") v.innerHTML=viewVaccine();
   else v.innerHTML=viewSettings();
   if(tab==="growth") drawChart();
+  hydratePhotos();
 }
 
 /* ---------- 备孕 ---------- */
@@ -319,6 +336,7 @@ function itemHtml(r){
     <div class="dot" style="background:${t.color}">${t.ico}</div>
     <div class="body"><div class="t">${escapeHtml(recordTitle(r))}</div>
     ${r.note?`<div class="s">${escapeHtml(r.note)}</div>`:""}</div>
+    ${r.photoId?`<img class="thumb" data-photo="${r.photoId}" onclick="openViewer('${r.id}')" alt="">`:""}
     <div class="time">${fmtTime(r.ts)}</div>
     <button class="del" onclick="delRecord('${r.id}')" title="删除">✕</button>
   </div>`;
@@ -388,6 +406,8 @@ function viewGrowth(){
       </div>
       ${lastG?`<p class="hint" style="margin-top:10px;">📏 本月末：${recordTitle(lastG)}</p>`:""}
       ${notes.length?notes.map(r=>`<p class="hint" style="margin-top:6px;">⭐ ${fmtDay(r.ts)} ${escapeHtml(recordTitle(r))}</p>`).join(""):""}
+      ${(()=>{const ps=inMonth.filter(r=>r.photoId);
+        return ps.length?`<div class="wall">${ps.map(r=>`<img data-photo="${r.photoId}" onclick="openViewer('${r.id}')" alt="">`).join("")}</div>`:"";})()}
       ${m<12?`<p class="hint" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px;">
         这个月龄常见发展（参考）：${MONTH_TIPS[m]}</p>`:""}
     </details>`;
@@ -568,6 +588,119 @@ function submitCheckup(id){
 }
 function unmarkCheckup(id){ delete db.checkupsDone[id]; save(); closeSheet(); render(); }
 
+
+/* ---------- 照片（v6，IndexedDB） ---------- */
+const photoCache={};
+let viewerRecordId=null, pendingPhotoData=null;
+function idb(){
+  return new Promise((res,rej)=>{
+    const req=indexedDB.open("baby-record-photos",1);
+    req.onupgradeneeded=()=>req.result.createObjectStore("photos");
+    req.onsuccess=()=>res(req.result);
+    req.onerror=()=>rej(req.error);
+  });
+}
+async function photoPut(id,dataUrl){
+  const dbi=await idb();
+  return new Promise((res,rej)=>{
+    const tx=dbi.transaction("photos","readwrite");
+    tx.objectStore("photos").put(dataUrl,id);
+    tx.oncomplete=res; tx.onerror=()=>rej(tx.error);
+  });
+}
+async function photoGet(id){
+  if(photoCache[id]) return photoCache[id];
+  const dbi=await idb();
+  const v=await new Promise((res,rej)=>{
+    const rq=dbi.transaction("photos").objectStore("photos").get(id);
+    rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error);
+  });
+  if(v) photoCache[id]=v;
+  return v;
+}
+async function photoDel(id){
+  delete photoCache[id];
+  const dbi=await idb();
+  return new Promise(res=>{
+    const tx=dbi.transaction("photos","readwrite");
+    tx.objectStore("photos").delete(id);
+    tx.oncomplete=res; tx.onerror=res;
+  });
+}
+async function photoAll(){
+  const dbi=await idb();
+  return new Promise((res,rej)=>{
+    const store=dbi.transaction("photos").objectStore("photos");
+    const keys=store.getAllKeys(), vals=store.getAll();
+    vals.onsuccess=()=>{ const out={};
+      keys.result.forEach((k,i)=>out[k]=vals.result[i]); res(out); };
+    vals.onerror=()=>rej(vals.error);
+  });
+}
+function hydratePhotos(){
+  document.querySelectorAll("img[data-photo]").forEach(async img=>{
+    const v=await photoGet(img.dataset.photo);
+    if(v) img.src=v;
+  });
+}
+function compressImage(file){
+  return new Promise((res,rej)=>{
+    const img=new Image();
+    img.onload=()=>{
+      const scale=Math.min(1,1600/Math.max(img.width,img.height));
+      const c=document.createElement("canvas");
+      c.width=Math.round(img.width*scale); c.height=Math.round(img.height*scale);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(img.src);
+      res(c.toDataURL("image/jpeg",0.8));
+    };
+    img.onerror=rej;
+    img.src=URL.createObjectURL(file);
+  });
+}
+async function previewPhoto(input){
+  if(!input.files[0]) return;
+  pendingPhotoData=await compressImage(input.files[0]);
+  const p=document.getElementById("photoPreview");
+  p.src=pendingPhotoData; p.style.display="block";
+}
+async function openViewer(recordId){
+  const r=db.records.find(x=>x.id===recordId);
+  if(!r||!r.photoId) return;
+  viewerRecordId=recordId;
+  document.getElementById("viewerImg").src=await photoGet(r.photoId);
+  document.getElementById("viewer").style.display="flex";
+}
+function closeViewer(){ document.getElementById("viewer").style.display="none"; }
+function viewerReplace(){
+  const input=document.createElement("input");
+  input.type="file"; input.accept="image/*";
+  input.onchange=async()=>{
+    if(!input.files[0]) return;
+    const r=db.records.find(x=>x.id===viewerRecordId);
+    const data=await compressImage(input.files[0]);
+    await photoPut(r.photoId,data);
+    photoCache[r.photoId]=data;
+    document.getElementById("viewerImg").src=data;
+    hydratePhotos();
+  };
+  input.click();
+}
+async function viewerDelete(){
+  if(!confirm("删除这张照片？文字记录保留。")) return;
+  const r=db.records.find(x=>x.id===viewerRecordId);
+  await photoDel(r.photoId);
+  delete r.photoId; save(); closeViewer(); render();
+}
+async function exportFull(){
+  const photos=await photoAll();
+  const blob=new Blob([JSON.stringify({db,photos})],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="baby-record-full-"+todayStr()+".json";
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
 /* ---------- 设置 ---------- */
 function viewSettings(){
   const stageName={prep:"备孕",preg:"孕期",born:"已出生"}[db.stage];
@@ -589,10 +722,11 @@ function viewSettings(){
     <button class="row-btn" style="text-align:center;background:var(--accent);color:#fff;font-weight:700;border:none;"
       onclick="saveSettings()">保存</button></div>
   <div class="card"><h2>数据</h2>
-    <button class="row-btn" onclick="exportData()">⬇️ 导出全部记录（JSON）</button>
+    <button class="row-btn" onclick="exportData()">⬇️ 轻备份：只导出文字记录（JSON）</button>
+    <button class="row-btn" onclick="exportFull()">⬇️ 全备份：文字 + 照片（单文件）</button>
     <button class="row-btn" onclick="document.getElementById('importFile').click()">⬆️ 导入记录</button>
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(this)">
-    <p class="hint">所有数据只存在这台设备的浏览器里，不上传任何服务器。换手机前记得先导出备份。把本页「添加到主屏幕」，用起来就像一个 App。</p>
+    <p class="hint">所有数据只存在这台设备的浏览器里，不上传任何服务器。换浏览器或清缓存前要用「全备份」，否则照片找不回。把本页「添加到主屏幕」，用起来就像一个 App。</p>
   </div>`;
 }
 function setStage(v){ db.stage=v; save(); render(); }
@@ -613,14 +747,22 @@ function exportData(){
 }
 function importData(input){
   const f=input.files[0]; if(!f) return;
-  f.text().then(t=>{ const d=JSON.parse(t);
-    if(d&&Array.isArray(d.records)){ localStorage.setItem(LS_KEY,JSON.stringify(d));
-      db=load(); render(); alert("导入成功"); }
-    else alert("文件格式不对"); }).catch(()=>alert("导入失败"));
+  f.text().then(async t=>{ const d=JSON.parse(t);
+    if(d&&d.db&&Array.isArray(d.db.records)){
+      localStorage.setItem(LS_KEY,JSON.stringify(d.db));
+      for(const [id,data] of Object.entries(d.photos||{})){
+        await photoPut(id,data); photoCache[id]=data; }
+      db=load(); render(); alert("全备份导入成功（文字+照片）");
+    } else if(d&&Array.isArray(d.records)){
+      localStorage.setItem(LS_KEY,JSON.stringify(d));
+      db=load(); render(); alert("导入成功");
+    } else alert("文件格式不对"); }).catch(()=>alert("导入失败"));
 }
 function delRecord(id){
   if(!confirm("删除这条记录？")) return;
-  db.records=db.records.filter(r=>r.id!==id); save(); render();
+  const r=db.records.find(x=>x.id===id);
+  if(r&&r.photoId) photoDel(r.photoId);
+  db.records=db.records.filter(x=>x.id!==id); save(); render();
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g,
   c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -644,6 +786,7 @@ function feedFieldsHtml(kind){
   return `<label>吃了什么</label><input id="fFood" placeholder="比如：米粉、南瓜泥">`;
 }
 function openSheet(type){
+  pendingPhotoData=null;
   const s=document.getElementById("sheet");
   const now=new Date(); const local=new Date(now.getTime()-now.getTimezoneOffset()*6e4)
     .toISOString().slice(0,16);
@@ -676,7 +819,10 @@ function openSheet(type){
     }
   }
   else body=`<label>记下这一刻</label>
-    <textarea id="fText" rows="3" placeholder="比如：第一次自己翻身了"></textarea>`;
+    <textarea id="fText" rows="3" placeholder="比如：第一次自己翻身了"></textarea>
+    <label>附一张照片（可选）</label>
+    <input id="fPhoto" type="file" accept="image/*" onchange="previewPhoto(this)">
+    <img id="photoPreview" style="display:none;width:100%;border-radius:12px;margin-top:10px;" alt="">`;
   s.innerHTML=`<h3>${title}</h3>
     ${body}
     <label>时间</label><input id="fTime" type="datetime-local" value="${local}">
@@ -691,7 +837,7 @@ function closeSheet(){
   document.getElementById("sheet").style.display="none";
 }
 function val(id){ const e=document.getElementById(id); return e?e.value.trim():""; }
-function submitRecord(type){
+async function submitRecord(type){
   const ts=new Date(val("fTime")||Date.now()).getTime();
   if(type==="birth"&&db.stage==="prep"){
     db.due=val("fDue"); db.stage="preg";
@@ -706,7 +852,9 @@ function submitRecord(type){
   if(type==="growth"){ r.height=+val("fHeight")||0; r.weight=+val("fWeight")||0;
     if(!r.height&&!r.weight){ alert("身高体重至少填一个"); return; } }
   if(type==="checkup"){ r.item=val("fItem"); r.note=[val("fText"),r.note].filter(Boolean).join("；"); }
-  if(type==="note"){ r.text=val("fText"); if(!r.text){ alert("写点什么吧"); return; } }
+  if(type==="note"){ r.text=val("fText"); if(!r.text){ alert("写点什么吧"); return; }
+    if(pendingPhotoData){ r.photoId=uid(); await photoPut(r.photoId,pendingPhotoData);
+      photoCache[r.photoId]=pendingPhotoData; pendingPhotoData=null; } }
   if(type==="birth"){
     r.method=segState.birthMethod; r.hospital=val("fHospital");
     const d=new Date(ts);
