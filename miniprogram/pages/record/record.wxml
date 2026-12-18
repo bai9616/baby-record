@@ -65,6 +65,9 @@
     <block wx:if="{{type === 'note'}}">
       <view class="field-label">记下这一刻</view>
       <textarea class="field" placeholder="比如：第一次自己翻身了" bindinput="onInput" data-k="text" />
+      <view class="field-label">附一张照片（可选）</view>
+      <view class="row-btn" bindtap="choosePhoto">{{tempPhoto ? '换一张照片' : '📷 选照片'}}</view>
+      <image wx:if="{{tempPhoto}}" src="{{tempPhoto}}" mode="widthFix" style="width:100%;border-radius:24rpx;" />
     </block>
 
     <block wx:if="{{type === 'birth' && stage === 'prep'}}">

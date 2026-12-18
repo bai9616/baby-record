@@ -35,6 +35,7 @@ Page({
         diapers: inMonth.filter(r => r.type === "diaper").length,
         growthText: lastG ? S.recordTitle(lastG) : "",
         notes,
+        photos: inMonth.filter(r => r.photoPath).map(r => r.photoPath),
         tip: m < 12 ? S.MONTH_TIPS[m] : "",
         open: m === total
       });

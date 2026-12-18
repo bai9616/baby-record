@@ -33,16 +33,44 @@ Page({
       })
     });
   },
+  async exportFull() {
+    const db = S.load();
+    const photos = {};
+    for (const r of db.records) {
+      if (r.photoId && r.photoPath) {
+        const data = await S.readPhotoBase64(r.photoPath);
+        if (data) photos[r.photoId] = data;
+      }
+    }
+    wx.setClipboardData({
+      data: JSON.stringify({ db, photos }),
+      success: () => wx.showModal({
+        title: "全备份已复制到剪贴板",
+        content: "含文字和照片，文件可能较大。粘贴保存到备忘录或发给自己，换手机时在新手机上「导入」粘贴回来。",
+        showCancel: false
+      }),
+      fail: () => wx.showToast({ title: "照片太多，剪贴板放不下", icon: "none" })
+    });
+  },
   importData() {
     wx.getClipboardData({
       success: res => {
         try {
-          const d = JSON.parse(res.data);
+          let d = JSON.parse(res.data);
+          const fullPhotos = d && d.db && d.photos ? d.photos : null;
+          if (fullPhotos) d = d.db;
           if (!d || !Array.isArray(d.records)) throw new Error("bad");
           wx.showModal({
             title: "导入会覆盖现有记录，确定？",
-            success: r => {
+            success: async r => {
               if (!r.confirm) return;
+              if (fullPhotos) {
+                for (const rec of d.records) {
+                  if (rec.photoId && fullPhotos[rec.photoId]) {
+                    rec.photoPath = await S.writePhotoBase64(rec.photoId, fullPhotos[rec.photoId]);
+                  }
+                }
+              }
               wx.setStorageSync("baby-record-v1", d);
               this.onShow();
               wx.showToast({ title: "导入成功" });

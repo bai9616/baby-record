@@ -13,12 +13,18 @@ Page({
     }
     this.setData({ groups });
   },
+  preview(e) {
+    const path = e.currentTarget.dataset.path;
+    if (path) wx.previewImage({ urls: [path] });
+  },
   del(e) {
     const id = e.currentTarget.dataset.id;
     wx.showModal({
       title: "删除这条记录？", success: res => {
         if (!res.confirm) return;
         const db = S.load();
+        const rec = db.records.find(r => r.id === id);
+        if (rec && rec.photoPath) S.deletePhotoFile(rec.photoPath);
         db.records = db.records.filter(r => r.id !== id);
         S.save(db); this.onShow();
       }

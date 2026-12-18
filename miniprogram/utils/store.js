@@ -109,4 +109,35 @@ const CHECKUP_NODES = [
 ];
 function addMonths(d, m) { const x = new Date(d); x.setMonth(x.getMonth() + m); return x; }
 
-module.exports = { load, save, uid, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };
+const FSM = wx.getFileSystemManager();
+function photoDir() {
+  const dir = wx.env.USER_DATA_PATH + "/photos";
+  try { FSM.mkdirSync(dir, true); } catch (e) {}
+  return dir;
+}
+function savePhotoFile(tempPath) {
+  return new Promise((resolve, reject) => {
+    const id = uid();
+    const dest = photoDir() + "/" + id + ".jpg";
+    FSM.copyFile({ srcPath: tempPath, destPath: dest,
+      success: () => resolve({ photoId: id, photoPath: dest }), fail: reject });
+  });
+}
+function deletePhotoFile(path) {
+  if (path) FSM.unlink({ filePath: path, fail: () => {} });
+}
+function readPhotoBase64(path) {
+  return new Promise(resolve => {
+    FSM.readFile({ filePath: path, encoding: "base64",
+      success: r => resolve("data:image/jpeg;base64," + r.data), fail: () => resolve(null) });
+  });
+}
+function writePhotoBase64(id, dataUrl) {
+  return new Promise(resolve => {
+    const dest = photoDir() + "/" + id + ".jpg";
+    FSM.writeFile({ filePath: dest, data: dataUrl.replace(/^data:image\/\w+;base64,/, ""),
+      encoding: "base64", success: () => resolve(dest), fail: () => resolve(null) });
+  });
+}
+
+module.exports = { load, save, uid, savePhotoFile, deletePhotoFile, readPhotoBase64, writePhotoBase64, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };

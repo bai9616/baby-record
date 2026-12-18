@@ -22,9 +22,13 @@ Page({
     this.kickStart = Date.now();
   },
   setSeg(e) { this.setData({ [e.currentTarget.dataset.k]: e.currentTarget.dataset.v }); },
+  choosePhoto() {
+    wx.chooseMedia({ count: 1, mediaType: ["image"], sizeType: ["compressed"],
+      success: res => this.setData({ tempPhoto: res.tempFiles[0].tempFilePath }) });
+  },
   onInput(e) { this.setData({ [e.currentTarget.dataset.k]: e.detail.value }); },
   kickTap() { this.setData({ kickCount: this.data.kickCount + 1 }); },
-  submit() {
+  async submit() {
     const db = S.load(); const d = this.data;
     const ts = new Date(d.date + "T" + d.time + ":00").getTime();
     if (d.type === "birth" && db.stage === "prep") {
@@ -55,6 +59,12 @@ Page({
     if (d.type === "note") {
       r.text = (d.text || "").trim();
       if (!r.text) { wx.showToast({ title: "写点什么吧", icon: "none" }); return; }
+      if (d.tempPhoto) {
+        try {
+          const saved = await S.savePhotoFile(d.tempPhoto);
+          r.photoId = saved.photoId; r.photoPath = saved.photoPath;
+        } catch (e) { wx.showToast({ title: "照片保存失败，只存文字", icon: "none" }); }
+      }
     }
     if (d.type === "birth") {
       r.method = d.birthMethod; r.hospital = d.hospital || "";

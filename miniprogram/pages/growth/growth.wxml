@@ -20,6 +20,10 @@
         <view class="hint" wx:if="{{item.growthText}}" style="margin-top:20rpx;">📏 本月末：{{item.growthText}}</view>
         <view class="hint" wx:for="{{item.notes}}" wx:key="title" wx:for-item="n" style="margin-top:12rpx;">
           ⭐ {{n.day}} {{n.title}}</view>
+        <view wx:if="{{item.photos.length}}" style="display:flex;flex-wrap:wrap;gap:12rpx;margin-top:20rpx;">
+          <image wx:for="{{item.photos}}" wx:key="*this" wx:for-item="p" src="{{p}}" mode="aspectFill"
+            style="width:150rpx;height:150rpx;border-radius:20rpx;" />
+        </view>
         <view class="hint" wx:if="{{item.tip}}"
           style="margin-top:20rpx;border-top:1rpx solid #f3e2d8;padding-top:20rpx;">
           这个月龄常见发展（参考）：{{item.tip}}</view>

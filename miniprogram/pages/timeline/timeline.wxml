@@ -8,6 +8,9 @@
           <view class="item-title">{{item.title}}</view>
           <view class="item-note" wx:if="{{item.note}}">{{item.note}}</view>
         </view>
+        <image wx:if="{{item.photoPath}}" src="{{item.photoPath}}" mode="aspectFill"
+          style="width:112rpx;height:112rpx;border-radius:24rpx;flex:none;"
+          catchtap="preview" data-path="{{item.photoPath}}" />
         <view class="item-time">{{item.time}}</view>
       </view>
     </block>
