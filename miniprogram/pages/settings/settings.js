@@ -10,9 +10,14 @@ function localRandom(length){
   });
 }
 
+// R-012-C 已知缓存白名单：本机目前无其他缓存键，新增临时缓存键时登记到这里才会被清；
+// 主数据、待清理队列与未知键一律保留。clearCache(keys) 的 keys 仅供测试注入未来登记表。
+const CACHE_KEYS = [];
+
 Page({
   data: {},
   onShow() {
+    this.clearingCache = false; // R-012-C 重启/重进页面释放防重入标记
     const db = S.load();
     this.setData({
       stage: db.stage, lmp: db.lmp, cycle: db.cycle, due: db.due,
@@ -60,18 +65,31 @@ Page({
     } catch(e){ wx.showModal({title:'导入失败',content:e.message||'原记录未修改',showCancel:false}); }
     finally{this.backupBusy=false;}
   },
-  clearCache() {
-    // 79 只清已知缓存白名单：主数据、待清理队列与未知键一律保留（本机目前无其他缓存键，
-    // 新增临时缓存键时登记到 CACHE_KEYS 才会被清）；80 重复点击不重复启动/提示。
+  clearCache(keys) {
+    // 79 只清已知缓存白名单：主数据、待清理队列与未知键一律保留；
+    // 80 重复点击不重复启动/提示。R-012-C 白名单为空（或无可清项）明确提示无缓存，
+    // 异常不提示成功，失败/重启失败释放 clearingCache 可重试。
     if (this.clearingCache) return;
     this.clearingCache = true;
-    const CACHE_KEYS = [];
+    const list = Array.isArray(keys) ? keys : CACHE_KEYS;
     try {
       const info = wx.getStorageInfoSync();
-      (info.keys || []).forEach(k => { if (CACHE_KEYS.includes(k)) wx.removeStorageSync(k); });
-    } catch (e) {}
+      const targets = (info.keys || []).filter(k => list.includes(k));
+      if (!targets.length) {
+        this.clearingCache = false;
+        wx.showToast({ title: "没有可清除的缓存，记录和照片保留", icon: "none" });
+        return;
+      }
+      targets.forEach(k => wx.removeStorageSync(k));
+    } catch (e) {
+      this.clearingCache = false;
+      wx.showToast({ title: "清除缓存失败，请重试", icon: "none" });
+      return;
+    }
     wx.showToast({ title: "缓存已清除", icon: "none" });
-    wx.reLaunch({ url: "/pages/journey/journey" });
+    wx.reLaunch({ url: "/pages/journey/journey",
+      fail: () => { this.clearingCache = false;
+        wx.showToast({ title: "缓存已清除，重启失败，请手动重开", icon: "none" }); } });
   },
   clearAll() {
     const db = S.load();

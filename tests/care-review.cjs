@@ -1,6 +1,6 @@
 // 九项连续开发回归（虚构数据）：01 睡眠重复保存起，逐项追加
 const assert=require('node:assert/strict')
-let store,extra={},toasts=[],modalAnswers=[],saveFail=false
+let store,extra={},toasts=[],modalAnswers=[],saveFail=false,modalHold=null,chooseHold=null,modals=[]
 const copy=x=>x&&JSON.parse(JSON.stringify(x))
 global.wx={
  getStorageSync:k=>copy(k==='baby-record-v1'?store:extra[k]),
@@ -9,8 +9,9 @@ global.wx={
  getStorageInfoSync:()=>({keys:['baby-record-v1',...Object.keys(extra)]}),
  getFileSystemManager:()=>({mkdirSync(){},unlink(o){o.success&&o.success()},access(o){o.success&&o.success()}}),
  env:{USER_DATA_PATH:'/test'},
- showToast:o=>toasts.push(o.title),showModal:o=>o.success&&o.success({confirm:modalAnswers.length?modalAnswers.shift():true}),
- setClipboardData:o=>o.success&&o.success(),showLoading(){},hideLoading(){},pageScrollTo(){},navigateTo(){},navigateBack(){},reLaunch(){},setNavigationBarTitle(){},previewImage(){}
+ showToast:o=>toasts.push(o.title),showModal:o=>{modals.push(o);if(modalHold){modalHold.push(o);return}o.success&&o.success({confirm:modalAnswers.length?modalAnswers.shift():true})},
+ setClipboardData:o=>o.success&&o.success(),showLoading(){},hideLoading(){},pageScrollTo(){},navigateTo(){},navigateBack(){},reLaunch(){},setNavigationBarTitle(){},previewImage(){},
+ chooseMedia:o=>{chooseHold=o},chooseMessageFile:o=>{chooseHold=o},hideTabBar(){},showTabBar(){},hideShareMenu(){}
 }
 global.getApp=()=>({})
 let page
@@ -153,6 +154,91 @@ async function main(){
  const appJson=JSON.parse(fs.readFileSync('miniprogram/app.json','utf8'))
  assert.equal(appJson.tabBar.list.length,2,'底栏两项')
  assert.ok(appJson.tabBar.list.every(x=>x.iconPath&&x.selectedIconPath&&x.iconPath!==x.selectedIconPath),'两态图标可辨')
+ // 01-A R-010-A 重叠确认并发：弹窗期间另一写入新增/修改/删除，确认后不得覆盖
+ const sleepRec=(id,a,b)=>({id,type:'sleep',ts:ts('2026-12-19',a),startTs:ts('2026-12-19',a),endTs:ts('2026-12-19',b),minutes:(ts('2026-12-19',b)-ts('2026-12-19',a))/6e4})
+ const tick=()=>new Promise(r=>setImmediate(r))
+ // 新增：已有10:00-11:00，新增10:30-11:30，确认期间新增90mL喂奶，确认后喂奶不丢
+ store={baby:{name:'虚构',birth:'2026-10-12'},stage:'born',stop:3,records:[sleepRec('s1','10:00','11:00')]}
+ rp=freshPage('../miniprogram/pages/record/record.js');rp.onLoad({type:'sleep',day:'2026-12-19'})
+ rp.setData({startDate:'2026-12-19',startTime:'10:30',endDate:'2026-12-19',endTime:'11:30'})
+ modalHold=[];const pAdd=rp.submit();await tick()
+ assert.equal(modalHold.length,1,'重叠先弹窗确认')
+ store.records.push({id:'f90',type:'feed',ts:ts('2026-12-19','10:45'),kind:'奶粉',ml:90}) // 并发写入
+ modalHold[0].success({confirm:true});modalHold=null;await pAdd
+ assert.ok(store.records.some(r=>r.id==='f90'&&r.ml===90),'并发新增喂奶不丢失')
+ assert.equal(store.records.filter(r=>r.type==='sleep').length,2,'确认后新睡眠落库')
+ // 修改：编辑对象在确认期间被改，中止保存并保留对方修改
+ store={baby:{name:'虚构',birth:'2026-10-12'},stage:'born',stop:3,records:[sleepRec('s1','10:00','11:00'),sleepRec('s2','12:00','13:00')]}
+ rp=freshPage('../miniprogram/pages/record/record.js');rp.onLoad({type:'sleep',day:'2026-12-19',id:'s2'})
+ rp.setData({startTime:'10:30',endTime:'11:30'}) // 与 s1 重叠
+ modalHold=[];const pMod=rp.submit();await tick()
+ store.records.find(r=>r.id==='s2').note='并发修改' // 并发修改编辑对象
+ modalHold[0].success({confirm:true});modalHold=null;await pMod
+ assert.equal(store.records.find(r=>r.id==='s2').note,'并发修改','并发修改不被覆盖')
+ assert.equal(store.records.find(r=>r.id==='s2').startTs,ts('2026-12-19','12:00'),'中止保存，旧区间保留')
+ assert.ok(toasts.some(t=>/已被修改/.test(t)),'提示记录已被修改')
+ // 修改冲突集合：确认期间又新增一条冲突睡眠，须按新集合重新确认，取消则不写且并发记录保留
+ store={baby:{name:'虚构',birth:'2026-10-12'},stage:'born',stop:3,records:[sleepRec('s1','10:00','11:00')]}
+ rp=freshPage('../miniprogram/pages/record/record.js');rp.onLoad({type:'sleep',day:'2026-12-19'})
+ rp.setData({startDate:'2026-12-19',startTime:'10:30',endDate:'2026-12-19',endTime:'11:30'})
+ modalHold=[];const pConf=rp.submit();await tick()
+ store.records.push(sleepRec('s3','11:15','12:00')) // 并发新增冲突
+ modalHold[0].success({confirm:true});await tick()
+ assert.equal(modalHold.length,2,'冲突集合变化后重新确认')
+ modalHold[1].success({confirm:false});modalHold=null;await pConf
+ assert.deepEqual(store.records.map(r=>r.id).sort(),['s1','s3'],'取消不写，并发冲突记录保留')
+ // 删除：编辑对象在确认期间被删，不复活；冲突被删则保存且删除保留
+ store={baby:{name:'虚构',birth:'2026-10-12'},stage:'born',stop:3,records:[sleepRec('s1','10:00','11:00'),sleepRec('s2','12:00','13:00')]}
+ rp=freshPage('../miniprogram/pages/record/record.js');rp.onLoad({type:'sleep',day:'2026-12-19',id:'s2'})
+ rp.setData({startTime:'10:30',endTime:'11:30'})
+ modalHold=[];const pDel=rp.submit();await tick()
+ store.records=store.records.filter(r=>r.id!=='s2') // 并发删除编辑对象
+ modalHold[0].success({confirm:true});modalHold=null;await pDel
+ assert.ok(!store.records.some(r=>r.id==='s2'),'并发删除不复活')
+ store={baby:{name:'虚构',birth:'2026-10-12'},stage:'born',stop:3,records:[sleepRec('s1','10:00','11:00')]}
+ rp=freshPage('../miniprogram/pages/record/record.js');rp.onLoad({type:'sleep',day:'2026-12-19'})
+ rp.setData({startDate:'2026-12-19',startTime:'10:30',endDate:'2026-12-19',endTime:'11:30'})
+ modalHold=[];const pDel2=rp.submit();await tick()
+ store.records=[] // 并发删除冲突记录
+ modalHold[0].success({confirm:true});modalHold=null;await pDel2
+ assert.equal(store.records.filter(r=>r.type==='sleep').length,1,'冲突被删后新记录落库、删除不回滚')
+ // 45 D-45 导入迟到回调：切家人预览/取消/卸载使旧回调失效，预览隔离草稿与诊断
+ P.inspect=async f=>({path:f.tempFilePath,date:'2026-12-01',ready:true,time:'10:00',place:'虚构地点',
+   gps:'34.25000, 108.50000',keep:true,shared:false,story:'私密故事',hash:'h-'+f.tempFilePath,report:'坐标诊断 '+f.tempFilePath})
+ const freshJourney=()=>{store={baby:{name:'虚构',birth:'2026-10-12'},stage:'born',stop:3,records:[]}
+   const j=freshPage('../miniprogram/pages/journey/journey.js');j.data.family=false;j.data.drafts=[];j.data.reports=[];j.busy=false;return j}
+ // 切家人预览后迟到回调不写草稿；已有草稿/诊断进预览即清空，diagnose 不弹窗
+ jp=freshJourney();jp.chat();const cbFamily=chooseHold
+ jp.switchRole();assert.equal(jp.data.family,true)
+ await cbFamily.success({tempFiles:[{tempFilePath:'/tmp/a.jpg'}]})
+ assert.deepEqual([jp.data.drafts.length,jp.data.reports.length],[0,0],'迟到回调不写回预览')
+ jp.data.drafts=[draft('2026-12-01',true,'x')];jp.data.reports=[{report:'坐标诊断'}]
+ jp.updateDrafts(jp.data.drafts,jp.data.reports)
+ assert.deepEqual([jp.data.drafts.length,jp.data.reports.length],[0,0],'预览隔离私密草稿与诊断')
+ modals=[];jp.data.drafts=[{...draft('2026-12-01',true,'x'),report:'坐标诊断'}]
+ jp.diagnose({currentTarget:{dataset:{i:0}}});assert.equal(modals.length,0,'预览中诊断不可见')
+ jp.data.drafts=[]
+ // 退出再进：旧回调在退出预览后到达仍失效
+ jp=freshJourney();jp.chat();const cbExit=chooseHold
+ jp.switchRole();jp.switchRole();assert.equal(jp.data.family,false)
+ await cbExit.success({tempFiles:[{tempFilePath:'/tmp/b.jpg'}]})
+ assert.equal(jp.data.drafts.length,0,'退出再进旧回调仍失效')
+ // 取消（含进行中）后迟到回调失效
+ jp=freshJourney();jp.chat();const cbCancel=chooseHold;jp.cancel()
+ await cbCancel.success({tempFiles:[{tempFilePath:'/tmp/c.jpg'}]})
+ assert.equal(jp.data.drafts.length,0,'取消后迟到回调失效')
+ // 卸载后迟到回调失效
+ jp=freshJourney();jp.chat();const cbUnload=chooseHold;jp.onUnload()
+ await cbUnload.success({tempFiles:[{tempFilePath:'/tmp/d.jpg'}]})
+ assert.equal(jp.data.drafts.length,0,'卸载后迟到回调失效')
+ // 倒序回调：第一批取消后发起第二批，第二批先完成，第一批迟到不得覆盖
+ jp=freshJourney();jp.chat();const cbFirst=chooseHold;jp.cancel();jp.chat();const cbSecond=chooseHold
+ await cbSecond.success({tempFiles:[{tempFilePath:'/tmp/second.jpg'}]})
+ assert.equal(jp.data.drafts.length,1);assert.equal(jp.data.drafts[0].path,'/tmp/second.jpg')
+ await cbFirst.success({tempFiles:[{tempFilePath:'/tmp/first.jpg'}]})
+ assert.equal(jp.data.drafts.length,1,'倒序迟到回调不覆盖新一批')
+ assert.equal(jp.data.drafts[0].path,'/tmp/second.jpg')
+ assert.equal(jp.busy,false,'新一批 busy 不被旧回调误清后卡住')
  console.log('care-review 01-08 ok')
 }
 main().catch(e=>{console.error(e);process.exit(1)})

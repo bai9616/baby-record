@@ -14,9 +14,19 @@ const range=R.stageRange
 Page({
   data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false,pendingCleanups:[],pendingCleanup:'',cleanupSaveFailed:false},
   onLoad(){wx.hideShareMenu();this.refreshCleanup()}, // R-021-01 重启读回待清理队列，提供重试入口
+  // D-45 导入代次：切家人预览/取消/卸载都递增代次，旧导入/保存回调凭旧 token 一律失效，
+  // 不得把含坐标/故事的私密草稿或诊断写回（尤其家人预览）。不是仅隐藏按钮。
+  invalidateImport(){
+    this.importGen=(this.importGen||0)+1
+    this.busy=false
+    this.setData({drafts:[],reports:[],readyCount:0,pendingCount:0,skipped:0})
+    if(wx.hideLoading)wx.hideLoading()
+  },
+  onUnload(){this.invalidateImport()},
   onShow(){
     this.refreshCleanup()
-    if(this.data.drafts.length||this.data.reports.length)return
+    if(this.data.family&&(this.data.drafts.length||this.data.reports.length))this.invalidateImport()
+    if(!this.data.family&&(this.data.drafts.length||this.data.reports.length))return
     const db=S.load(),today=S.todayStr()
     const current=R.current(db)
     const first=current<0
@@ -136,6 +146,7 @@ Page({
   },
   switchRole(){
     const family=!this.data.family
+    this.invalidateImport() // 进出预览都使旧导入回调失效，草稿/诊断不带进预览、退出也不复活
     if(family)wx.hideTabBar();else wx.showTabBar()
     this.setData({family,limit:30});this.draw()
     wx.pageScrollTo({scrollTop:0,duration:0})
@@ -147,11 +158,13 @@ Page({
     if(urls.includes(current))wx.previewImage({urls,current})
   },
   updateDrafts(drafts,reports=this.data.reports){
+    if(this.data.family){drafts=[];reports=[]} // D-45 预览隔离：私密草稿与诊断一律不进家人预览
     const readyCount=drafts.filter(d=>d.ready||d.id).length
     this.setData({drafts,reports,readyCount,pendingCount:drafts.length-readyCount,
       skipped:reports.length,today:S.todayStr()})
   },
   diagnose(e){
+    if(this.data.family)return // D-45 诊断含坐标等私密信息，预览中不可见不可复制
     const {i,duplicate}=e.currentTarget.dataset
     const row=duplicate?this.data.reports[i]:this.data.drafts[i]
     if(!row)return
@@ -160,12 +173,12 @@ Page({
       success:r=>{if(r.confirm)wx.setClipboardData({data:content,fail:()=>tip('复制失败，请重试')})}})
   },
   accept(e){
-    if(this.busy)return
+    if(this.busy||this.data.family)return
     const d=this.data.drafts[e.currentTarget.dataset.i]
     if(d.date){d.ready=true;d.label='已确认日期';this.updateDrafts(this.data.drafts)}
   },
   batchDay(e){
-    if(this.busy)return
+    if(this.busy||this.data.family)return
     const date=e.detail.value
     if(!date||date>S.todayStr())return
     this.updateDrafts(this.data.drafts.map(d=>d.ready||d.id?d:{...d,date,ready:true,label:'批量指定日期'}))
@@ -175,8 +188,11 @@ Page({
   pick(source){
     if(this.busy||this.data.family)return
     this.busy=true
+    const gen=(this.importGen=(this.importGen||0)+1) // D-45 本次导入 token
+    const alive=()=>gen===this.importGen&&!this.data.family
     const callbacks={
       success:async res=>{
+        if(!alive())return // 已切预览/取消/卸载/被新一批取代：迟到回调直接丢弃
         const rejected={unsupported:0,unreadable:0}
         wx.showLoading({title:'读取拍摄日期',mask:true})
         try{
@@ -184,33 +200,38 @@ Page({
           for(const f of res.tempFiles){
             if(source==='file'){
               const issue=await P.checkFile(f)
+              if(!alive())return
               if(issue){rejected[issue]++;continue}
             }
             const item=await P.inspect({...f,tempFilePath:f.tempFilePath||f.path},S.todayStr(),
               source==='chat'?'聊天图片':source==='file'?'聊天文件':'相册或拍照')
+            if(!alive())return
             if(item.hash&&seen.has(item.hash)){reports.push({report:item.report});continue}
             if(item.hash)seen.add(item.hash)
             drafts.push(item)
           }
+          if(!alive())return
           this.updateDrafts(drafts,reports)
           wx.pageScrollTo({scrollTop:0,duration:0})
         }catch(_){
+          if(!alive())return
           wx.hideLoading();this.busy=false
           return tip('读取异常，请单独选择一张照片重试')
         }
-        this.busy=false;wx.hideLoading()
+        if(gen===this.importGen)this.busy=false
+        wx.hideLoading()
         const reasons=[]
         if(rejected.unsupported)reasons.push(rejected.unsupported+' 个文件未识别为支持的图片。支持 JPEG、PNG、HEIC、HEIF、WebP。')
         if(rejected.unreadable)reasons.push(rejected.unreadable+' 个文件无法读取，请先在微信聊天里打开文件并下载完整后重试。')
         if(reasons.length)wx.showModal({title:'已跳过部分文件',content:reasons.join('\n'),showCancel:false})
 
-      },fail:e=>{this.busy=false;if(!/cancel/.test(e.errMsg))tip('未能选择照片，请检查授权')}}
+      },fail:e=>{if(!alive())return;this.busy=false;if(!/cancel/.test(e.errMsg))tip('未能选择照片，请检查授权')}}
     if(source==='chat')wx.chooseMessageFile({count:9,type:'image',...callbacks})
     else if(source==='file')wx.chooseMessageFile({count:9,type:'all',...callbacks})
     else wx.chooseMedia({count:9,mediaType:['image'],sourceType:['album','camera'],sizeType:['original'],...callbacks})
   },
   change(e){
-    if(this.busy)return
+    if(this.busy||this.data.family)return
     const {i,k}=e.currentTarget.dataset
     if(k==='date'){
       const d=this.data.drafts[i]
@@ -218,8 +239,8 @@ Page({
       this.updateDrafts(this.data.drafts)
     }else this.setData({['drafts['+i+'].'+k]:e.detail.value})
   },
-  remove(e){if(!this.busy)this.updateDrafts(this.data.drafts.filter((_,i)=>i!==+e.currentTarget.dataset.i))},
-  cancel(){if(!this.busy)this.updateDrafts([],[])},
+  remove(e){if(!this.busy&&!this.data.family)this.updateDrafts(this.data.drafts.filter((_,i)=>i!==+e.currentTarget.dataset.i))},
+  cancel(){this.invalidateImport()}, // D-45 取消（含导入进行中）使旧回调失效并清草稿/诊断
   edit(e){
     const r=S.load().records.find(r=>r.id===e.currentTarget.dataset.id)
     if(!r||this.data.family)return
@@ -305,6 +326,8 @@ Page({
     if(!selected.length)return tip('请先选择或确认日期')
     const pending=this.data.drafts.filter(d=>!d.ready&&!d.id)
     this.busy=true
+    const gen=(this.importGen=(this.importGen||0)+1) // D-45 保存同样受代次约束
+    const alive=()=>gen===this.importGen&&!this.data.family
     const created=[],db=S.load(),dates=new Set()
     wx.showLoading({title:'保存到本机',mask:true})
     try{
@@ -315,19 +338,22 @@ Page({
         if(!p.id){
           const id=S.uid(),photoPath=await P.savePixels(p.path,id)
           created.push(photoPath)
+          if(!alive())throw Error('stale') // 已切预览/取消/卸载：不提交，清理本次副本
           r={id,photoPath,photoId:id,type:'photo',photoHash:p.hash};db.records.push(r)
         }
         if(r.type==='photo')r.ts=ts
         Object.assign(r,{photoDate:p.date,photoTime:p.time,place:p.place.trim(),gps:p.keep?p.gps:'',family:p.shared,story:p.story.trim()})
         dates.add(p.date)
       }
+      if(!alive())throw Error('stale')
       S.save(db)
     }catch(e){
       created.forEach(S.deletePhotoFile)
-      wx.hideLoading();this.busy=false
+      wx.hideLoading();if(gen===this.importGen)this.busy=false
+      if(e.message==='stale')return // 迟到保存静默失效，不提示、不写草稿
       return tip(e.message==='date'?'请核对照片日期':'保存失败，请检查空间或改选 JPEG')
     }
-    wx.hideLoading();this.busy=false;this.updateDrafts(pending,[])
+    wx.hideLoading();if(gen===this.importGen)this.busy=false;this.updateDrafts(pending,[])
     this.setData({limit:30});this.draw()
     if(pending.length)wx.pageScrollTo({scrollTop:0,duration:0})
     tip('已归入 '+dates.size+' 天'+(pending.length?'，还有 '+pending.length+' 张待核对':''))

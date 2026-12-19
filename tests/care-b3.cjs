@@ -5,13 +5,13 @@ const { spawnSync } = require('node:child_process')
 const F = require('./factory.cjs')
 const copy = F.copy
 let store, extra = {}, toasts = [], modals = [], navs = [], relaunches = 0
-let clipboard = null, clipboardFail = false, subscribeCalls = 0
+let clipboard = null, clipboardFail = false, subscribeCalls = 0, infoFail = false, removeFail = false, reLaunchFail = false
 global.wx = {
   getStorageSync: k => copy(k === 'baby-record-v1' ? store : extra[k]),
   setStorageSync: (k, x) => { if (k === 'baby-record-v1') store = copy(x); else extra[k] = copy(x) },
-  removeStorageSync(k) { delete extra[k] },
+  removeStorageSync(k) { if (removeFail) throw new Error('remove fail'); delete extra[k] },
   clearStorageSync() { store = undefined; extra = {} },
-  getStorageInfoSync: () => ({ keys: ['baby-record-v1', ...Object.keys(extra)] }),
+  getStorageInfoSync: () => { if (infoFail) throw new Error('info fail'); return { keys: ['baby-record-v1', ...Object.keys(extra)] } },
   getFileSystemManager: () => ({ mkdirSync() {}, unlink(o) { o.success && o.success() }, access(o) { o.success && o.success() } }),
   env: { USER_DATA_PATH: '/test' },
   showToast: o => toasts.push(o.title),
@@ -19,7 +19,7 @@ global.wx = {
   setClipboardData: o => { if (clipboardFail) { o.fail && o.fail({ errMsg: 'setClipboardData:fail' }) } else { clipboard = o.data; o.success && o.success() } },
   requestSubscribeMessage: o => { subscribeCalls++; o.fail && o.fail({}) },
   navigateTo: o => navs.push(o.url), navigateBack() {}, switchTab: o => navs.push(o.url),
-  reLaunch() { relaunches++ }, hideShareMenu() {}, hideTabBar() {}, showTabBar() {},
+  reLaunch(o) { relaunches++; if (reLaunchFail && o && o.fail) o.fail({ errMsg: 'reLaunch:fail' }) }, hideShareMenu() {}, hideTabBar() {}, showTabBar() {},
   pageScrollTo() {}, previewImage() {}, setNavigationBarTitle() {}, showLoading() {}, hideLoading() {}
 }
 global.getApp = () => ({})
@@ -213,17 +213,48 @@ async function main() {
   store = F.emptyDb(); store.records = [{ id: 'x', type: 'note', ts: ts('2026-12-01', '10:00'), text: '虚构' }]
   extra = { 'baby-record-pending-cleanup-v1': [{ path: '/test/photos/a.jpg' }], 'unknown-key-xyz': { keep: 1 } }
   const sp = freshPage('../miniprogram/pages/settings/settings.js')
+  relaunches = 0; toasts = []
   sp.clearCache(); sp.clearCache()
   assert.equal(store.records.length, 1, '79 主数据保留')
   assert.deepEqual(extra['baby-record-pending-cleanup-v1'], [{ path: '/test/photos/a.jpg' }], '79 清理队列保留')
   assert.deepEqual(extra['unknown-key-xyz'], { keep: 1 }, '79 未知键保持原样')
+  assert.ok(toasts.every(t => t.includes('没有可清除的缓存')), '79 白名单为空明确提示无缓存，不误报已清除')
+  assert.equal(relaunches, 0, '79 无缓存不重启')
+  assert.equal(sp.clearingCache, false, '79 无缓存后标记释放可再点')
   ok(79)
-  // 80 清理并发：重复点击不重复启动/不重复提示完成
+  // 80 清理并发与异常：重复点击不重复启动；异常不提示成功且释放标记；重启失败释放
   relaunches = 0; toasts = []
+  extra = { 'tmp-cache-v1': { a: 1 }, 'unknown-key-xyz': { keep: 1 } }
   const sp2 = freshPage('../miniprogram/pages/settings/settings.js')
-  sp2.clearCache(); sp2.clearCache(); sp2.clearCache()
+  sp2.clearCache(['tmp-cache-v1']); sp2.clearCache(['tmp-cache-v1']); sp2.clearCache(['tmp-cache-v1'])
   assert.equal(relaunches, 1, '80 重复点击只启动一次')
-  assert.equal(toasts.filter(t => t.includes('缓存已清除')).length, 1, '80 不重复提示完成')
+  assert.equal(toasts.filter(t => t === '缓存已清除').length, 1, '80 不重复提示完成')
+  assert.equal(extra['tmp-cache-v1'], undefined, '80 白名单缓存被清')
+  assert.deepEqual(extra['unknown-key-xyz'], { keep: 1 }, '80 未知键保留')
+  // 异常（读存储信息失败）：不提示成功、标记释放、未知键保留，恢复后可重试
+  const sp3 = freshPage('../miniprogram/pages/settings/settings.js')
+  extra = { 'tmp-cache-v1': { a: 1 }, 'unknown-key-xyz': { keep: 1 } }
+  infoFail = true; toasts = []; sp3.clearCache(['tmp-cache-v1']); infoFail = false
+  assert.ok(toasts.some(t => t.includes('清除缓存失败')), '80 异常提示失败')
+  assert.ok(!toasts.some(t => t === '缓存已清除'), '80 异常不提示成功')
+  assert.equal(sp3.clearingCache, false, '80 异常后 clearingCache 释放')
+  assert.deepEqual(extra['unknown-key-xyz'], { keep: 1 }, '80 异常时未知键保留')
+  sp3.clearCache(['tmp-cache-v1'])
+  assert.equal(extra['tmp-cache-v1'], undefined, '80 恢复后重试可清')
+  // 删除异常同样不误报、释放标记
+  const sp4 = freshPage('../miniprogram/pages/settings/settings.js')
+  extra = { 'tmp-cache-v1': { a: 1 } }; removeFail = true; toasts = []
+  sp4.clearCache(['tmp-cache-v1']); removeFail = false
+  assert.ok(!toasts.some(t => t === '缓存已清除'), '80 删除异常不提示成功')
+  assert.equal(sp4.clearingCache, false, '80 删除异常后标记释放')
+  // 重启（reLaunch）失败释放标记；重进页面（onShow）也释放
+  const sp5 = freshPage('../miniprogram/pages/settings/settings.js')
+  extra = { 'tmp-cache-v1': { a: 1 } }; reLaunchFail = true; toasts = []
+  sp5.clearCache(['tmp-cache-v1']); reLaunchFail = false
+  assert.equal(sp5.clearingCache, false, '80 重启失败释放 clearingCache')
+  assert.ok(toasts.some(t => t.includes('重启失败')), '80 重启失败如实提示')
+  sp5.clearingCache = true; sp5.onShow()
+  assert.equal(sp5.clearingCache, false, '80 重进页面释放 clearingCache')
   ok(80)
   // 81 暖色状态：选中/禁用/错误/空态有文字识别，残余旧色清单
   const wxss = ['miniprogram/app.wxss', 'miniprogram/pages/journey/journey.wxss', 'miniprogram/pages/timeline/timeline.wxss']
@@ -348,7 +379,22 @@ async function main() {
     assert.ok(html.includes(kw), '91-99 原型含「' + kw + '」')
   // 原型内纯逻辑抽取验证：汇总/最近一次/补录隔离/失败重试不重复计数
   const logicSrc = html.match(/\/\*LOGIC-BEGIN\*\/([\s\S]*?)\/\*LOGIC-END\*\//)[1]
-  const L = new Function(logicSrc + ';return {summarize,elapsedText,applySave}')()
+  const L = new Function(logicSrc + ';return {summarize,elapsedText,applySave,realtimeSleepAllowed,makeRetryItem}')()
+  // 97 R-029-P 补录(历史)日禁用实时睡眠开始/结束（逻辑+静态绑定），今日合计不变
+  assert.equal(L.realtimeSleepAllowed('history'), false, '97 历史日禁用实时睡眠')
+  assert.equal(L.realtimeSleepAllowed('today'), true, '97 今天可用实时睡眠')
+  assert.match(html, /\$\('sleepStart'\)\.disabled = !realtimeSleepAllowed\(day\)/, '97 开始按钮按日禁用')
+  assert.match(html, /\$\('sleepEnd'\)\.disabled = !realtimeSleepAllowed\(day\)/, '97 结束按钮按日禁用')
+  assert.match(html, /sleepEnd[\s\S]{0,200}if \(!realtimeSleepAllowed\(day\)/, '97 结束处理函数硬拦历史日')
+  assert.ok(!/sleepEnd[\s\S]{0,400}day: 'today'/.test(html), '97 睡眠结束不再写死 day=today')
+  // 98 R-029-P 重试保留原日期：历史日失败、切回今天重试仍落历史日，今日合计不变
+  const retryItem = L.makeRetryItem('history')
+  assert.equal(retryItem.day, 'history', '98 失败项保留原日期')
+  const box2 = { items: [{ type: 'feed', ml: 90, day: 'today' }], savedIds: new Set() }
+  assert.equal(L.applySave(box2, retryItem, true), false, '98 历史日保存失败不计数')
+  assert.equal(L.applySave(box2, retryItem, false), true, '98 切回今天重试仍按原日期保存')
+  assert.equal(L.summarize(box2.items, 'today').ml, 90, '97/98 今日合计不变')
+  assert.equal(L.summarize(box2.items, 'history').ml, 90, '98 重试落历史日')
   const detail = [{ type: 'feed', ml: 90, day: 'today' }, { type: 'feed', ml: 120, day: 'today' },
     { type: 'diaper', day: 'today' }, { type: 'sleep', minutes: 60, day: 'today' },
     { type: 'feed', ml: 999, day: 'history' }]

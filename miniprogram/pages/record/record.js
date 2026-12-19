@@ -175,25 +175,44 @@ Page({
       const a=new Date(d.startDate+'T'+d.startTime+':00').getTime();
       const b=new Date(d.endDate+'T'+d.endTime+':00').getTime();
       if(!(b>a)){ wx.showToast({title:'结束时间要晚于开始时间',icon:'none'}); return; }
-      // 与已有睡眠部分重叠先提示，不自动合并或删除旧记录；编辑排除自身
-      const overlap=db.records.some(x=>x.type==='sleep'&&x.id!==d.editId&&x.startTs&&x.endTs&&a<x.endTs&&b>x.startTs);
+      // 与已有睡眠部分重叠先提示，不自动合并或删除旧记录；编辑排除自身。
+      // R-010-A 确认弹窗期间可能有另一写入（新增/修改/删除）：确认后必须重读最新库再写，
+      // 绝不拿弹窗前的旧 db 整表覆盖。编辑对象被改/被删则中止保留对方结果；
+      // 冲突集合变化（新增冲突或冲突被改）则按新集合重新确认，冲突被删则直接保存。
+      const conflictsOf=lib=>lib.records.filter(x=>x.type==='sleep'&&x.id!==d.editId&&x.startTs&&x.endTs&&a<x.endTs&&b>x.startTs);
+      const fingerprint=x=>x?JSON.stringify([x.ts,x.startTs,x.endTs,x.minutes,x.note||'']):'';
+      const editBefore=d.editId?fingerprint(db.records.find(x=>x.id===d.editId&&x.type==='sleep')):null;
       this.sleepSaving=true;
       try {
-        if (overlap) {
+        let lib=db, confirmed=null;
+        while (true) {
+          const conflicts=conflictsOf(lib);
+          const sig=conflicts.map(x=>x.id+'@'+fingerprint(x)).sort().join('|');
+          if (!conflicts.length || sig===confirmed) break;
           const go=await new Promise(res=>wx.showModal({title:'与已有睡眠记录重叠',
             content:'这段时间和已有睡眠记录重叠，仍要保存吗？旧记录不会被合并或删除。',
             confirmText:'仍要保存',cancelText:'取消',
             success:r2=>res(r2.confirm),fail:()=>res(false)}));
           if(!go){ this.sleepSaving=false; return; }
+          confirmed=sig;
+          lib=S.load(); // 确认后重读：期间新增/修改/删除都以最新库为准
+          if (d.editId) {
+            const cur=lib.records.find(x=>x.id===d.editId&&x.type==='sleep');
+            if (!cur) { this.sleepSaving=false; wx.showToast({title:'记录已被删除',icon:'none'}); return; }
+            if (fingerprint(cur)!==editBefore) {
+              this.sleepSaving=false;
+              wx.showToast({title:'记录已被修改，请重新打开再编辑',icon:'none'}); return;
+            }
+          }
         }
         r.ts=a; r.startTs=a; r.endTs=b; r.minutes=Math.round((b-a)/6e4);
         if(d.editId){
-          const old=db.records.find(x=>x.id===d.editId&&x.type==='sleep');
+          const old=lib.records.find(x=>x.id===d.editId&&x.type==='sleep');
           if(!old){ this.sleepSaving=false; wx.showToast({title:'记录已被删除',icon:'none'}); return; }
           Object.assign(old,{ts:a,startTs:a,endTs:b,minutes:r.minutes,note:d.note||''});
-          S.save(db); wx.navigateBack(); return;
+          S.save(lib); wx.navigateBack(); return;
         }
-        db.records.push(r); S.save(db); wx.navigateBack(); return;
+        lib.records.push(r); S.save(lib); wx.navigateBack(); return;
       } catch(e){ this.sleepSaving=false; wx.showToast({title:'保存失败，请重试',icon:'none'}); return; }
     }
     if (d.type === "diaper") r.kind = d.diaperKind;

@@ -42,21 +42,38 @@ Page({
   clearSleepTimer() { if (this.sleepTimer) { clearInterval(this.sleepTimer); this.sleepTimer = null; } },
   onHide() { this.clearSleepTimer(); },
   onUnload() { this.clearSleepTimer(); },
-  toggleSleep() {
-    const db = S.load();
+  toggleSleep(e) {
+    // R-010-B 按动作和预期状态防重复：按钮带 data-action（用户点时看到的动作），
+    // 与当前状态不符的连点直接忽略；无动作参数时用 3 秒内反向连点窗口兜底，
+    // 空闲连调两次不生成假记录、已睡连调两次不重入计时。
+    const action = e && e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.action : null;
+    const db = S.load(), now = Date.now(), last = this.lastSleepToggle;
     if (db.sleepingStart) {
-      const end = Date.now(), start = db.sleepingStart;
-      db.records.push({ id: S.uid(), type: "sleep", ts: start, startTs: start, endTs: end,
-        minutes: Math.max(1, Math.round((end - start) / 6e4)), note: "" });
+      if (action === "start") return; // 重复开始不重置原起点
+      const start = db.sleepingStart;
+      if (now <= start) { // 27 起点在未来（时钟回拨）：保留起点并提示，不写 endTs<startTs
+        wx.showToast({ title: "开始时间在未来，请检查手机时间，起点已保留", icon: "none" });
+        this.onShow(); return;
+      }
+      if (now - start < 3000) return; // 刚开始就连点第二下：不生成 1 分钟假记录
+      db.records.push({ id: S.uid(), type: "sleep", ts: start, startTs: start, endTs: now,
+        minutes: Math.max(1, Math.round((now - start) / 6e4)), note: "" });
       db.sleepingStart = null;
-      wx.showToast({ title: "睡了 " + S.fmtDuration((end - start) / 6e4), icon: "none" });
+      try { S.save(db); } catch (err) {
+        // 22 结束写入失败：起点仍在存储里可恢复，提示重试，不误报成功
+        wx.showToast({ title: "保存失败，请重试", icon: "none" }); this.onShow(); return;
+      }
+      this.lastSleepToggle = { action: "end", at: now };
+      wx.showToast({ title: "睡了 " + S.fmtDuration((now - start) / 6e4), icon: "none" }); // 写成功后才提示
     } else {
-      db.sleepingStart = Date.now();
-      wx.showToast({ title: "开始计时，醒了点「醒了」", icon: "none" });
-    }
-    try { S.save(db); } catch (e) {
-      // 22 结束/开始写入失败：起点仍在存储里可恢复，提示重试，不误报成功
-      wx.showToast({ title: "保存失败，请重试", icon: "none" }); this.onShow(); return;
+      if (action === "end") return; // 重复醒来：已结束不再生成记录
+      if (last && last.action === "end" && now - last.at < 3000) return; // 连点第二下不重入计时
+      db.sleepingStart = now;
+      try { S.save(db); } catch (err) {
+        wx.showToast({ title: "保存失败，请重试", icon: "none" }); this.onShow(); return;
+      }
+      this.lastSleepToggle = { action: "start", at: now };
+      wx.showToast({ title: "开始计时，醒了点「醒了」", icon: "none" }); // 写成功后才提示
     }
     this.onShow();
   },
