@@ -166,16 +166,30 @@ Page({
       r.minutes = +d.minutes || 0; r.ml = +d.ml || 0; r.food = d.food || "";
     }
     if (d.type === "sleep") {
+      if (this.sleepSaving) return; // 连点防重复写（01）
       const a=new Date(d.startDate+'T'+d.startTime+':00').getTime();
       const b=new Date(d.endDate+'T'+d.endTime+':00').getTime();
       if(!(b>a)){ wx.showToast({title:'结束时间要晚于开始时间',icon:'none'}); return; }
-      r.ts=a; r.startTs=a; r.endTs=b; r.minutes=Math.round((b-a)/6e4);
-      if(d.editId){
-        const old=db.records.find(x=>x.id===d.editId&&x.type==='sleep');
-        if(!old){ wx.showToast({title:'记录已被删除',icon:'none'}); return; }
-        Object.assign(old,{ts:a,startTs:a,endTs:b,minutes:r.minutes,note:d.note||''});
-        S.save(db); wx.navigateBack(); return;
-      }
+      // 与已有睡眠部分重叠先提示，不自动合并或删除旧记录；编辑排除自身
+      const overlap=db.records.some(x=>x.type==='sleep'&&x.id!==d.editId&&x.startTs&&x.endTs&&a<x.endTs&&b>x.startTs);
+      this.sleepSaving=true;
+      try {
+        if (overlap) {
+          const go=await new Promise(res=>wx.showModal({title:'与已有睡眠记录重叠',
+            content:'这段时间和已有睡眠记录重叠，仍要保存吗？旧记录不会被合并或删除。',
+            confirmText:'仍要保存',cancelText:'取消',
+            success:r2=>res(r2.confirm),fail:()=>res(false)}));
+          if(!go){ this.sleepSaving=false; return; }
+        }
+        r.ts=a; r.startTs=a; r.endTs=b; r.minutes=Math.round((b-a)/6e4);
+        if(d.editId){
+          const old=db.records.find(x=>x.id===d.editId&&x.type==='sleep');
+          if(!old){ this.sleepSaving=false; wx.showToast({title:'记录已被删除',icon:'none'}); return; }
+          Object.assign(old,{ts:a,startTs:a,endTs:b,minutes:r.minutes,note:d.note||''});
+          S.save(db); wx.navigateBack(); return;
+        }
+        db.records.push(r); S.save(db); wx.navigateBack(); return;
+      } catch(e){ this.sleepSaving=false; wx.showToast({title:'保存失败，请重试',icon:'none'}); return; }
     }
     if (d.type === "diaper") r.kind = d.diaperKind;
     if (d.type === "growth") {
