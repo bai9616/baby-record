@@ -62,3 +62,8 @@ page {
   border-bottom: 1rpx solid #f3e2d8; font-size: 30rpx;
 }
 .check-row.done text { color: #9a7f78; text-decoration: line-through; }
+/* R-030 全局排版：长文案可换行、底部安全区、窄屏不截字 */
+.wrap{padding-bottom:calc(40rpx + env(safe-area-inset-bottom));box-sizing:border-box}
+.item-title,.item-note,.row-btn,.hint,.check-row{overflow-wrap:anywhere;line-height:1.6}
+.quick-btn,.seg-btn{box-sizing:border-box;overflow-wrap:anywhere}
+.today>view{min-width:0}

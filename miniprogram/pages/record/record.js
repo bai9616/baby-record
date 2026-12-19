@@ -9,10 +9,13 @@ Page({
   onLoad(q) {
     const db = S.load();
     const now = new Date();
+    const day = q.day || S.todayStr();
+    const historical = day !== S.todayStr();
     this.setData({
       type: q.type, stage: db.stage,
-      date: q.day || S.todayStr(),
-      time: S.pad(now.getHours()) + ":" + S.pad(now.getMinutes())
+      date: day,
+      // R-029 补录历史日期默认中午，不把当前时刻套到过去那天
+      time: historical ? "12:00" : S.pad(now.getHours()) + ":" + S.pad(now.getMinutes())
     });
     const titles = {
       feed: "记录喂奶", sleep: "记录睡眠", diaper: "记录尿布", growth: "记录身高体重",
@@ -22,7 +25,8 @@ Page({
     wx.setNavigationBarTitle({ title: titles[q.type] || "记录" });
     this.kickStart = Date.now();
     if(q.type==='sleep'){
-      const end=new Date(now.getTime()), start=new Date(now.getTime()-3600e3);
+      const base = historical ? new Date(day + "T13:00:00") : now;
+      const end=new Date(base.getTime()), start=new Date(base.getTime()-3600e3);
       const dstr=t=>t.getFullYear()+'-'+S.pad(t.getMonth()+1)+'-'+S.pad(t.getDate());
       this.setData({startDate:dstr(start),startTime:S.fmtTime(start.getTime()),
         endDate:dstr(end),endTime:S.fmtTime(end.getTime())});

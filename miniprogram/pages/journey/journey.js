@@ -9,17 +9,7 @@ const types=[
 ]
 const titles={note:'成长日记',vaccine:'疫苗体检'}
 const emojis=['🌱','🤰','🎂','🍼','🧸','🎒']
-function addDays(d,n){const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+n);return R.dayOf(t)}
-function range(db,stop){
-  const b=db.baby.birth
-  if(stop===2)return b?[b,b]:[null,null]
-  if(!b)return stop===0?['0000-01-01',db.due?addDays(db.due,-280):'9999-12-31']:['0000-01-01','9999-12-31']
-  if(stop===0)return ['0000-01-01',addDays(b,-281)]
-  if(stop===1)return [addDays(b,-280),addDays(b,-1)]
-  if(stop===3)return [b,R.dayOf(S.addMonths(b,12))]
-  if(stop===4)return [addDays(R.dayOf(S.addMonths(b,12)),1),R.dayOf(S.addMonths(b,36))]
-  return [addDays(R.dayOf(S.addMonths(b,36)),1),'9999-12-31']
-}
+const range=R.stageRange
 Page({
   data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false},
   onLoad(){wx.hideShareMenu()},
@@ -28,8 +18,12 @@ Page({
     const db=S.load(),today=S.todayStr()
     const current=R.current(db)
     const first=current<0
-    const stop=first?-1:(this.data.stop<0?current:this.data.stop)
-    this.setData({current,stop,today,first,scrollTo:'st'+Math.max(stop,0)})
+    // R-028 回看不改当前阶段：每次进入默认当前阶段；只有从补录页返回才保留浏览位置（R-029 返回原日）
+    const keep=this.keepBrowse&&!first
+    this.keepBrowse=false
+    const stop=first?-1:(keep?this.data.stop:current)
+    this.setData({current,stop,today,first,scrollTo:'st'+Math.max(stop,0),
+      selectedDay:keep?this.data.selectedDay:''})
     this.draw()
   },
   goTodos(){wx.switchTab({url:'/pages/timeline/timeline'})},
@@ -53,8 +47,15 @@ Page({
     const actions=(types[stop]||[]).map(k=>({k,title:titles[k]||S.TYPES[k].label}))
     const pending=family?[]:M.todayTodos(db,S.todayStr()).filter(t=>!t.done)
     const focus=pending.find(t=>t.vaccine) || pending[0]
+    const sel=this.data.selectedDay
+    const selGroup=sel?groups[sel]:null
+    const selDetail=sel?{date:sel,age:R.age(sel,db.baby.birth),
+      pics:selGroup?selGroup.pics:[],logs:selGroup?selGroup.logs:[],plans:selGroup?selGroup.plans:[]}:null
+    const [rf,rt]=range(db,stop)
     this.setData({todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,more:dates.length>limit,birth:db.baby.birth,
-      empty:!cards.length,stageName:R.labels[stop]||''})
+      empty:!cards.length,stageName:R.labels[stop]||'',selDetail,
+      rangeFrom:rf&&rf>'0000-01-01'?rf:'',rangeTo:rt&&rt<'9999-12-31'?rt:today,
+      browsing:stop!==this.data.current})
   },
   station(e){
     const stop=+e.currentTarget.dataset.i
@@ -66,17 +67,35 @@ Page({
   confirmBirth(){
     if(!this.data.picked)return tip('请先选择出生日期')
     const db=S.load();db.baby.birth=this.data.picked;S.save(db)
-    this.setData({birthday:false});this.visit(this.data.pending)
+    this.setData({birthday:false})
+    if(this.data.first)this.setCurrent(this.data.pending)
+    else this.visit(this.data.pending)
   },
   visit(stop){
-    const db=S.load();db.stop=stop;db.stage=R.stage(stop);S.save(db)
-    this.setData({stop,current:stop,first:false,limit:30,scrollTo:'st'+stop})
+    // R-028 只是回看：不写持久状态。首次选站走 setCurrent。
+    if(this.data.first){this.setCurrent(stop);return}
+    this.setData({stop,limit:30,scrollTo:'st'+stop,selectedDay:''})
     this.draw();wx.pageScrollTo({scrollTop:0,duration:200})
   },
+  setCurrent(stop){
+    const db=S.load();db.stop=stop;db.stage=R.stage(stop);S.save(db)
+    this.setData({stop,current:stop,first:false,limit:30,scrollTo:'st'+stop,selectedDay:''})
+    this.draw();wx.pageScrollTo({scrollTop:0,duration:200})
+  },
+  makeCurrent(){this.setCurrent(this.data.stop);tip('已设为当前阶段')},
+  pickDay(e){
+    // R-029 在所浏览阶段内选任意日期（含无记录日），看当天详情
+    const d=e.detail.value
+    if(!d)return
+    this.setData({selectedDay:d});this.draw()
+  },
+  clearDay(){this.setData({selectedDay:''});this.draw()},
   add(e){
     const k=e.currentTarget.dataset.k
-    if(k==='vaccine'){getApp().activeDay=S.todayStr();wx.navigateTo({url:'/pages/vaccine/vaccine'});return}
-    wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+S.todayStr()})
+    const day=this.data.selectedDay||S.todayStr()
+    this.keepBrowse=true
+    if(k==='vaccine'){getApp().activeDay=day;wx.navigateTo({url:'/pages/vaccine/vaccine?day='+day});return}
+    wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+day})
   },
   goSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
   toggleDay(e){
@@ -184,6 +203,29 @@ Page({
     this.setData({skipped:0,readyCount:1,pendingCount:0,reports:[],drafts:[{id:r.id,path:r.photoPath,date:r.photoDate||R.dayOf(r.ts),time:r.photoTime??S.fmtTime(r.ts),
       place:r.place||'',gps:r.gps||'',keep:!!r.gps,shared:!!r.family,story:r.story||'',auto:true}]})
     wx.pageScrollTo({scrollTop:0,duration:0})
+  },
+  deletePhoto(){
+    const d=this.data.drafts[0]
+    if(this.busy||!d||!d.id)return
+    wx.showModal({title:'删除这张照片？',
+      content:'只删小程序里的副本，不删手机相册原件；同日照护记录不受影响。',
+      confirmText:'继续',confirmColor:'#d93a2b',
+      success:r=>{
+        if(!r.confirm)return // 取消：无变化
+        wx.showModal({title:'真的删除？',content:'删完不能恢复（相册原件还在）。',
+          confirmText:'删除',confirmColor:'#d93a2b',
+          success:r2=>{
+            if(!r2.confirm)return
+            const db=S.load()
+            const plan=R.planPhotoDelete(db,d.id)
+            if(!plan)return tip('照片不存在')
+            try{
+              db.records=plan.records;S.save(db)
+            }catch(e){return tip('删除失败，请重试')} // 保存失败可重试，草稿保留
+            if(plan.fileToDelete)S.deletePhotoFile(plan.fileToDelete)
+            this.updateDrafts([],[]);this.draw();tip('已删除')
+          }})
+      }})
   },
   async save(){
     if(this.busy||this.data.family)return

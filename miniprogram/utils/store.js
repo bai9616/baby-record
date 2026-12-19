@@ -1,6 +1,6 @@
 // 数据层：与网页版相同的数据结构，全部存本机
 const KEY = "baby-record-v1";
-const VERSION = "1.0.7"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
+const VERSION = "1.0.8"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
 
 function load() {
   let d = wx.getStorageSync(KEY) || {};
@@ -139,7 +139,15 @@ const CHECKUP_NODES = [
   ["c24",24,"24 月龄体检"],["c36",36,"3 岁体检"],["c48",48,"4 岁体检"],
   ["c60",60,"5 岁体检"],["c72",72,"6 岁体检"]
 ];
-function addMonths(d, m) { const x = new Date(d); x.setMonth(x.getMonth() + m); return x; }
+function addMonths(d, m) {
+  // 月末钳制：1月31日+1月=2月28/29日，不溢到3月（满月/周岁边界 R-028）
+  const x = new Date(typeof d === "string" ? d + "T00:00:00" : d);
+  const day = x.getDate();
+  x.setDate(1); x.setMonth(x.getMonth() + m);
+  const last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate();
+  x.setDate(Math.min(day, last));
+  return x;
+}
 
 const FSM = wx.getFileSystemManager();
 function photoDir() {
@@ -156,7 +164,10 @@ function savePhotoFile(tempPath) {
   });
 }
 function deletePhotoFile(path) {
-  if (path) FSM.unlink({ filePath: path, fail: () => {} });
+  return new Promise(resolve => {
+    if (!path) return resolve(false);
+    FSM.unlink({ filePath: path, success: () => resolve(true), fail: () => resolve(false) });
+  });
 }
 function readPhotoBase64(path) {
   return new Promise(resolve => {
@@ -165,10 +176,11 @@ function readPhotoBase64(path) {
   });
 }
 function writePhotoBase64(id, dataUrl) {
-  return new Promise(resolve => {
+  // 失败必须 reject，恢复流程靠它判断是否中止（R-020）
+  return new Promise((resolve, reject) => {
     const dest = photoDir() + "/" + id + ".jpg";
     FSM.writeFile({ filePath: dest, data: dataUrl.replace(/^data:image\/\w+;base64,/, ""),
-      encoding: "base64", success: () => resolve(dest), fail: () => resolve(null) });
+      encoding: "base64", success: () => resolve(dest), fail: reject });
   });
 }
 

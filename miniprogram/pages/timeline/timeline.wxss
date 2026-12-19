@@ -22,3 +22,10 @@
 .shade{position:fixed;inset:0;z-index:10;background:rgba(61,44,41,.45);display:flex;align-items:center;justify-content:center}
 .fbcard{width:82%;margin:0}
 .todotitle{min-width:0;overflow-wrap:anywhere}
+/* R-030 记录页：多待办/长标题/安全区 */
+.headrow{flex-wrap:wrap;gap:12rpx}
+.headbtns{flex-wrap:wrap}
+.shade .fbcard{max-height:86vh;overflow-y:auto;box-sizing:border-box}
+.qbtn{box-sizing:border-box;overflow-wrap:anywhere}
+.ovnum{overflow-wrap:anywhere}
+.wrap{padding-bottom:calc(40rpx + env(safe-area-inset-bottom))}

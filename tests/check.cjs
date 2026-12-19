@@ -26,8 +26,10 @@ async function check(){
  page.birthChange({detail:{value:'2025-10-12'}});page.confirmBirth()
  assert.equal(data.stop,3)
  assert.equal(page.data.actions.length,6)
- page.station(tap({i:2}));assert.equal(data.stop,2)
- page.station(tap({i:3}));assert.equal(data.stop,3)
+ page.station(tap({i:2}));assert.equal(data.stop,3) // R-028 回看不改当前阶段
+ assert.equal(page.data.stop,2)
+ page.makeCurrent();assert.equal(data.stop,2) // 明确设为当前才持久化
+ page.station(tap({i:3}));page.makeCurrent();assert.equal(data.stop,3)
  page.add(tap({k:'feed'}));assert(clicked.includes('type=feed&day='))
  page.chat()
  await new Promise(ok=>setImmediate(ok))

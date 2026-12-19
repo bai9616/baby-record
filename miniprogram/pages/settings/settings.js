@@ -1,5 +1,6 @@
 const S = require("../../utils/store.js");
 const B = require("../../utils/vendor/feeding-backup.js");
+const BK = require("../../utils/backup.js");
 const feedRows=records=>records.filter(r=>r.type==='feed').map(r=>({...r,ml:r.ml||0,minutes:r.minutes||0,food:r.food||'',note:r.note||''}));
 function localRandom(length){
   return new Promise((resolve,reject)=>{
@@ -90,63 +91,96 @@ Page({
     });
   },
   exportData() {
+    const db = S.load();
+    const photos = BK.photoRefs(db).length;
     wx.setClipboardData({
-      data: JSON.stringify(S.load()),
+      data: JSON.stringify(db),
       success: () => wx.showModal({
-        title: "已复制到剪贴板",
-        content: "把这段文字粘贴保存到备忘录或发给自己，换手机时在新手机上「导入」粘贴回来即可。",
+        title: "轻备份已复制（不含照片）",
+        content: "只含文字记录，不含照片" + (photos ? "（本机有 " + photos + " 张照片不在这份备份里）" : "") +
+          "。粘贴保存到备忘录或发给自己，换手机时在新手机上「导入」粘贴回来。照片要用全备份。",
         showCancel: false
-      })
+      }),
+      fail: () => wx.showModal({ title: "复制失败", content: "剪贴板写入失败，备份没有生成，请重试。", showCancel: false })
     });
   },
   async exportFull() {
-    const db = S.load();
-    const photos = {};
-    for (const r of db.records) {
-      if (r.photoId && r.photoPath) {
-        const data = await S.readPhotoBase64(r.photoPath);
-        if (data) photos[r.photoId] = data;
+    if (this.backupBusy) return; this.backupBusy = true;
+    try {
+      const db = S.load();
+      const { payload, expected, ok, failed } = await BK.buildFullBackup(db, S.readPhotoBase64);
+      const copy = () => new Promise((resolve, reject) =>
+        wx.setClipboardData({ data: JSON.stringify(payload), success: resolve, fail: reject }));
+      if (failed.length) {
+        // 缺图绝不提示完整成功：先告知数量，用户确认才复制不完整备份
+        const go = await new Promise(resolve => wx.showModal({
+          title: "有照片读不出来",
+          content: "应有 " + expected + " 张，成功 " + ok + " 张，失败 " + failed.length +
+            " 张。这份备份不完整，恢复时缺的照片找不回。仍要复制这份不完整备份吗？",
+          confirmText: "仍要复制", cancelText: "取消",
+          success: r => resolve(r.confirm), fail: () => resolve(false)
+        }));
+        if (!go) return;
+        await copy();
+        wx.showModal({ title: "已复制（不完整）",
+          content: "含 " + ok + "/" + expected + " 张照片，缺 " + failed.length + " 张。建议检查照片后再重新全备份。",
+          showCancel: false });
+        return;
       }
-    }
-    wx.setClipboardData({
-      data: JSON.stringify({ db, photos }),
-      success: () => wx.showModal({
+      await copy();
+      wx.showModal({
         title: "全备份已复制到剪贴板",
-        content: "含文字和照片，文件可能较大。粘贴保存到备忘录或发给自己，换手机时在新手机上「导入」粘贴回来。",
+        content: "含文字和全部 " + ok + " 张照片，文件可能较大。粘贴保存到备忘录或发给自己，换手机时在新手机上「导入」粘贴回来。",
         showCancel: false
-      }),
-      fail: () => wx.showToast({ title: "照片太多，剪贴板放不下", icon: "none" })
-    });
+      });
+    } catch (e) {
+      wx.showModal({ title: "全备份失败", content: "剪贴板放不下或写入失败，备份没有生成，请重试或先清理空间。", showCancel: false });
+    } finally { this.backupBusy = false; }
   },
   importData() {
     wx.getClipboardData({
-      success: res => {
-        try {
-          let d = JSON.parse(res.data);
-          const fullPhotos = d && d.db && d.photos ? d.photos : null;
-          if (fullPhotos) d = d.db;
-          if (!d || !Array.isArray(d.records)) throw new Error("bad");
-          wx.showModal({
-            title: "导入会覆盖现有记录，确定？",
-            success: async r => {
-              if (!r.confirm) return;
-              for (const rec of d.records) {
-                delete rec.photoPath;
-                const raw = fullPhotos && fullPhotos[rec.photoId];
-                if (typeof raw==='string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(raw)) {
-                  rec.photoId=S.uid();
-                  rec.photoPath=await S.writePhotoBase64(rec.photoId,raw);
-                } else { delete rec.photoId; delete rec.photoHash; }
-              }
-              wx.setStorageSync("baby-record-v1", d);
-              this.onShow();
-              wx.showToast({ title: "导入成功" });
-            }
-          });
-        } catch (e) {
-          wx.showToast({ title: "剪贴板里没有有效的备份", icon: "none" });
+      success: async res => {
+        let parsed;
+        try { parsed = JSON.parse(res.data); }
+        catch (e) { wx.showToast({ title: "剪贴板里没有有效的备份", icon: "none" }); return; }
+        let v;
+        try { v = BK.validateBackup(parsed); }
+        catch (e) { wx.showModal({ title: "备份不可用", content: e.message + "。原数据未动。", showCancel: false }); return; }
+        if (v.photos !== null && v.missing.length) {
+          wx.showModal({ title: "备份缺照片，已取消",
+            content: "这份全备份缺失或损坏 " + v.missing.length + " 张照片，恢复会丢照片，已取消。原数据未动。",
+            showCancel: false });
+          return;
         }
-      }
+        const cur = S.load();
+        const scope = "将用备份覆盖本机现有 " + cur.records.length + " 条记录" +
+          (BK.photoRefs(cur).length ? "和 " + BK.photoRefs(cur).length + " 张照片" : "") +
+          "，换成备份里的 " + v.db.records.length + " 条记录" +
+          (v.photos === null ? "（轻备份不含照片）" : "和 " + v.photoCount + " 张照片") + "。覆盖后不能撤销。";
+        const go = await new Promise(resolve => wx.showModal({
+          title: "导入会覆盖现有记录，确定？", content: scope,
+          confirmText: "覆盖恢复", cancelText: "取消",
+          success: r => resolve(r.confirm), fail: () => resolve(false)
+        }));
+        if (!go) return; // 取消：原数据原样保留
+        try {
+          const out = await BK.restoreBackup(parsed, {
+            uid: S.uid,
+            writePhoto: S.writePhotoBase64,
+            commit: db => wx.setStorageSync(S.KEY, db),
+            cleanup: p => S.deletePhotoFile(p)
+          });
+          this.onShow();
+          wx.showModal({ title: "恢复完成",
+            content: "已恢复 " + out.records + " 条记录" + (out.photos ? "、" + out.photos + " 张照片" : "") + "。",
+            showCancel: false });
+        } catch (e) {
+          wx.showModal({ title: "恢复失败，原数据未动",
+            content: (e && e.message ? e.message : "写入失败") + "。请检查空间后重试。",
+            showCancel: false });
+        }
+      },
+      fail: () => wx.showToast({ title: "读不到剪贴板", icon: "none" })
     });
   }
 });
