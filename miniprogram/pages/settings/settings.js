@@ -61,10 +61,12 @@ Page({
     finally{this.backupBusy=false;}
   },
   clearCache() {
-    // 只清临时状态：除主数据外的本地存储键全删，记录/照片/阶段保留，相当于重启
+    // 07 R-012 已知缓存白名单：只删明确登记的缓存键。
+    // 主数据、待清理队列、未知键一律保留，避免误删未来版本/其他功能数据。
+    const CACHE_KEYS = []; // 目前无独立缓存键；新增缓存时在此登记
     try {
       const info = wx.getStorageInfoSync();
-      (info.keys || []).forEach(k => { if (k !== S.KEY && k !== C.KEY) wx.removeStorageSync(k); }); // 待清理队列保留，清缓存后仍可重试
+      (info.keys || []).forEach(k => { if (CACHE_KEYS.includes(k)) wx.removeStorageSync(k); });
     } catch (e) {}
     wx.showToast({ title: "缓存已清除", icon: "none" });
     wx.reLaunch({ url: "/pages/journey/journey" });
