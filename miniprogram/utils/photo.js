@@ -202,8 +202,10 @@ function scan(buffer,today,out) {
       if(m){
         const key={DateTimeOriginal:'xmp',CreateDate:'created',DateCreated:'created',ModifyDate:'modified'}[m[1]]
         out.hasXmp=true
-        if(!out[key])out[key]=stamp(m[2],today,out.offset)
-        if(!out[key])out.invalid=true
+        // 第六轮 R-039-F：扫描阶段只采集原始值，不用临时时区判定/丢弃，
+        // EXIF OffsetTimeOriginal 可能在 XMP 之后才出现，顺序不得影响结果。
+        out.raws=out.raws||{}
+        if(!out.raws[key])out.raws[key]=m[2]
       }
     }
     if(sig!==0x49492a00 && sig!==0x4d4d002a)continue
@@ -223,11 +225,9 @@ function scan(buffer,today,out) {
         const e=dir(u32(d[0x8769]))
         if(e[0x9011]&&!out.offset)out.offset=String.fromCharCode(...bytes.subarray(base+u32(e[0x9011]),base+u32(e[0x9011])+6)).replace(/\0.*$/,'')
         for(const [tag,key] of [[0x9003,'original'],[0x9004,'digitized']]){
-          if(!e[tag]||out[key])continue
-          const raw=String.fromCharCode(...bytes.subarray(base+u32(e[tag]),base+u32(e[tag])+19))
-          const value=stamp(raw,today,out.offset)
-          if(value&&value.time)out[key]=value
-          else out.invalid=true
+          out.raws=out.raws||{}
+          if(!e[tag]||out.raws[key])continue
+          out.raws[key]=String.fromCharCode(...bytes.subarray(base+u32(e[tag]),base+u32(e[tag])+19)).replace(/\0.*$/,'')
         }
       }catch(_){out.invalid=true}
       if(d[0x8825])try {
@@ -244,18 +244,23 @@ function scan(buffer,today,out) {
     } catch (_) {}
   }
 }
-// XMP 的 Z 时间若扫描时 EXIF OffsetTimeOriginal 尚未读到，先按默认北京时间；
- // 全文件扫完后用已知拍摄时区重算（原始时间不变）。
-function restampZ(fields,today){
-  if(fields.xmp&&/Z$/.test(fields.xmp.raw)&&fields.offset){
-    const again=stamp(fields.xmp.raw,today,fields.offset)
-    if(again)fields.xmp=again
+// 第六轮 R-039-F：原始元数据采集（scan）与时区解析/最终日期校验（finalize）分离。
+// 全部块扫完后才用最终已知时区统一判定：已知时区重算不合法（未来/非法）时
+// 不保留任何临时默认结果；readMeta 与 inspect 共用此判定，顺序无关。
+function finalize(fields,today){
+  const raws=fields.raws||{}
+  for(const key of ['original','xmp','digitized','created','modified']){
+    if(!raws[key])continue
+    const value=stamp(raws[key],today,fields.offset)
+    if(value&&((key!=='original'&&key!=='digitized')||value.time))fields[key]=value
+    else{delete fields[key];fields.invalid=true}
   }
+  return fields
 }
 function readMeta(buffer,today){
   const fields={}
   scan(buffer,today,fields)
-  restampZ(fields,today)
+  finalize(fields,today)
   const meta={...(fields.original||fields.xmp||{})}
   if(fields.gps)meta.gps=fields.gps
   return meta
@@ -296,10 +301,10 @@ async function inspect(f,today,source) {
       if(!size)size=data.byteLength
       scan(data,today,fields)
       scanned=position+data.byteLength
-      if(fields.original&&fields.gps)break
+      if(fields.raws&&fields.raws.original&&fields.gps)break
     }while(scanned<size&&scanned<limit&&scanned>=65536)
   }catch(_){failed=true}
-  restampZ(fields,today)
+  finalize(fields,today)
   const named=filenameDate(f.name,today)
   const candidates=[['EXIF 拍摄时间',fields.original],['XMP 拍摄时间',fields.xmp],
     ['数字化时间',fields.digitized],['创建日期',fields.created],['文件名日期',named]]
@@ -321,7 +326,7 @@ async function inspect(f,today,source) {
     '数字化时间 '+show(fields.digitized),'创建日期 '+show(fields.created),
     '文件名日期 '+show(named),'判定结果 '+label,...notes
   ].join('\n')
-  return {path,hash,date:picked.date||'',time:auto?picked.time:'',rawTime:picked.raw||'',tzOffset:picked.offset||fields.offset||'',auto,ready:auto,label,report,
+  return {path,hash,date:picked.date||'',time:auto?picked.time:'',rawTime:picked.raw||(fields.raws&&(fields.raws.original||fields.raws.xmp))||'',tzOffset:picked.offset||fields.offset||'',auto,ready:auto,label,report,
     gps:fields.gps||'',keep:false,place:'',story:'',shared:false}
 }
 // A new JPEG contains pixels only, never the original GPS/EXIF block.

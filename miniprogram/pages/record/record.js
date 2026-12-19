@@ -41,6 +41,7 @@ Page({
     return this.dateInStation("date", d.date, db);
   },
   onLoad(q) {
+    this.unloaded = false;
     this.sleepSaving = false;
     this.submitting = false; // 第五轮：全部保存入口统一防重入，成功后保持锁定只返回一次
     this.feedSaved = false;
@@ -99,6 +100,13 @@ Page({
         date:dt.getFullYear()+'-'+S.pad(dt.getMonth()+1)+'-'+S.pad(dt.getDate()),time:S.fmtTime(r.ts)});
     }
   },
+  onUnload() { this.unloaded = true; },
+  // 第六轮保存锁审计：页面已退出时迟到异步回调只落库、不再 navigateBack
+  // （否则会误弹上一页）；返回失败提示手动返回且保持锁定，防重复保存。
+  goBack() {
+    if (this.unloaded) return;
+    wx.navigateBack({ fail: () => wx.showToast({ title: '已保存，请手动返回', icon: 'none' }) });
+  },
   setSeg(e) { this.setData({ [e.currentTarget.dataset.k]: e.currentTarget.dataset.v }); },
   choosePhoto() {
     wx.chooseMedia({ count: 1, mediaType: ["image"], sizeType: ["compressed"],
@@ -133,7 +141,7 @@ Page({
         kind:d.feedKind,minutes:+d.minutes||0,ml:+d.ml||0,food:d.food||'',note:d.note||''});
       db.records=old?db.records.map(r=>r.id===old.id?Object.assign({},r,feed):r):db.records.concat(feed);
       S.save(db);
-      wx.navigateBack();
+      this.goBack();
       return true;
     } catch(e){ this.feedSaved=false; wx.showToast({title:e.message||'保存失败',icon:'none'}); return false; }
   },
@@ -178,7 +186,7 @@ Page({
     if (d.type === "birth" && db.stage === "prep") {
       db.due = d.due || ""; db.stage = "preg";
       db.records.push({ id: S.uid(), type: "note", ts, text: "🎉 怀上了！", note: d.note || "" });
-      S.save(db); wx.navigateBack(); return true;
+      S.save(db); this.goBack(); return true;
     }
     if (d.type === "kick") {
       // R-029-02 历史补录用所选日期和录入时间落库，不写今天；今天实时数才记用时
@@ -186,7 +194,7 @@ Page({
       const mins = Math.max(1, Math.round((Date.now() - this.kickStart) / 6e4));
       db.records.push({ id: S.uid(), type: "kick", ts, count: d.kickCount,
         note: historical ? "补录" : "用时约 " + mins + " 分钟" });
-      S.save(db); wx.navigateBack(); return true;
+      S.save(db); this.goBack(); return true;
     }
     const r = { id: S.uid(), type: d.type, ts, note: d.note || "" };
     if (d.type === "feed") {
@@ -233,9 +241,9 @@ Page({
           const old=lib.records.find(x=>x.id===d.editId&&x.type==='sleep');
           if(!old){ this.sleepSaving=false; wx.showToast({title:'记录已被删除',icon:'none'}); return; }
           Object.assign(old,{ts:a,startTs:a,endTs:b,minutes:r.minutes,note:d.note||''});
-          S.save(lib); wx.navigateBack(); return true;
+          S.save(lib); this.goBack(); return true;
         }
-        lib.records.push(r); S.save(lib); wx.navigateBack(); return true;
+        lib.records.push(r); S.save(lib); this.goBack(); return true;
       } catch(e){ this.sleepSaving=false; wx.showToast({title:'保存失败，请重试',icon:'none'}); return; }
     }
     if (d.type === "diaper") r.kind = d.diaperKind;
@@ -273,7 +281,7 @@ Page({
           if (saved) await this.cleanupOrphanPhoto(saved.photoPath);
           wx.showToast({ title: "保存失败，输入已保留，请重试", icon: "none" }); return;
         }
-        wx.navigateBack(); return true;
+        this.goBack(); return true;
       }
     }
     if (d.type === "birth") {
@@ -286,7 +294,7 @@ Page({
     }
     db.records.push(r);
     S.save(db);
-    wx.navigateBack();
+    this.goBack();
     return true;
   }
 });
