@@ -190,7 +190,12 @@ async function checkFile(f){
     return ''
   } catch(_){return 'unreadable'}
 }
-function scan(buffer,today,out) {
+// more=true 表示本块之后还有未读字节（分块读取）：贴着块尾结束的字段
+// 可能是被读取块截断的半截值，不得当完整值采集抢占后续重叠扫描的
+// 完整值（R-039-G）；先记 pending，重叠块读到完整值后清除。读到
+// 上限/读失败仍未补全的 pending 由 finalize 标 invalid 转手动确认，
+// 绝不拿半截值自动归档。readMeta 整段传入，more=false，块尾即文件尾。
+function scan(buffer,today,out,more) {
   const v=new DataView(buffer), end=v.byteLength, bytes=new Uint8Array(buffer)
   // Read small windows around tag names. No dependency on WebView TextDecoder.
   for(let base=0;base+8<=end;base++){
@@ -205,7 +210,12 @@ function scan(buffer,today,out) {
         // 第六轮 R-039-F：扫描阶段只采集原始值，不用临时时区判定/丢弃，
         // EXIF OffsetTimeOriginal 可能在 XMP 之后才出现，顺序不得影响结果。
         out.raws=out.raws||{}
-        if(!out.raws[key])out.raws[key]=m[2]
+        if(!out.raws[key]){
+          // 匹配贴到块尾且后面还有数据：真实字段结束与块截断无法区分
+          // （如 Z/偏移/毫秒正好在下一块），暂存 pending 等重叠扫描补全。
+          if(more&&base+m[0].length>=end){out.pending=out.pending||{};out.pending[key]=m[2]}
+          else{out.raws[key]=m[2];if(out.pending)delete out.pending[key]}
+        }
       }
     }
     if(sig!==0x49492a00 && sig!==0x4d4d002a)continue
@@ -223,13 +233,16 @@ function scan(buffer,today,out) {
       if(d[0x8769]||d[0x8825])out.exif=true
       if(d[0x8769])try{
         const e=dir(u32(d[0x8769]))
-        if(e[0x9011]&&!out.offset)out.offset=String.fromCharCode(...bytes.subarray(base+u32(e[0x9011]),base+u32(e[0x9011])+6)).replace(/\0.*$/,'')
+        // EXIF 字符串跨块时同样不得采集半截值抢占重叠扫描的完整值
+        if(e[0x9011]&&!out.offset&&!(more&&base+u32(e[0x9011])+6>end))out.offset=String.fromCharCode(...bytes.subarray(base+u32(e[0x9011]),base+u32(e[0x9011])+6)).replace(/\0.*$/,'')
         for(const [tag,key] of [[0x9003,'original'],[0x9004,'digitized']]){
           out.raws=out.raws||{}
           if(!e[tag]||out.raws[key])continue
+          if(more&&base+u32(e[tag])+19>end){out.pending=out.pending||{};out.pending[key]=String.fromCharCode(...bytes.subarray(base+u32(e[tag]),end)).replace(/\0.*$/,'');continue}
           out.raws[key]=String.fromCharCode(...bytes.subarray(base+u32(e[tag]),base+u32(e[tag])+19)).replace(/\0.*$/,'')
+          if(out.pending)delete out.pending[key]
         }
-      }catch(_){out.invalid=true}
+      }catch(_){if(!more)out.invalid=true}
       if(d[0x8825])try {
         const g=dir(u32(d[0x8825]))
         const coord=k=>{
@@ -249,6 +262,9 @@ function scan(buffer,today,out) {
 // 不保留任何临时默认结果；readMeta 与 inspect 共用此判定，顺序无关。
 function finalize(fields,today){
   const raws=fields.raws||{}
+  // 块边界截断后始终未补全（读到上限/读失败）：半截值不参与判定，
+  // 标 invalid 转手动确认，pending 原始片段仅供展示核对。
+  for(const key of Object.keys(fields.pending||{}))if(!raws[key])fields.invalid=true
   for(const key of ['original','xmp','digitized','created','modified']){
     if(!raws[key])continue
     const value=stamp(raws[key],today,fields.offset)
@@ -299,7 +315,7 @@ async function inspect(f,today,source) {
       if(!data||!data.byteLength||position+data.byteLength<=scanned)throw Error('read')
       if(!scanned)kind=format(data)
       if(!size)size=data.byteLength
-      scan(data,today,fields)
+      scan(data,today,fields,position+data.byteLength<size)
       scanned=position+data.byteLength
       if(fields.raws&&fields.raws.original&&fields.gps)break
     }while(scanned<size&&scanned<limit&&scanned>=65536)
@@ -326,7 +342,7 @@ async function inspect(f,today,source) {
     '数字化时间 '+show(fields.digitized),'创建日期 '+show(fields.created),
     '文件名日期 '+show(named),'判定结果 '+label,...notes
   ].join('\n')
-  return {path,hash,date:picked.date||'',time:auto?picked.time:'',rawTime:picked.raw||(fields.raws&&(fields.raws.original||fields.raws.xmp))||'',tzOffset:picked.offset||fields.offset||'',auto,ready:auto,label,report,
+  return {path,hash,date:picked.date||'',time:auto?picked.time:'',rawTime:picked.raw||(fields.raws&&(fields.raws.original||fields.raws.xmp))||(fields.pending&&(fields.pending.original||fields.pending.xmp))||'',tzOffset:picked.offset||fields.offset||'',auto,ready:auto,label,report,
     gps:fields.gps||'',keep:false,place:'',story:'',shared:false}
 }
 // A new JPEG contains pixels only, never the original GPS/EXIF block.

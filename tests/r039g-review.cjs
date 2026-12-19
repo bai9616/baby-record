@@ -1,0 +1,117 @@
+// R-039-G 照片读取块边界专项（虚构合成数据，两分支同文件）：
+// XMP 时间字符串跨越 4MiB 读取块边界时，半截值不得抢占重叠扫描的
+// 完整值。旧版复现（today=2026-06-01，Z 位于偏移 4194304）：
+// A 15:30Z+EXIF+09 错误自动归档 6月1日15:30、rawTime 丢 Z；
+// B 16:30Z+EXIF-05 归档 6月1日16:30、rawTime 丢 Z。
+// 修复后 A 当地 6月2日00:30 未来不自动归档，B 6月1日11:30 自动归档，
+// readMeta 与 inspect 判定一致，原始时间与偏移完整保留。
+const assert=require('node:assert/strict')
+let files={}
+global.wx={getFileSystemManager:()=>({
+ getFileInfo(o){const f=files[o.filePath];f?o.success({size:f.length,digest:'h'}):o.fail({errMsg:'no'})},
+ stat(o){const f=files[o.path];f?o.success({stats:{size:f.length}}):o.fail({errMsg:'no'})},
+ readFile(o){const f=files[o.filePath];if(!f)return o.fail({errMsg:'no'})
+   const s=f.subarray(o.position||0,(o.position||0)+(o.length||f.length))
+   o.success({data:s.buffer.slice(s.byteOffset,s.byteOffset+s.length)})}})}
+const P=require('../miniprogram/utils/photo.js')
+const CHUNK=4*1024*1024,TODAY='2026-06-01'
+function tiffOffset(off){const t=Buffer.alloc(64);t.write('II*\0','binary');t.writeUInt32LE(8,4)
+ t.writeUInt16LE(1,8);t.writeUInt16LE(0x8769,10);t.writeUInt16LE(4,12);t.writeUInt32LE(1,14);t.writeUInt32LE(26,18)
+ t.writeUInt16LE(1,26);t.writeUInt16LE(0x9011,28);t.writeUInt16LE(2,30);t.writeUInt32LE(7,32);t.writeUInt32LE(44,36)
+ t.write(off+'\0',44,'binary');return t}
+// 把 XMP 值放在 boundary 之前 cut 个字符处（cut=值长即结束符在下一块），
+// EXIF 时区放在 boundary 之后读取区域。
+function xmpAtCut(raw,off,boundary,cut){
+ const tag=' xmp:DateTimeOriginal="'
+ const size=boundary+8192,big=Buffer.alloc(size,0x20)
+ Buffer.from(tag+raw+'" ').copy(big,boundary-cut-tag.length)
+ if(off)tiffOffset(off).copy(big,boundary+4096)
+ return big
+}
+async function inspectBuf(buf){
+ files={'/tmp/p.jpg':buf}
+ return P.inspect({tempFilePath:'/tmp/p.jpg',name:'p.jpg',size:buf.length},TODAY,'文件导入')
+}
+const metaOf=buf=>P.readMeta(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.length),TODAY)
+async function main(){
+ // ===== A/B：Z 位于 4194303 / 4194304 / 4194305 =====
+ for(const zPos of [CHUNK-1,CHUNK,CHUNK+1]){
+  const cutA='2026-06-01T15:30:00Z'.length-(zPos-CHUNK)-1
+  const bufA=xmpAtCut('2026-06-01T15:30:00Z','+09:00',CHUNK,cutA)
+  assert.equal(bufA.indexOf('2026-06-01T15:30:00Z')+19,zPos,'A Z 位置 '+zPos)
+  const a=await inspectBuf(bufA)
+  assert.deepEqual([a.date,a.time,a.auto,a.ready,a.rawTime,a.tzOffset],
+    ['','',false,false,'2026-06-01T15:30:00Z','+09:00'],'A inspect Z@'+zPos+' 未来不自动归档原始保留')
+  assert.equal(metaOf(bufA).date,undefined,'A readMeta Z@'+zPos+' 一致不归档')
+  const bufB=xmpAtCut('2026-06-01T16:30:00Z','-05:00',CHUNK,cutA)
+  const b=await inspectBuf(bufB)
+  assert.deepEqual([b.date,b.time,b.auto,b.rawTime,b.tzOffset],
+    ['2026-06-01','11:30',true,'2026-06-01T16:30:00Z','-05:00'],'B inspect Z@'+zPos)
+  const mb=metaOf(bufB)
+  assert.deepEqual([mb.date,mb.time,mb.raw,mb.offset],
+    ['2026-06-01','11:30','2026-06-01T16:30:00Z','-05:00'],'B readMeta Z@'+zPos+' 一致')
+ }
+ // ===== 后续读取块边界（第二块尾 8MiB-64KiB，非 4MiB 硬编码）=====
+ const B2=2*CHUNK-65536
+ const bufB2=xmpAtCut('2026-06-01T16:30:00Z','-05:00',B2,19) // Z 正好在第二块尾之后
+ const b2=await inspectBuf(bufB2)
+ assert.deepEqual([b2.date,b2.time,b2.auto,b2.rawTime,b2.tzOffset],
+   ['2026-06-01','11:30',true,'2026-06-01T16:30:00Z','-05:00'],'第二块边界 B')
+ const bufA2=xmpAtCut('2026-06-01T15:30:00Z','+09:00',B2,19)
+ const a2=await inspectBuf(bufA2)
+ assert.deepEqual([a2.date,a2.auto,a2.rawTime,a2.tzOffset],
+   ['',false,'2026-06-01T15:30:00Z','+09:00'],'第二块边界 A')
+ // ===== 明确偏移/毫秒/日期字段在任意位置跨块 =====
+ const matrix=[
+  // [原始值, EXIF偏移, 期望 date,time,offset]
+  ['2026-06-01T10:00:00+09:00',null,'2026-06-01','10:00','+09:00'],
+  ['2026-06-01T10:00:00-05:30',null,'2026-06-01','10:00','-05:30'],
+  ['2026-06-01T16:30:00.500Z','-05:00','2026-06-01','11:30','-05:00'],
+  ['2026-06-01T16:30:00.123456789Z','-05:00','2026-06-01','11:30','-05:00'],
+ ]
+ for(const [raw,off,date,time,offset] of matrix){
+  for(const cut of [1,5,10,11,14,16,17,19,20,raw.length-2,raw.length-1,raw.length]){
+   if(cut<1||cut>raw.length)continue
+   const buf=xmpAtCut(raw,off,CHUNK,cut)
+   const d=await inspectBuf(buf)
+   assert.deepEqual([d.date,d.time,d.auto,d.rawTime,d.tzOffset],
+     [date,time,true,raw,offset],'跨块 '+raw+' cut='+cut)
+   const m=metaOf(buf)
+   assert.deepEqual([m.date,m.time,m.raw,m.offset],[date,time,raw,offset],
+     '跨块 readMeta 一致 '+raw+' cut='+cut)
+  }
+ }
+ // ===== EXIF 原始时间字符串跨块 / EXIF 偏移字符串跨块 =====
+ function tiffBoth(){
+  const t=Buffer.alloc(96);t.write('II*\0','binary');t.writeUInt32LE(8,4)
+  t.writeUInt16LE(1,8);t.writeUInt16LE(0x8769,10);t.writeUInt16LE(4,12);t.writeUInt32LE(1,14);t.writeUInt32LE(26,18)
+  t.writeUInt16LE(2,26)
+  t.writeUInt16LE(0x9003,28);t.writeUInt16LE(2,30);t.writeUInt32LE(20,32);t.writeUInt32LE(64,36)
+  t.writeUInt16LE(0x9011,40);t.writeUInt16LE(2,42);t.writeUInt32LE(7,44);t.writeUInt32LE(56,48)
+  t.write('+09:00\0',56,'binary');t.write('2026:06:01 10:00:00\0',64,'binary');return t
+ }
+ { // 原始时间串（base+64 起 19 字符）跨块：base=CHUNK-74
+  const big=Buffer.alloc(CHUNK+8192,0x20);tiffBoth().copy(big,CHUNK-74)
+  const d=await inspectBuf(big)
+  assert.deepEqual([d.date,d.time,d.auto,d.rawTime,d.tzOffset],
+    ['2026-06-01','10:00',true,'2026:06:01 10:00:00','+09:00'],'EXIF 原始时间跨块')
+ }
+ { // 偏移串（base+56 起）跨块 + XMP Z 在前：半截偏移不得抢占完整偏移
+  const big=Buffer.alloc(CHUNK+8192,0x20)
+  Buffer.from(' xmp:DateTimeOriginal="2026-06-01T15:30:00Z" ').copy(big,0)
+  tiffOffset('+09:00').copy(big,CHUNK-47) // 偏移串在 base+44=CHUNK-3 跨块
+  const d=await inspectBuf(big)
+  assert.deepEqual([d.date,d.auto,d.rawTime,d.tzOffset],
+    ['',false,'2026-06-01T15:30:00Z','+09:00'],'EXIF 偏移跨块 A 不自动归档')
+ }
+ // ===== 读取上限保留：32MiB 上限处截断不自动归档、不读整个大文件 =====
+ {
+  const LIMIT=32*1024*1024
+  const buf=xmpAtCut('2026-06-01T16:30:00Z','-05:00',LIMIT,19)
+  const d=await inspectBuf(buf)
+  assert.deepEqual([d.date,d.auto],['',false],'上限截断转手动确认不自动归档')
+  assert.ok(/部分日期无效|只检查了部分文件/.test(d.report),'上限截断有提示')
+ }
+ console.log('r039g-review passed')
+}
+main().catch(e=>{console.error(e);process.exit(1)})
