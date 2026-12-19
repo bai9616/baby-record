@@ -245,8 +245,13 @@ Page({
               db.records=plan.records;S.save(db)
             }catch(e){return tip('删除失败，请重试')} // 保存失败可重试，草稿保留
             this.updateDrafts([],[]);this.draw()
+            // R-021-01 首次删除同样先核对归属（与重试一致）：非自有照片路径不触发删除、
+            // 也不入队（记录已删，异常路径文件不动）；目录未知不删，入队待目录可知时重试
+            if(plan.fileToDelete&&C.photoDir(wx.env.USER_DATA_PATH)&&!C.isOwnPhoto(plan.fileToDelete,wx.env.USER_DATA_PATH)){
+              return tip('已删除')
+            }
             // R-021-01 等文件删除结果：失败不提示已删除，保留路径可重试（共用文件 plan 已排除）
-            if(plan.fileToDelete&&!(await S.deletePhotoFile(plan.fileToDelete))){
+            if(plan.fileToDelete&&(!C.photoDir(wx.env.USER_DATA_PATH)||!(await S.deletePhotoFile(plan.fileToDelete)))){
               C.enqueue(plan.fileToDelete) // 持久化多项队列，连续失败不互相覆盖
               this.refreshCleanup()
               // R-021-01 落盘失败明确提示：任务只在内存，先别关闭小程序，点重试当次清理
@@ -278,13 +283,18 @@ Page({
     try{
       const out=await C.retryAll({
         deleteFile:p=>S.deletePhotoFile(p),
+        // 删除失败核对文件是否还在：已不存在视为清理完成（队列移除未落盘重启复现也不卡住）
+        fileExists:p=>S.photoFileExists(p),
         isReferenced:p=>S.load().records.some(r=>r.photoPath===p),
         userDataPath:wx.env.USER_DATA_PATH
       })
       this.refreshCleanup()
+      const cleaned=out.removed.length+(out.gone?out.gone.length:0)
       if(out.saveFailed&&out.remaining.length)tip('待清理任务保存失败，先别关闭小程序，可稍后再试')
+      // 文件已清理但队列未保存：明说重启后可能再提示，不让用户找不存在的重试入口
+      else if(out.saveFailed)tip('副本已清理，清理记录保存失败，重启后可能再提示一次')
       else if(!out.remaining.length)tip(out.rejected.length?'副本已清理，已跳过非照片路径':'副本已清理')
-      else if(out.removed.length)tip('已清理 '+out.removed.length+' 张，还有 '+out.remaining.length+' 张未清理')
+      else if(cleaned)tip('已清理 '+cleaned+' 张，还有 '+out.remaining.length+' 张未清理')
       else tip('副本仍未清理，可稍后再试')
     }finally{this.cleanupBusy=false}
   },

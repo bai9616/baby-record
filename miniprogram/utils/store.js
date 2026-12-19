@@ -166,7 +166,20 @@ function savePhotoFile(tempPath) {
 function deletePhotoFile(path) {
   return new Promise(resolve => {
     if (!path) return resolve(false);
-    FSM.unlink({ filePath: path, success: () => resolve(true), fail: () => resolve(false) });
+    FSM.unlink({ filePath: path, success: () => resolve(true),
+      // 文件已不存在视为已清理（上次删成功但队列移除未落盘、重启复现时不无限重试）
+      fail: e => resolve(/no such file|not exist/i.test((e && e.errMsg) || "")) });
+  });
+}
+function photoFileExists(path) {
+  // true=文件仍在，false=明确已不存在，null=无法确认（清理队列据此决定去留，R-021-01）
+  return new Promise(resolve => {
+    if (!path || !FSM.access) return resolve(null);
+    try {
+      FSM.access({ path,
+        success: () => resolve(true),
+        fail: e => resolve(/no such file|not exist/i.test((e && e.errMsg) || "") ? false : null) });
+    } catch (e) { resolve(null); }
   });
 }
 function readPhotoBase64(path) {
@@ -184,4 +197,4 @@ function writePhotoBase64(id, dataUrl) {
   });
 }
 
-module.exports = { VERSION, KEY, load, save, uid, fmtDuration, sleepMinutesOnDay, savePhotoFile, deletePhotoFile, readPhotoBase64, writePhotoBase64, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };
+module.exports = { VERSION, KEY, load, save, uid, fmtDuration, sleepMinutesOnDay, savePhotoFile, deletePhotoFile, photoFileExists, readPhotoBase64, writePhotoBase64, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };
