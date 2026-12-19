@@ -95,7 +95,7 @@
       <view class="sub" wx:if="{{!selDetail.pics.length && !selDetail.logs.length && !selDetail.plans.length}}">这一天还没有记录，用上面的按钮补录，默认记到这一天。</view>
     </view>
     <view wx:if="{{!family && !canAdd}}" class="sub">这个阶段还没到，暂时不能补录（疫苗计划可看未来安排）。</view>
-    <view wx:if="{{!family && pendingCleanup}}" class="sub">有一张照片副本未清理。<text class="link" bindtap="retryCleanup">重试清理</text></view>
+    <view wx:if="{{!family && pendingCleanups.length}}" class="sub">有 {{pendingCleanups.length}} 张照片副本未清理。<text class="link" bindtap="retryCleanup">重试清理</text></view>
     <view wx:if="{{!family && actions.length}}" class="actions">
       <view wx:for="{{actions}}" wx:key="k" bindtap="add" data-k="{{item.k}}">{{item.title}}</view>
     </view>

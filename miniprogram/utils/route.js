@@ -60,6 +60,15 @@ function stageRange(db,stop){
   if(stop===4)return [addDays(dayOf(S.addMonths(b,12)),1),dayOf(S.addMonths(b,36))]
   return [addDays(dayOf(S.addMonths(b,36)),1),'9999-12-31']
 }
+// R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（未来阶段）返回 null。
+// stop 是浏览站点（非持久当前站），时光页与记录表单共用同一口径重算。
+function histRange(db,stop,today){
+  const [from,to]=stageRange(db,stop)
+  const hi0=today||S.todayStr()
+  const lo=from&&from>'0000-01-01'?from:'0000-01-01'
+  const hi=to&&to<hi0?to:hi0
+  return lo<=hi?[lo,hi]:null
+}
 // R-021 删除单张照片的计划：独立照片记录整条删；里程碑等记录只去掉照片字段保留文字。
 // 文件仅在没有其他记录共用同一路径时才删。返回 {records, fileToDelete}，原 db 不变。
 function planPhotoDelete(db,id){
@@ -75,4 +84,4 @@ function planPhotoDelete(db,id){
   })
   return {records,fileToDelete:shared?null:rec.photoPath}
 }
-module.exports={labels,stage,current,dayOf,age,group,calendar,addDays,stageRange,planPhotoDelete}
+module.exports={labels,stage,current,dayOf,age,group,calendar,addDays,stageRange,histRange,planPhotoDelete}

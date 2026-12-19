@@ -2,6 +2,7 @@ const S=require('../../utils/store')
 const R=require('../../utils/route')
 const P=require('../../utils/photo')
 const M=require('../../utils/remind')
+const C=require('../../utils/cleanup')
 const tip=title=>wx.showToast({title,icon:'none'})
 const types=[
   ['period','note'],['checkup','kick','note'],['growth','note'],['feed','diaper','vaccine','sleep','growth','note'],
@@ -11,9 +12,10 @@ const titles={note:'成长日记',vaccine:'疫苗体检'}
 const emojis=['🌱','🤰','🎂','🍼','🧸','🎒']
 const range=R.stageRange
 Page({
-  data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false},
-  onLoad(){wx.hideShareMenu()},
+  data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false,pendingCleanups:[],pendingCleanup:''},
+  onLoad(){wx.hideShareMenu();this.refreshCleanup()}, // R-021-01 重启读回待清理队列，提供重试入口
   onShow(){
+    this.refreshCleanup()
     if(this.data.drafts.length||this.data.reports.length)return
     const db=S.load(),today=S.todayStr()
     const current=R.current(db)
@@ -84,13 +86,8 @@ Page({
     this.draw();wx.pageScrollTo({scrollTop:0,duration:200})
   },
   makeCurrent(){this.setCurrent(this.data.stop);tip('已设为当前阶段')},
-  // R-029-01 历史范围：阶段起止与今天取交集，空区间返回 null
-  histRange(db,stop){
-    const [from,to]=range(db,stop),today=S.todayStr()
-    const lo=from&&from>'0000-01-01'?from:'0000-01-01'
-    const hi=to&&to<today?to:today
-    return lo<=hi?[lo,hi]:null
-  },
+  // R-029-01 历史范围：阶段起止与今天取交集，空区间返回 null（与记录表单共用 route 口径）
+  histRange(db,stop){return R.histRange(db,stop)},
   pickDay(e){
     // R-029 在所浏览阶段内选任意日期（含无记录日），看当天详情；R-029-01 选择时校验不跨阶段、不进未来
     const d=e.detail.value
@@ -119,7 +116,8 @@ Page({
     }
     if(day<hist[0]||day>hist[1])return tip('只能补录这个阶段内、今天以前的日期')
     this.keepBrowse=true
-    wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+day})
+    // R-029-01（第二次整改）把浏览站点（非持久当前站）传给表单，表单内改日期/保存都按该站重算拦截
+    wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+day+'&stop='+this.data.stop})
   },
   goSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
   toggleDay(e){
@@ -249,7 +247,8 @@ Page({
             this.updateDrafts([],[]);this.draw()
             // R-021-01 等文件删除结果：失败不提示已删除，保留路径可重试（共用文件 plan 已排除）
             if(plan.fileToDelete&&!(await S.deletePhotoFile(plan.fileToDelete))){
-              this.setData({pendingCleanup:plan.fileToDelete})
+              C.enqueue(plan.fileToDelete) // 持久化多项队列，连续失败不互相覆盖
+              this.refreshCleanup()
               wx.showModal({title:'记录已删，副本未清理',content:'照片文件没删掉，点重试再清理一次。',
                 confirmText:'重试清理',cancelText:'稍后',
                 success:r3=>{if(r3.confirm)this.retryCleanup()}})
@@ -259,12 +258,27 @@ Page({
           }})
       }})
   },
-  // R-021-01 清理失败的副本重试入口
+  // R-021-01 待清理队列读回（重启/切页后仍在），pendingCleanup 保留首项兼容旧界面判断
+  refreshCleanup(){
+    const list=C.loadQueue().map(x=>x.path)
+    this.setData({pendingCleanups:list,pendingCleanup:list[0]||''})
+    return list
+  },
+  // R-021-01 逐项重试：重试前核对共用引用，成功逐项移除；重复点击不并发重复删
   async retryCleanup(){
-    const p=this.data.pendingCleanup
-    if(!p)return
-    if(await S.deletePhotoFile(p)){this.setData({pendingCleanup:''});tip('副本已清理')}
-    else tip('副本仍未清理，可稍后再试')
+    if(this.cleanupBusy)return
+    if(!this.refreshCleanup().length)return
+    this.cleanupBusy=true
+    try{
+      const out=await C.retryAll({
+        deleteFile:p=>S.deletePhotoFile(p),
+        isReferenced:p=>S.load().records.some(r=>r.photoPath===p)
+      })
+      this.refreshCleanup()
+      if(!out.remaining.length)tip('副本已清理')
+      else if(out.removed.length)tip('已清理 '+out.removed.length+' 张，还有 '+out.remaining.length+' 张未清理')
+      else tip('副本仍未清理，可稍后再试')
+    }finally{this.cleanupBusy=false}
   },
   async save(){
     if(this.busy||this.data.family)return

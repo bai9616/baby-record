@@ -31,7 +31,7 @@
     <block wx:if="{{type === 'sleep'}}">
       <view class="field-label">开始睡</view>
       <view style="display:flex;gap:16rpx;">
-        <picker mode="date" value="{{startDate}}" bindchange="onInput" data-k="startDate" style="flex:1;">
+        <picker mode="date" value="{{startDate}}" start="{{rangeFrom}}" end="{{rangeTo}}" bindchange="onInput" data-k="startDate" style="flex:1;">
           <view class="field">{{startDate}}</view>
         </picker>
         <picker mode="time" value="{{startTime}}" bindchange="onInput" data-k="startTime" style="flex:1;">
@@ -40,7 +40,7 @@
       </view>
       <view class="field-label">醒了</view>
       <view style="display:flex;gap:16rpx;">
-        <picker mode="date" value="{{endDate}}" bindchange="onInput" data-k="endDate" style="flex:1;">
+        <picker mode="date" value="{{endDate}}" start="{{rangeFrom}}" end="{{sleepEndMax}}" bindchange="onInput" data-k="endDate" style="flex:1;">
           <view class="field">{{endDate}}</view>
         </picker>
         <picker mode="time" value="{{endTime}}" bindchange="onInput" data-k="endTime" style="flex:1;">
@@ -111,7 +111,7 @@
 
     <block wx:if="{{type !== 'sleep'}}">
     <view class="field-label">日期</view>
-    <picker mode="date" value="{{date}}" bindchange="onInput" data-k="date">
+    <picker mode="date" value="{{date}}" start="{{rangeFrom}}" end="{{rangeTo}}" bindchange="onInput" data-k="date">
       <view class="field">{{date}}</view>
     </picker>
     <view class="field-label">时间</view>

@@ -5,16 +5,19 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 let store, modals = [], clipboard = '', clipboardFail = false
+let extraStorage = {}, toasts = [], modalAnswers = []
 const copy = x => x && JSON.parse(JSON.stringify(x))
 global.wx = {
-  getStorageSync: () => copy(store),
-  setStorageSync: (k, x) => { store = copy(x) },
-  removeStorageSync() {}, clearStorageSync() { store = undefined },
-  getStorageInfoSync: () => ({ keys: ['baby-record-v1'] }),
+  // 按 key 分开存：主库 baby-record-v1 与待清理队列等其它键互不覆盖
+  getStorageSync: k => copy(k === 'baby-record-v1' ? store : extraStorage[k]),
+  setStorageSync: (k, x) => { if (k === 'baby-record-v1') store = copy(x); else extraStorage[k] = copy(x) },
+  removeStorageSync(k) { if (k === 'baby-record-v1') store = undefined; else delete extraStorage[k] },
+  clearStorageSync() { store = undefined; extraStorage = {} },
+  getStorageInfoSync: () => ({ keys: ['baby-record-v1', ...Object.keys(extraStorage)] }),
   getFileSystemManager: () => ({ mkdirSync() {}, unlink(o) { o.success && o.success() } }),
   env: { USER_DATA_PATH: '/test' },
-  showToast() {}, showLoading() {}, hideLoading() {},
-  showModal: o => { modals.push(o); o.success && o.success({ confirm: true }) },
+  showToast: o => { toasts.push(o.title) }, showLoading() {}, hideLoading() {},
+  showModal: o => { modals.push(o); o.success && o.success({ confirm: modalAnswers.length ? modalAnswers.shift() : true }) },
   setClipboardData: o => { if (clipboardFail) { o.fail && o.fail({}); return } clipboard = o.data; o.success && o.success() },
   getClipboardData: o => o.success({ data: clipboard }),
   navigateTo() {}, navigateBack() {}, reLaunch() {}, setNavigationBarTitle() {},
@@ -32,6 +35,7 @@ global.Page = p => { pages.current = p; p.data = copy(p.data); p.setData = funct
 const S = require('../miniprogram/utils/store')
 const R = require('../miniprogram/utils/route')
 const BK = require('../miniprogram/utils/backup')
+const CL = require('../miniprogram/utils/cleanup')
 
 const JPG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q=='
 const ts = (d, t) => new Date(d + 'T' + t + ':00').getTime()
@@ -61,6 +65,7 @@ async function main() {
   const deps = over => Object.assign({
     uid: () => 'n' + Math.random().toString(36).slice(2, 8),
     writePhoto: async id => { written.push(id); return '/test/photos/' + id + '.jpg' },
+    decodeImage: async () => ({ width: 100, height: 100 }), // 模拟实际解码成像成功
     commit: d => { committed = d },
     cleanup: p => cleaned.push(p)
   }, over || {})
@@ -299,6 +304,160 @@ async function main() {
   // 家人预览界面隐藏编辑入口（selDetail 与卡片两处都带 !family）
   assert.ok((jw.match(/wx:if="\{\{!family\}\}"/g) || []).length >= 2)
 
-  console.log('v108 ok: R-020 R-021 R-028 R-029 R-030 + 整改 R-020-01/02 R-029-01/02 R-021-01')
+
+  // ---------- 第二次整改 R-020-01 编码表损坏（结构合法但解码失败）第二张损坏不得提交 ----------
+  // 复现样本：metadata.jpg 首个 FF C4 偏移 357，偏移 362 设 255，长度/头尾不变。
+  // 结构校验仍通过（证明不能只靠遍历）；真实解码器（ImageMagick/wx.getImageInfo）拒绝，
+  // 此处注入的解码器替身按同一损坏样本模拟解码失败，生产代码只走通用解码接口。
+  const corruptBytes = Buffer.from(metaJpg)
+  assert.equal(corruptBytes.indexOf(Buffer.from([0xff, 0xc4])), 357)
+  corruptBytes[362] = 255
+  assert.equal(corruptBytes.length, metaJpg.length)
+  const corruptUrl = 'data:image/jpeg;base64,' + corruptBytes.toString('base64')
+  assert.equal(BK.isValidDataUrl(corruptUrl), true) // 结构合法，旧逻辑会放行
+  const twoImg = copy(good)
+  twoImg.photos.p1 = 'data:image/jpeg;base64,' + metaJpg.toString('base64')
+  twoImg.photos.p2 = corruptUrl // 两图中第二张损坏
+  const origDb = copy(db)
+  const origFiles = { '/test/photos/p1.jpg': JPG, '/test/photos/p2.jpg': JPG } // 原文件模拟
+  const tempFiles = {}
+  committed = null; written = []; cleaned = []
+  const decodedPaths = []
+  await assert.rejects(BK.restoreBackup(twoImg, deps({
+    writePhoto: async (id, dataUrl) => {
+      const path = '/test/tmp/' + id + '.jpg'; written.push(path); tempFiles[path] = dataUrl; return path
+    },
+    decodeImage: async path => { // 替身模拟真实解码：编码表损坏样本解码失败
+      decodedPaths.push(path)
+      const bytes = Buffer.from(tempFiles[path].split(',')[1], 'base64')
+      if (bytes[362] === 255) throw new Error('Bogus Huffman table definition')
+      return { width: 10, height: 10 }
+    },
+    cleanup: path => { cleaned.push(path); delete tempFiles[path] }
+  })), /无法解码显示/)
+  assert.equal(committed, null) // commit 未调用
+  assert.equal(decodedPaths.length, 2) // 逐张实际解码，第二张才失败
+  assert.deepEqual(cleaned.slice().sort(), written.slice().sort()) // 临时副本全清理
+  assert.deepEqual(Object.keys(tempFiles), [])
+  assert.deepEqual(db, origDb) // 原库未动
+  assert.equal(origFiles['/test/photos/p1.jpg'], JPG) // 原文件仍可读
+  assert.equal(origFiles['/test/photos/p2.jpg'], JPG)
+  // 解码超时同样清理且不提交
+  committed = null; written = []; cleaned = []
+  await assert.rejects(BK.restoreBackup(copy(good), deps({
+    decodeImage: () => new Promise(() => {}), decodeTimeoutMs: 20
+  })), /超时/)
+  assert.equal(committed, null); assert.equal(cleaned.length, 1)
+  // 无注入解码器且环境无 wx.getImageInfo：无法确认能显示，拒绝恢复
+  committed = null; written = []; cleaned = []
+  await assert.rejects(BK.restoreBackup(copy(good), deps({ decodeImage: undefined })), /无法验证|无法解码/)
+  assert.equal(committed, null); assert.equal(cleaned.length, 1) // 默认 wx 解码器不可用，临时副本已清理
+  // wx.getImageInfo 适配器：成功给尺寸、失败拒绝
+  const wxOk = BK.wxImageDecoder({ getImageInfo: o => o.success({ width: 3, height: 2 }) })
+  assert.deepEqual(await wxOk('/x.jpg'), { width: 3, height: 2 })
+  const wxBad = BK.wxImageDecoder({ getImageInfo: o => o.fail({}) })
+  await assert.rejects(wxBad('/x.jpg'), /无法解码/)
+
+  // ---------- 第二次整改 R-029-01 合法进入后改站外日期，保存被拦截 ----------
+  const birth2 = R.addDays(today, -48) // 婴儿期内
+  const inDay = R.addDays(birth2, 1), outDay = R.addDays(birth2, -31) // 出生前
+  store = { baby: { name: '', birth: birth2 }, stage: 'born', stop: 3, records: [] }
+  journey.data.drafts = []; journey.data.reports = []
+  journey.onShow(); journey.visit(3); journey.pickDay({ detail: { value: inDay } })
+  navUrl = ''
+  journey.add({ currentTarget: { dataset: { k: 'diaper' } } })
+  assert.ok(navUrl.includes('day=' + inDay) && navUrl.includes('stop=3'), '跳转须传浏览站点: ' + navUrl)
+  record.onLoad({ type: 'diaper', day: inDay, stop: '3' })
+  assert.equal(record.data.browseStop, 3)
+  assert.equal(record.data.rangeFrom, birth2) // 阶段范围 ∩ 今天
+  assert.equal(record.data.rangeTo, today)
+  toasts = []
+  record.onInput({ currentTarget: { dataset: { k: 'date' } }, detail: { value: outDay } })
+  assert.ok(toasts.some(t => t.includes('只能记这个阶段内'))) // 切换日期当场拦截提示
+  await record.submit()
+  assert.equal(store.records.length, 0) // 保存被拦截，未落在出生前
+  record.onInput({ currentTarget: { dataset: { k: 'date' } }, detail: { value: inDay } })
+  await record.submit() // 改回合法日期可保存
+  assert.equal(store.records.length, 1)
+  assert.equal(R.dayOf(store.records[0].ts), inDay)
+  // 喂奶分支同样硬拦（不绕过 saveFeed）
+  record.onLoad({ type: 'feed', day: inDay, stop: '3' })
+  record.onInput({ currentTarget: { dataset: { k: 'date' } }, detail: { value: outDay } })
+  await record.submit()
+  assert.equal(store.records.length, 1)
+  // 合法跨夜睡眠保留：开始在站内末日/首日、结束次日可保存；开始站外被拦
+  record.onLoad({ type: 'sleep', day: birth2, stop: '3' })
+  record.setData({ startDate: birth2, startTime: '22:00', endDate: R.addDays(birth2, 1), endTime: '06:00' })
+  await record.submit()
+  assert.equal(store.records.filter(x => x.type === 'sleep').length, 1)
+  record.onLoad({ type: 'sleep', day: birth2, stop: '3' })
+  record.setData({ startDate: R.addDays(birth2, -1), startTime: '22:00', endDate: birth2, endTime: '06:00' })
+  await record.submit()
+  assert.equal(store.records.filter(x => x.type === 'sleep').length, 1) // 开始站外未新增
+  // 独立记录入口（无 stop）不限站点，仍可记（只拦未来）
+  record.onLoad({ type: 'diaper', day: outDay })
+  assert.equal(record.data.browseStop, -1)
+  await record.submit()
+  assert.ok(store.records.some(x => x.type === 'diaper' && R.dayOf(x.ts) === outDay))
+  // record.wxml 日期选择器带 start/end（预产期 due 除外，未来预约保留）
+  const rw = read('pages/record/record.wxml')
+  assert.ok(rw.includes('value="{{date}}" start="{{rangeFrom}}" end="{{rangeTo}}"'))
+  assert.ok(rw.includes('value="{{startDate}}" start="{{rangeFrom}}" end="{{rangeTo}}"'))
+  assert.ok(rw.includes('value="{{endDate}}" start="{{rangeFrom}}" end="{{sleepEndMax}}"'))
+  assert.ok(rw.includes('value="{{due}}" bindchange="onInput" data-k="due"')) // 预产期不设上限
+
+  // ---------- 第二次整改 R-021-01 连续失败持久化、重启恢复、部分成功、重复重试 ----------
+  extraStorage = {}
+  store = { baby: { name: '', birth: '2026-10-12' }, stage: 'born', stop: 3, records: [
+    { id: 'phA', type: 'photo', ts: ts('2026-12-01', '10:00'), photoId: 'pa', photoPath: '/p/a.jpg', family: true },
+    { id: 'phB', type: 'photo', ts: ts('2026-12-02', '10:00'), photoId: 'pb', photoPath: '/p/b.jpg', family: true }
+  ] }
+  const failPaths = new Set(['/p/a.jpg', '/p/b.jpg'])
+  const delLog = []
+  S.deletePhotoFile = async path => { delLog.push(path); return !failPaths.has(path) }
+  for (const id of ['phA', 'phB']) { // 两张连续 unlink 失败，点「稍后」
+    journey.data.drafts = [{ id, path: id === 'phA' ? '/p/a.jpg' : '/p/b.jpg', date: '2026-12-01', ready: true }]
+    journey.data.reports = []
+    modalAnswers = [true, true, false]
+    journey.deletePhoto()
+    await new Promise(r => setTimeout(r, 10))
+  }
+  assert.equal(store.records.length, 0)
+  assert.deepEqual(journey.data.pendingCleanups, ['/p/a.jpg', '/p/b.jpg']) // 不互相覆盖
+  assert.deepEqual(extraStorage[CL.KEY].map(x => x.path), ['/p/a.jpg', '/p/b.jpg']) // 已持久化
+  // 重启：新页面实例 onLoad/onShow 读回队列与重试入口
+  delete require.cache[require.resolve('../miniprogram/pages/journey/journey.js')]
+  require('../miniprogram/pages/journey/journey.js')
+  const journey2 = pages.current
+  journey2.data = copy(journey2.data); journey2.data.drafts = []; journey2.data.reports = []
+  journey2.onLoad(); journey2.onShow()
+  assert.deepEqual(journey2.data.pendingCleanups, ['/p/a.jpg', '/p/b.jpg'])
+  // 部分成功：a 成功逐项移除，b 仍失败保留
+  failPaths.delete('/p/a.jpg')
+  await journey2.retryCleanup()
+  assert.deepEqual(journey2.data.pendingCleanups, ['/p/b.jpg'])
+  assert.deepEqual(extraStorage[CL.KEY].map(x => x.path), ['/p/b.jpg'])
+  // 重复重试：b 仍失败不重复入队、不丢项
+  await journey2.retryCleanup(); await journey2.retryCleanup()
+  assert.deepEqual(journey2.data.pendingCleanups, ['/p/b.jpg'])
+  failPaths.delete('/p/b.jpg')
+  await journey2.retryCleanup()
+  assert.deepEqual(journey2.data.pendingCleanups, [])
+  const delCount = delLog.length
+  await journey2.retryCleanup() // 空队列重复重试无副作用
+  assert.equal(delLog.length, delCount)
+  // 重试前核对共用引用：文件被现存记录引用则不删、任务移除
+  store = { baby: { name: '', birth: '2026-10-12' }, stage: 'born', stop: 3, records: [
+    { id: 'phC', type: 'photo', ts: 1, photoId: 'pc', photoPath: '/p/shared2.jpg', family: true }
+  ] }
+  CL.enqueue('/p/shared2.jpg')
+  journey2.refreshCleanup()
+  assert.deepEqual(journey2.data.pendingCleanups, ['/p/shared2.jpg'])
+  await journey2.retryCleanup()
+  assert.ok(!delLog.includes('/p/shared2.jpg')) // 共用文件未删
+  assert.deepEqual(journey2.data.pendingCleanups, [])
+  S.deletePhotoFile = realDel
+
+  console.log('v108 ok: R-020 R-021 R-028 R-029 R-030 + 整改 R-020-01/02 R-029-01/02 R-021-01 + 第二次整改 R-020-01 解码/R-029-01 站外拦截/R-021-01 持久队列')
 }
 main().catch(e => { console.error(e); process.exit(1) })

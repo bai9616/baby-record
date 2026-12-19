@@ -148,9 +148,46 @@ function validateBackup(parsed) {
   return { db, photos, photoCount: refs.length, missing, warnings };
 }
 
-// 恢复：先把新照片全部写到独立位置，全部成功才 commit 切换数据。
-// 任一失败/提交失败：只清理本次写出的临时文件，原数据不动。
-// deps: writePhoto(newId,dataUrl)->Promise<path>（失败抛错或返回空）, commit(db), cleanup(path), uid()
+// R-020-01（第二次整改）实际解码成像：结构遍历只能证明文件没截断，证明不了能显示
+//（如 JPEG 编码表损坏、长度头尾不变，结构校验仍通过但解码失败）。
+// 解码器接口可注入：deps.decodeImage(path)->Promise<true|{width,height}>，
+// 抛错/返回假值/尺寸非正/超时都算损坏。未注入时默认用小程序 wx.getImageInfo
+// 对临时文件逐张实际解码；两者都不可用则拒绝恢复（无法确认能显示就不提交）。
+function wxImageDecoder(wxApi) {
+  return path => new Promise((resolve, reject) => {
+    if (!wxApi || typeof wxApi.getImageInfo !== "function") {
+      reject(new Error("当前环境无法验证照片能否显示")); return;
+    }
+    wxApi.getImageInfo({
+      src: path,
+      success: res => {
+        if (res && res.width > 0 && res.height > 0) resolve(res);
+        else reject(new Error("照片无法解码显示"));
+      },
+      fail: () => reject(new Error("照片无法解码显示"))
+    });
+  });
+}
+async function decodeWithTimeout(decodeImage, path, timeoutMs) {
+  const ms = timeoutMs > 0 ? timeoutMs : 10000;
+  let timer = null;
+  try {
+    const result = await Promise.race([
+      Promise.resolve().then(() => decodeImage(path)),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("照片解码校验超时")), ms);
+      })
+    ]);
+    const ok = result === true ||
+      (result && typeof result === "object" && result.width > 0 && result.height > 0);
+    if (!ok) throw new Error("照片无法解码显示");
+  } finally { if (timer) clearTimeout(timer); }
+}
+
+// 恢复：先把新照片全部写到独立位置、逐张实际解码校验，全部成功才 commit 切换数据。
+// 任一失败/解码失败或超时/提交失败：只清理本次写出的临时文件，原数据不动。
+// deps: writePhoto(newId,dataUrl)->Promise<path>（失败抛错或返回空）, commit(db),
+//       cleanup(path), uid(), decodeImage(path)（可选，见上）, decodeTimeoutMs（可选）
 async function restoreBackup(parsed, deps) {
   const v = validateBackup(parsed);
   if (v.photos !== null && v.missing.length) {
@@ -159,29 +196,38 @@ async function restoreBackup(parsed, deps) {
   const db = JSON.parse(JSON.stringify(v.db));
   const written = [];
   const idMap = {}; // 旧 photoId -> {photoId, photoPath}，共用照片只写一份
+  const decodeImage = deps.decodeImage ||
+    (typeof wx !== "undefined" ? wxImageDecoder(wx) : null);
   try {
     for (const r of db.records) {
       if (!r.photoId && !r.photoPath) continue;
       if (v.photos === null) { delete r.photoId; delete r.photoPath; delete r.photoHash; continue; }
       if (!idMap[r.photoId]) {
-        // R-020-01 写入前再对新文件做全部实际解码校验，损坏不写、不切换
+        // 保留已有结构校验（截断等先拦下），再写临时文件逐张实际解码成像
         if (!isValidDataUrl(v.photos[r.photoId])) throw new Error("备份照片损坏，已取消恢复，原数据未动");
+        if (!decodeImage) throw new Error("无法验证照片能否显示，已取消恢复，原数据未动");
         const newId = deps.uid();
         const path = await deps.writePhoto(newId, v.photos[r.photoId]);
         if (!path) throw new Error("照片写入失败");
         written.push(path);
+        try {
+          await decodeWithTimeout(decodeImage, path, deps.decodeTimeoutMs);
+        } catch (e) {
+          throw new Error("备份照片无法解码显示（" + (e && e.message ? e.message : "解码失败") +
+            "），已取消恢复，原数据未动");
+        }
         idMap[r.photoId] = { photoId: newId, photoPath: path };
       }
       const entry = idMap[r.photoId];
       r.photoId = entry.photoId;
       r.photoPath = entry.photoPath;
     }
-    deps.commit(db); // 全部照片就绪后才切换；抛错走清理
+    deps.commit(db); // 全部照片写好且解码通过后才切换；抛错走清理
   } catch (e) {
-    for (const p of written) { try { deps.cleanup(p); } catch (_) {} }
+    for (const p of written) { try { await deps.cleanup(p); } catch (_) {} }
     throw e;
   }
   return { records: db.records.length, photos: written.length, warnings: v.warnings };
 }
 
-module.exports = { photoRefs, buildFullBackup, validateBackup, restoreBackup, isValidDataUrl, decodeBase64 };
+module.exports = { photoRefs, buildFullBackup, validateBackup, restoreBackup, isValidDataUrl, decodeBase64, wxImageDecoder, decodeWithTimeout };

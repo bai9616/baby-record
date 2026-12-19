@@ -1,6 +1,7 @@
 const S = require("../../utils/store.js");
 const B = require("../../utils/vendor/feeding-backup.js");
 const BK = require("../../utils/backup.js");
+const C = require("../../utils/cleanup.js");
 const feedRows=records=>records.filter(r=>r.type==='feed').map(r=>({...r,ml:r.ml||0,minutes:r.minutes||0,food:r.food||'',note:r.note||''}));
 function localRandom(length){
   return new Promise((resolve,reject)=>{
@@ -63,7 +64,7 @@ Page({
     // 只清临时状态：除主数据外的本地存储键全删，记录/照片/阶段保留，相当于重启
     try {
       const info = wx.getStorageInfoSync();
-      (info.keys || []).forEach(k => { if (k !== S.KEY) wx.removeStorageSync(k); });
+      (info.keys || []).forEach(k => { if (k !== S.KEY && k !== C.KEY) wx.removeStorageSync(k); }); // 待清理队列保留，清缓存后仍可重试
     } catch (e) {}
     wx.showToast({ title: "缓存已清除", icon: "none" });
     wx.reLaunch({ url: "/pages/journey/journey" });
@@ -167,6 +168,8 @@ Page({
           const out = await BK.restoreBackup(parsed, {
             uid: S.uid,
             writePhoto: S.writePhotoBase64,
+            // R-020-01 临时文件逐张用 wx.getImageInfo 实际解码，失败/超时不提交、保留原库
+            decodeImage: BK.wxImageDecoder(wx),
             commit: db => wx.setStorageSync(S.KEY, db),
             cleanup: p => S.deletePhotoFile(p)
           });

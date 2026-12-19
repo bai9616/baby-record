@@ -1,19 +1,61 @@
 const S = require("../../utils/store.js");
+const R = require("../../utils/route.js");
 const B = require("../../utils/vendor/feeding-backup.js");
 
 Page({
   data: {
     type: "", stage: "", feedKind: "奶粉", diaperKind: "尿", birthMethod: "顺产",
-    date: "", time: "", kickCount: 0
+    date: "", time: "", kickCount: 0,
+    // R-029-01 浏览站点（时光页传入，非持久当前站）；-1 表示独立记录入口，不限站点
+    browseStop: -1, rangeFrom: "", rangeTo: "", sleepEndMax: ""
+  },
+  // 按浏览站点重算合法范围（阶段范围 ∩ 截至今天）；独立入口返回 null（只拦未来）
+  stationRange(db) {
+    const stop = this.data.browseStop;
+    if (!Number.isInteger(stop) || stop < 0 || stop > 5) return null;
+    return R.histRange(db || S.load(), stop);
+  },
+  // 某日期字段是否落在站内。睡眠结束日允许跨夜到开始次日（合法跨夜睡眠保留），
+  // 但开始日必须在站内、结束日不得进未来。
+  dateInStation(k, value, db) {
+    if (this.data.browseStop < 0) return true; // 独立入口不限站点
+    const hist = this.stationRange(db);
+    if (!hist) return false; // 浏览站还没到（空区间）：任何日期都不能记
+    if (!value) return false;
+    if (k === "endDate") {
+      const start = this.data.startDate;
+      if (value >= hist[0] && value <= hist[1]) return true;
+      return !!(start && start >= hist[0] && start <= hist[1] &&
+        value === R.addDays(start, 1) && value <= S.todayStr());
+    }
+    return value >= hist[0] && value <= hist[1];
+  },
+  stationOk(db) {
+    if (this.data.browseStop < 0) return true;
+    const d = this.data;
+    if (d.type === "sleep") {
+      return this.dateInStation("startDate", d.startDate, db) &&
+        this.dateInStation("endDate", d.endDate, db);
+    }
+    return this.dateInStation("date", d.date, db);
   },
   onLoad(q) {
     const db = S.load();
     const now = new Date();
     const day = q.day || S.todayStr();
     const historical = day !== S.todayStr();
+    const stop = q.stop === undefined || q.stop === "" ? -1 : Number(q.stop);
+    const browseStop = Number.isInteger(stop) && stop >= 0 && stop <= 5 ? stop : -1;
+    this.setData({ browseStop });
+    const hist = this.stationRange(db);
+    const today = S.todayStr();
     this.setData({
       type: q.type, stage: db.stage,
       date: day,
+      rangeFrom: hist ? hist[0] : "",
+      rangeTo: hist ? hist[1] : today,
+      // 睡眠结束日选择器上限：站内末日跨夜到次日，但不进未来
+      sleepEndMax: hist ? (R.addDays(hist[1], 1) < today ? R.addDays(hist[1], 1) : today) : today,
       // R-029 补录历史日期默认中午，不把当前时刻套到过去那天
       time: historical ? "12:00" : S.pad(now.getHours()) + ":" + S.pad(now.getMinutes())
     });
@@ -58,7 +100,16 @@ Page({
     wx.chooseMedia({ count: 1, mediaType: ["image"], sizeType: ["compressed"],
       success: res => this.setData({ tempPhoto: res.tempFiles[0].tempFilePath }) });
   },
-  onInput(e) { this.setData({ [e.currentTarget.dataset.k]: e.detail.value }); this.sleepDur(); },
+  onInput(e) {
+    const k = e.currentTarget.dataset.k;
+    this.setData({ [k]: e.detail.value });
+    // R-029-01 切换日期当场按浏览站点重算拦截提示；值保留待改回合法日期，保存时再硬拦
+    if ((k === "date" || k === "startDate" || k === "endDate") &&
+        this.data.browseStop >= 0 && !this.dateInStation(k, e.detail.value)) {
+      wx.showToast({ title: "只能记这个阶段内、今天以前的日期", icon: "none" });
+    }
+    this.sleepDur();
+  },
   sleepDur(){
     const d=this.data;
     if(d.type!=='sleep'||!d.startDate||!d.endDate)return;
@@ -83,6 +134,11 @@ Page({
   },
   async submit() {
     const d0 = this.data;
+    // R-029-01 最终保存按浏览站点重算范围硬拦站外日期（含喂奶/胎动/睡眠各分支之前）。
+    // 独立记录入口（无 stop）不限站点；未来疫苗预约走疫苗页，不在此处。
+    if (!this.stationOk()) {
+      wx.showToast({title:'只能记这个阶段内、今天以前的日期',icon:'none'}); return;
+    }
     // R-029-02 保存时校验：不能记未来日期（睡眠起止同样）
     if (d0.date && d0.date > S.todayStr()) { wx.showToast({title:'不能记未来日期',icon:'none'}); return; }
     if (d0.type === 'sleep' && ((d0.startDate && d0.startDate > S.todayStr()) || (d0.endDate && d0.endDate > S.todayStr()))) {
