@@ -37,8 +37,9 @@ Page({
       if(o.date && o.date!==V.due(db.baby.birth,V.catalog.find(v=>v[0]===o.id)[1]))dates[o.id]=o.date
     }
     const commit=()=>{
-      db.vaccinePlan={ids,dates}
-      S.save(db)
+      // R-010-D 同类风险：确认弹窗期间可能有并发写入，提交时重读最新库只改计划字段
+      const fresh=S.load();fresh.vaccinePlan={ids,dates}
+      S.save(fresh)
       this.setData({choosing:false,ym:"",selected:""})
       this.refresh()
     }

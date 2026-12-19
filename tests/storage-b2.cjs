@@ -165,8 +165,13 @@ async function main() {
     // 结构完整 WebP：RIFF 声明长度与实际一致，VP8L 块 5 字节 + 1 字节对齐填充
     const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.from([18, 0, 0, 0]),
       Buffer.from('WEBPVP8L'), Buffer.from([5, 0, 0, 0]), Buffer.alloc(6)])
-    const heic = Buffer.from('000000186674797068656963000000006d69663168656963', 'hex')
-    const heif = Buffer.from('00000018667479706d696631000000006d6966316d696631', 'hex')
+    // D-41/42 第三轮：HEIC/HEIF 须结构完整（ftyp+meta+mdat），纯 24 字节头判损坏（见 r010d-review）
+    const ibox = (type, payload) => { const b = Buffer.alloc(8 + payload.length)
+      b.writeUInt32BE(8 + payload.length, 0); b.write(type, 4, 'ascii'); payload.copy(b, 8); return b }
+    const heic = Buffer.concat([ibox('ftyp', Buffer.from('heic\x00\x00\x00\x00mif1heic', 'binary')),
+      ibox('meta', Buffer.alloc(16)), ibox('mdat', Buffer.alloc(64, 7))])
+    const heif = Buffer.concat([ibox('ftyp', Buffer.from('mif1\x00\x00\x00\x00mif1heic', 'binary')),
+      ibox('meta', Buffer.alloc(16)), ibox('mdat', Buffer.alloc(64, 7))])
     files = { a: metaJpg, b: Buffer.from(PNG.split(',')[1], 'base64'), c: webp, d: heic, e: heif }
     for (const p of ['a', 'b', 'c', 'd', 'e']) {
       assert.equal(await P.checkFile({ path: p, size: files[p].length }), '', p + ' 无后缀应按内容识别')
@@ -295,7 +300,7 @@ async function main() {
     assert.equal(journey.data.drafts[0].date, '', '未来批量日期被拒')
     console.log('44 ok 移除后批量改日期，未选项不变')
   }
-  // 45 异步离页：busy 防重入通过；迟到回调入家人预览为已知失败 D-45（care 分支整改）
+  // 45 异步离页：busy 防重入 + D-45 代次隔离（第三轮两分支统一 journey 实现）
   {
     resetJourney(mkDb([])); files = { good: metaJpg }; digestMap = {}; mediaCalls = 0
     let release; readGate = new Promise(r => { release = r })
@@ -308,16 +313,14 @@ async function main() {
     assert.equal(journey.data.family, true)
     release(); await pending
     assert.equal(journey.data.family, true)
-    await knownFail('45', () => {
-      assert.equal(journey.data.drafts.length, 0,
-        '切家人预览后迟到回调应被代次守卫丢弃，草稿（含坐标/地点）不得写入预览状态')
-      const wxml = fs.readFileSync(path.join(__dirname,
-        '../miniprogram/pages/journey/journey.wxml'), 'utf8')
-      assert.match(wxml, /!family/, '草稿区应有 !family 守卫')
-      assert.equal(typeof journey.onUnload, 'function', '应有 onUnload 代次守卫')
-    })
+    assert.equal(journey.data.drafts.length, 0,
+      '切家人预览后迟到回调被代次守卫丢弃，草稿（含坐标/地点）不写入预览状态')
+    const wxml45 = fs.readFileSync(path.join(__dirname,
+      '../miniprogram/pages/journey/journey.wxml'), 'utf8')
+    assert.match(wxml45, /!family/, '草稿区有 !family 守卫')
+    assert.equal(typeof journey.onUnload, 'function', '有 onUnload 代次守卫')
     journey.data.family = false; journey.cancel()
-    console.log('45 busy 防重入 ok；迟到回调见 KNOWN-FAIL（care 分支整改）')
+    console.log('45 ok busy 防重入 + D-45 代次隔离')
   }
 
   // ===== 第 5 批 相册与隐私 46–54 =====

@@ -10,9 +10,14 @@ function localRandom(length){
   });
 }
 
+// R-012-C 已知缓存白名单：本机目前无其他缓存键，新增临时缓存键时登记到这里才会被清；
+// 主数据、待清理队列与未知键一律保留。clearCache(keys) 的 keys 仅供测试注入未来登记表。
+const CACHE_KEYS = [];
+
 Page({
   data: {},
   onShow() {
+    this.clearingCache = false; // R-012-C 重启/重进页面释放防重入标记
     const db = S.load();
     this.setData({
       stage: db.stage, lmp: db.lmp, cycle: db.cycle, due: db.due,
@@ -60,30 +65,31 @@ Page({
     } catch(e){ wx.showModal({title:'导入失败',content:e.message||'原记录未修改',showCancel:false}); }
     finally{this.backupBusy=false;}
   },
-  clearCache() {
-    // R-012-C 与 care 分支统一实现（两分支此函数逐字一致，改动须同步）：
-    // 只清已知缓存白名单，主数据、待清理队列、未知键一律保留；
-    // 白名单为空/无可清键时明确提示无缓存，不提示清除成功、不重启；
-    // 异常不提示成功；clearingCache 防重复点击，失败/无缓存时释放可重试。
+  clearCache(keys) {
+    // 79 只清已知缓存白名单：主数据、待清理队列与未知键一律保留；
+    // 80 重复点击不重复启动/提示。R-012-C 白名单为空（或无可清项）明确提示无缓存，
+    // 异常不提示成功，失败/重启失败释放 clearingCache 可重试。
     if (this.clearingCache) return;
     this.clearingCache = true;
-    const CACHE_KEYS = []; // 目前无独立缓存键；新增临时缓存键时在此登记才会被清
+    const list = Array.isArray(keys) ? keys : CACHE_KEYS;
     try {
       const info = wx.getStorageInfoSync();
-      const present = (info.keys || []).filter(k => CACHE_KEYS.includes(k));
-      if (!present.length) {
+      const targets = (info.keys || []).filter(k => list.includes(k));
+      if (!targets.length) {
         this.clearingCache = false;
-        wx.showToast({ title: "暂无可清除的缓存", icon: "none" });
+        wx.showToast({ title: "暂无可清除的缓存，记录和照片保留", icon: "none" });
         return;
       }
-      present.forEach(k => wx.removeStorageSync(k));
+      targets.forEach(k => wx.removeStorageSync(k));
     } catch (e) {
       this.clearingCache = false;
       wx.showToast({ title: "清除缓存失败，请重试", icon: "none" });
       return;
     }
     wx.showToast({ title: "缓存已清除", icon: "none" });
-    wx.reLaunch({ url: "/pages/journey/journey" });
+    wx.reLaunch({ url: "/pages/journey/journey",
+      fail: () => { this.clearingCache = false;
+        wx.showToast({ title: "缓存已清除，重启失败，请手动重开", icon: "none" }); } });
   },
   clearAll() {
     const db = S.load();
@@ -174,19 +180,32 @@ Page({
           (BK.photoRefs(cur).length ? "和 " + BK.photoRefs(cur).length + " 张照片" : "") +
           "，换成备份里的 " + v.db.records.length + " 条记录" +
           (v.photos === null ? "（轻备份不含照片）" : "和 " + v.photoCount + " 张照片") + "。覆盖后不能撤销。";
+        // R-010-D 风险排查：覆盖恢复确认期间数据若被并发改动，范围说明已失效，
+        // 须中止并重新确认；恢复写入期间再变，commit 前同样拦截，绝不静默覆盖新数据。
+        const fingerprint = d => d.records.length + "|" + d.records.map(r => r.id).join(",");
+        const beforeRestore = fingerprint(cur);
         const go = await new Promise(resolve => wx.showModal({
           title: "导入会覆盖现有记录，确定？", content: scope,
           confirmText: "覆盖恢复", cancelText: "取消",
           success: r => resolve(r.confirm), fail: () => resolve(false)
         }));
         if (!go) return; // 取消：原数据原样保留
+        if (fingerprint(S.load()) !== beforeRestore) {
+          wx.showModal({ title: "数据已变化，已取消恢复",
+            content: "确认期间本机记录有新增或删除，为避免覆盖新数据已取消，请重新导入确认。",
+            showCancel: false });
+          return;
+        }
         try {
           const out = await BK.restoreBackup(parsed, {
             uid: S.uid,
             writePhoto: S.writePhotoBase64,
             // R-020-01 临时文件逐张用 wx.getImageInfo 实际解码，失败/超时不提交、保留原库
             decodeImage: BK.wxImageDecoder(wx),
-            commit: db => wx.setStorageSync(S.KEY, db),
+            commit: db => {
+              if (fingerprint(S.load()) !== beforeRestore) throw new Error("恢复期间数据已变化，已取消覆盖");
+              wx.setStorageSync(S.KEY, db);
+            },
             cleanup: p => S.deletePhotoFile(p)
           });
           this.onShow();

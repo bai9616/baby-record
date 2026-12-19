@@ -1,6 +1,6 @@
 <canvas type="2d" id="pixels" style="position:fixed;left:-1000px;top:-1000px;width:2px;height:2px;pointer-events:none"/>
 <view class="page">
-  <block wx:if="{{drafts.length||reports.length}}">
+  <block wx:if="{{!family && (drafts.length||reports.length)}}">
     <view class="row"><text class="title">确认照片日期</text><text class="link" bindtap="cancel">关闭</text></view>
     <view class="sub">本机体验版 {{version}} · 仅在本机读取，请保留原图。</view>
     <view wx:if="{{drafts.length && !drafts[0].id}}" class="sub">可导入 {{readyCount}} 张 · 待核对 {{pendingCount}} 张</view>

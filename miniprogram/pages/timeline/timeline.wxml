@@ -13,7 +13,7 @@
       <view><view class="ovnum">🍼 {{lastFeed}}</view><view class="ovlbl">上次喂奶</view></view>
     </view>
     <view wx:if="{{sleeping}}" class="sleeping">正在睡 · {{sleeping}} 开始 · 已睡 {{sleepingDur}}</view>
-    <view class="primary-btn sleepbtn" bindtap="toggleSleep">{{sleeping ? '醒了' : '开始睡'}}</view>
+    <view class="primary-btn sleepbtn" bindtap="toggleSleep" data-action="{{sleeping ? 'end' : 'start'}}">{{sleeping ? '醒了' : '开始睡'}}</view>
   </view>
 
   <view class="card">

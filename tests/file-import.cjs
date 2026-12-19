@@ -1,8 +1,13 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const jpeg=fs.readFileSync(__dirname+'/metadata.jpg')
-// Default fixture covers ftyp classification. Optionally provide a real HEIC for integration testing.
-const heic=process.argv[2]?fs.readFileSync(process.argv[2]):Buffer.from('000000186674797068656963000000006d69663168656963','hex')
+// Default fixture: structurally complete HEIC boxes (ftyp+meta+mdat).
+// 24 字节纯 ftyp 头按 D-41/42 完整性校验判损坏，不得作为有效图夹具。
+const box=(type,payload)=>{const b=Buffer.alloc(8+payload.length)
+  b.writeUInt32BE(8+payload.length,0);b.write(type,4,'ascii');payload.copy(b,8);return b}
+const heic=process.argv[2]?fs.readFileSync(process.argv[2]):Buffer.concat([
+  box('ftyp',Buffer.from('heic\x00\x00\x00\x00mif1heic','binary')),
+  box('meta',Buffer.alloc(16)),box('mdat',Buffer.alloc(64,7))])
 const files={
   native:heic, renamed:jpeg, fake:Buffer.from('%PDF-1.7'),
   movie:Buffer.from('000000186674797069736f6d000000006d70343269736f6d','hex'),

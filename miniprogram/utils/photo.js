@@ -89,6 +89,38 @@ function completeWebp(b){
   }
   return sawImage
 }
+// D-41/42 HEIC/HEIF 完整性：走 ISOBMFF 顶层 box 结构。仅 ftyp 文件头（如 24 字节）
+// 无 meta/mdat 判损坏；box 声明长度越过文件尾（截断）判损坏；mdat 须有实际载荷。
+// 不强制 getImageInfo 解码（部分机型 HEIC 支持不一，避免误拦真图），结构完整即放行，
+// 保存时 canvas 解码再兜底。bytes 为已读部分，size 为文件总长（大文件只读头部时
+// 仅核对已读范围内 box 头，mdat 载荷以总长与声明长度核对）。
+function completeHeif(b,size){
+  const total=size||b.length
+  if(total<32||b.length<16)return false
+  const tag=(o,n)=>String.fromCharCode(...b.subarray(o,o+n))
+  let i=0,sawFtyp=false,sawMeta=false,sawMdat=false
+  while(i+8<=b.length){
+    let len=(b[i]*16777216)+(b[i+1]<<16)+(b[i+2]<<8)+b[i+3]
+    const type=tag(i+4,4);let head=8
+    if(len===1){ // 64 位 largesize
+      if(i+16>b.length)return false
+      const hi=(b[i+8]*16777216)+(b[i+9]<<16)+(b[i+10]<<8)+b[i+11]
+      const lo=(b[i+12]*16777216)+(b[i+13]<<16)+(b[i+14]<<8)+b[i+15]
+      if(hi>0)return false // 超大 box 与照片不符，按损坏处理
+      len=lo;head=16
+    }else if(len===0){len=total-i} // box 延伸到文件尾（常见于 mdat）
+    if(len<head)return false
+    if(i+len>total)return false // 声明长度越过文件尾：截断
+    if(!sawFtyp&&type!=='ftyp')return false
+    if(type==='ftyp')sawFtyp=true
+    if(type==='meta')sawMeta=true
+    if(type==='mdat'){if(len<=head)return false;sawMdat=true}
+    if(i+len>b.length)break // 大文件头部已核到此 box，剩余载荷以总长核对通过
+    i+=len
+    if(i>=total)break
+  }
+  return sawFtyp&&sawMeta&&sawMdat
+}
 function decodeOk(path){
   // 实际解码确认能显示；环境无 getImageInfo 时跳过（结构完整性已查），真机微信恒有此接口
   if(typeof wx==='undefined'||typeof wx.getImageInfo!=='function')return Promise.resolve(true)
@@ -105,7 +137,7 @@ function decodeOk(path){
 }
 // 三入口（相册/聊天/文件）统一内容与解码检查（D-41/D-42a）：
 // 返回 '' 放行；'unsupported' 魔数未知（伪装图）；'corrupt' 截断/解码失败；'unreadable' 读不到。
-// HEIC/HEIF 只查魔数：部分机型 getImageInfo 对 HEIC 支持不一，不误拦真图，保存时 canvas 再兜底。
+// HEIC/HEIF 查 ISOBMFF box 完整性（纯文件头/截断判损坏），不强制解码以免误拦真图。
 async function checkFile(f){
   const path=f.tempFilePath||f.path
   if(!path)return 'unreadable'
@@ -127,6 +159,15 @@ async function checkFile(f){
         if(!complete)return 'corrupt'
       }
       if(!(await decodeOk(path)))return 'corrupt'
+    }
+    if(kind==='HEIC'||kind==='HEIF'){
+      const limit=32*1024*1024
+      const want=size&&size<=limit?size:Math.min(size||limit,1024*1024)
+      const {data:full}=await fileCall('readFile',{filePath:path,position:0,length:want})
+      if(!full||!full.byteLength)return 'unreadable'
+      const bytes=new Uint8Array(full)
+      if(size&&size<=limit&&bytes.length<size)return 'corrupt'
+      if(!completeHeif(bytes,size||bytes.length))return 'corrupt'
     }
     return ''
   } catch(_){return 'unreadable'}
