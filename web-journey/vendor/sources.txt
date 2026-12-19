@@ -1,5 +1,0 @@
-exifr 7.1.3 (full.umd.js), MIT. https://github.com/MikeKovarik/exifr
-heic-to 1.6.7 (dist/csp/heic-to.min.js), LGPL 3.0, unmodified, separately loaded for browsers without native support.
-Source https://registry.npmjs.org/heic-to/-/heic-to-1.6.7.tgz
-Build files https://github.com/hoppergee/heic-to
-libheif https://github.com/strukturag/libheif
