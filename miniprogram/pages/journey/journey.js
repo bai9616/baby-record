@@ -1,6 +1,7 @@
 const S=require('../../utils/store')
 const R=require('../../utils/route')
 const P=require('../../utils/photo')
+const M=require('../../utils/remind')
 const tip=title=>wx.showToast({title,icon:'none'})
 const types=[
   ['period','note'],['checkup','kick','note'],['growth','note'],['feed','diaper','vaccine','sleep','growth','note'],
@@ -37,7 +38,14 @@ Page({
     const [from,to]=range(db,stop)
     let dates=Object.keys(groups).filter(d=>!from||(d>=from&&d<=to)).sort().reverse()
     if(family)dates=Object.keys(groups).sort().reverse()
-    const cards=dates.slice(0,limit).map(d=>groups[d])
+    const birth=db.baby.birth, monthDay=birth?R.dayOf(S.addMonths(birth,1)):''
+    const cards=dates.slice(0,limit).map(d=>{
+      const c=groups[d]
+      // 大事节点放大：出生当天、满月、打疫苗/体检那天
+      const big=d===birth||d===monthDay||c.plans.length>0
+        ||c.logs.some(l=>l.includes('已接种')||l.includes('体检'))
+      return {...c,big,open:!!(this.data.openDays||{})[d]}
+    })
     const actions=(types[stop]||[]).map(k=>({k,title:titles[k]||S.TYPES[k].label}))
     this.setData({actions,cards,more:dates.length>limit,birth:db.baby.birth,
       empty:!cards.length,stageName:R.labels[stop]||''})
@@ -65,6 +73,19 @@ Page({
     wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+S.todayStr()})
   },
   goSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
+  toggleDay(e){
+    const d=e.currentTarget.dataset.date, openDays={...(this.data.openDays||{})}
+    openDays[d]=!openDays[d]; this.setData({openDays}); this.draw()
+  },
+  openFeedback(){this.setData({feedback:true,feedbackText:''})},
+  closeFeedback(){this.setData({feedback:false})},
+  fbInput(e){this.setData({feedbackText:e.detail.value})},
+  copyFeedback(){
+    const text=(this.data.feedbackText||'').trim()
+    if(!text)return tip('写一句话再复制')
+    wx.setClipboardData({data:M.feedbackText('时光页',text),
+      success:()=>{this.setData({feedback:false});tip('已复制，粘贴发微信就行')}})
+  },
   switchRole(){
     const family=!this.data.family
     if(family)wx.hideTabBar();else wx.showTabBar()

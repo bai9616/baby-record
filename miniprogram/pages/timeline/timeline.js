@@ -1,13 +1,14 @@
 const S = require("../../utils/store.js");
+const M = require("../../utils/remind.js");
 
 Page({
-  data: { groups: [], quick: [
+  data: { groups: [], todos: [], quick: [
     { k: "feed", ico: "🍼", label: "喂奶" }, { k: "diaper", ico: "🧷", label: "尿布" },
     { k: "sleep", ico: "😴", label: "睡眠" }, { k: "growth", ico: "📏", label: "身高体重" },
     { k: "note", ico: "⭐", label: "里程碑" }, { k: "vaccine", ico: "💉", label: "疫苗体检" }
   ] },
   onShow() {
-    const db = S.load();
+    const db = S.load(), today = S.todayStr();
     const sorted = db.records.filter(r => r.type !== 'photo').slice().sort((a, b) => b.ts - a.ts).map(S.decorate);
     const groups = [];
     for (const r of sorted) {
@@ -15,7 +16,61 @@ Page({
       if (g && g.day === r.day) g.items.push(r);
       else groups.push({ day: r.day, items: [r] });
     }
-    this.setData({ groups });
+    const lastFeed = db.records.filter(r => r.type === 'feed').sort((a, b) => b.ts - a.ts)[0];
+    this.setData({
+      groups,
+      todos: M.todayTodos(db, today),
+      sleepToday: S.fmtDuration(S.sleepMinutesOnDay(db.records, today)),
+      sleeping: db.sleepingStart ? S.fmtTime(db.sleepingStart) : "",
+      sleepingDur: db.sleepingStart ? S.fmtDuration((Date.now() - db.sleepingStart) / 6e4) : "",
+      lastFeed: lastFeed ? S.fmtDay(lastFeed.ts) + " " + S.fmtTime(lastFeed.ts) : "还没记过"
+    });
+  },
+  toggleSleep() {
+    const db = S.load();
+    if (db.sleepingStart) {
+      const end = Date.now(), start = db.sleepingStart;
+      db.records.push({ id: S.uid(), type: "sleep", ts: start, startTs: start, endTs: end,
+        minutes: Math.max(1, Math.round((end - start) / 6e4)), note: "" });
+      db.sleepingStart = null;
+      wx.showToast({ title: "睡了 " + S.fmtDuration((end - start) / 6e4), icon: "none" });
+    } else {
+      db.sleepingStart = Date.now();
+      wx.showToast({ title: "开始计时，醒了点「醒了」", icon: "none" });
+    }
+    S.save(db); this.onShow();
+  },
+  toggleTodo(e) {
+    const db = S.load(), key = S.todayStr() + "|" + e.currentTarget.dataset.key;
+    if (db.reminderDone[key]) delete db.reminderDone[key];
+    else db.reminderDone[key] = true;
+    S.save(db); this.onShow();
+  },
+  offTodo(e) {
+    const { key, id } = e.currentTarget.dataset, db = S.load();
+    if (id) db.reminders = db.reminders.filter(r => r.id !== id);
+    else db.suggestionOff[key] = true;
+    S.save(db); this.onShow();
+  },
+  addReminder() { this.setData({ adding: true, newTitle: "", newTime: "09:00" }); },
+  cancelReminder() { this.setData({ adding: false }); },
+  onInput(e) { this.setData({ [e.currentTarget.dataset.k]: e.detail.value }); },
+  saveReminder() {
+    const title = (this.data.newTitle || "").trim();
+    if (!title) { wx.showToast({ title: "写一下提醒什么", icon: "none" }); return; }
+    const db = S.load();
+    db.reminders.push({ id: S.uid(), title, time: this.data.newTime || "" });
+    S.save(db); this.setData({ adding: false }); this.onShow();
+  },
+  goSettings() { wx.navigateTo({ url: "/pages/settings/settings" }); },
+  openFeedback() { this.setData({ feedback: true, feedbackText: "" }); },
+  closeFeedback() { this.setData({ feedback: false }); },
+  copyFeedback() {
+    const text = (this.data.feedbackText || "").trim();
+    if (!text) { wx.showToast({ title: "写一句话再复制", icon: "none" }); return; }
+    wx.setClipboardData({ data: M.feedbackText("记录页", text),
+      success: () => { this.setData({ feedback: false });
+        wx.showToast({ title: "已复制，粘贴发微信就行", icon: "none" }); } });
   },
   add(e) {
     const k = e.currentTarget.dataset.k;
@@ -23,8 +78,12 @@ Page({
     wx.navigateTo({ url: "/pages/record/record?type=" + k + "&day=" + S.todayStr() });
   },
   editFeed(e) {
-    const id=e.currentTarget.dataset.id;
-    if(id) wx.navigateTo({url:'/pages/record/record?type=feed&id='+encodeURIComponent(id)});
+    const id = e.currentTarget.dataset.id;
+    if (id) wx.navigateTo({ url: '/pages/record/record?type=feed&id=' + encodeURIComponent(id) });
+  },
+  editSleep(e) {
+    const id = e.currentTarget.dataset.id;
+    if (id) wx.navigateTo({ url: '/pages/record/record?type=sleep&id=' + encodeURIComponent(id) });
   },
   preview(e) {
     const path = e.currentTarget.dataset.path;

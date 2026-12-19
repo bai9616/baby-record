@@ -41,6 +41,7 @@
     <view class="row head">
       <view class="brand">{{family?'家人相册':'时光'}}</view>
       <view class="headbtns">
+        <text class="link" wx:if="{{!family}}" bindtap="openFeedback">反馈</text>
         <text class="link" bindtap="switchRole">{{family?'退出预览':'家人预览'}}</text>
         <text class="gear" wx:if="{{!family}}" bindtap="goSettings">⚙</text>
       </view>
@@ -68,8 +69,12 @@
 
     <view class="card welcome" wx:if="{{empty}}">{{family?'还没有选给家人看的照片':'这一站还没有记录，导入照片或点上方按钮记一笔吧'}}</view>
 
-    <view class="day" wx:for="{{cards}}" wx:key="date" wx:for-item="card">
-      <view class="row dh"><text class="title">{{card.date}}</text><text class="age">{{card.age}}</text></view>
+    <view class="tl">
+    <view class="day {{card.big?'big':''}}" wx:for="{{cards}}" wx:key="date" wx:for-item="card">
+      <view class="row dh" bindtap="toggleDay" data-date="{{card.date}}">
+        <text class="title">{{card.date}}</text>
+        <text class="age">{{card.age}}{{card.logs.length?' · '+(card.open?'收起':'展开 '+card.logs.length+' 条'):''}}</text>
+      </view>
       <view class="remind" wx:for="{{card.plans}}" wx:key="*this">💉 疫苗预约 · {{item}}</view>
       <view wx:for="{{card.pics}}" wx:key="id" class="frame">
         <image class="picture" lazy-load mode="widthFix" src="{{item.path}}" bindtap="preview" data-path="{{item.path}}"/>
@@ -77,10 +82,25 @@
         <view class="row sub" wx:if="{{!family}}"><text>{{item.time}} {{item.place}} · {{item.shared?'家人可见':'仅自己'}}</text>
           <text class="link" data-id="{{item.id}}" bindtap="edit">编辑</text></view>
       </view>
-      <view wx:for="{{card.logs}}" wx:key="index" class="log">{{item}}</view>
+      <block wx:if="{{card.open}}">
+        <view wx:for="{{card.logs}}" wx:key="index" class="log">{{item}}</view>
+      </block>
+    </view>
     </view>
     <button class="plain more" wx:if="{{more}}" bindtap="older">看更早的日子</button>
   </block>
+
+  <view class="shade" wx:if="{{feedback}}">
+    <view class="card">
+      <view class="title">反馈问题</view>
+      <textarea placeholder="写一句话，比如：照片日期还是不对" value="{{feedbackText}}"
+        bindinput="fbInput" maxlength="200"
+        style="background:#fff7f0;padding:22rpx 16rpx;border-radius:18rpx;margin:18rpx 0;width:100%;box-sizing:border-box;"/>
+      <view class="sub">复制时自动带上页面和版本号，不带宝宝记录，粘贴发微信就行。</view>
+      <view class="row"><text class="link" bindtap="closeFeedback">取消</text>
+        <button class="orange" bindtap="copyFeedback">复制反馈</button></view>
+    </view>
+  </view>
 
   <view class="shade" wx:if="{{birthday}}">
     <view class="card">

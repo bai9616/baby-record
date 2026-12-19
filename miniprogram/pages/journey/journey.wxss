@@ -43,3 +43,10 @@ page{background:#fff7f0;color:#3d2c29}
 input,.shade picker{background:#fff7f0;padding:22rpx 16rpx;border-radius:18rpx;margin:18rpx 0}
 .shade{position:fixed;inset:0;z-index:10;background:rgba(61,44,41,.45);justify-content:center}
 .shade .card{width:80%;padding:36rpx}
+/* R-014 纵轴连线：竖线串每天卡片，大事节点放大 */
+.tl{position:relative;margin-left:16rpx;padding-left:34rpx}
+.tl:before{content:'';position:absolute;left:0;top:24rpx;bottom:24rpx;width:6rpx;border-radius:6rpx;background:linear-gradient(#f6c9a8,#ff7a59,#c96f52)}
+.tl .day{position:relative}
+.tl .day:before{content:'';position:absolute;left:-46rpx;top:40rpx;width:18rpx;height:18rpx;border-radius:50%;background:#fff;border:6rpx solid #ff7a59;box-sizing:border-box}
+.tl .day.big:before{width:30rpx;height:30rpx;left:-52rpx;top:34rpx;background:#ff7a59;box-shadow:0 4rpx 14rpx rgba(255,122,89,.45)}
+.station.active .circle{transform:scale(1.3)}

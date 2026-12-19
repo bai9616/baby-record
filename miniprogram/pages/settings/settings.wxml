@@ -37,4 +37,10 @@
     <view class="row-btn" bindtap="importData">⬆️ 从剪贴板导入</view>
     <view class="hint">所有数据只存在这台手机的微信里，不上传任何服务器。换手机前要用「全备份」，否则照片找不回。</view>
   </view>
+  <view class="card">
+    <view class="card-title">清理</view>
+    <view class="row-btn" bindtap="clearCache">清除缓存（记录和照片保留，相当于重启）</view>
+    <view class="row-btn" style="color:#d93a2b;border-color:#f3c6c0;" bindtap="clearAll">清除全部数据（不可恢复）</view>
+    <view class="hint">页面卡住或改了没生效先清缓存；清全部数据会删掉所有记录和照片，删前先做全备份。</view>
+  </view>
 </view>

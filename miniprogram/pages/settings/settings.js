@@ -58,6 +58,37 @@ Page({
     } catch(e){ wx.showModal({title:'导入失败',content:e.message||'原记录未修改',showCancel:false}); }
     finally{this.backupBusy=false;}
   },
+  clearCache() {
+    // 只清临时状态：除主数据外的本地存储键全删，记录/照片/阶段保留，相当于重启
+    try {
+      const info = wx.getStorageInfoSync();
+      (info.keys || []).forEach(k => { if (k !== S.KEY) wx.removeStorageSync(k); });
+    } catch (e) {}
+    wx.showToast({ title: "缓存已清除", icon: "none" });
+    wx.reLaunch({ url: "/pages/journey/journey" });
+  },
+  clearAll() {
+    const db = S.load();
+    const photos = db.records.filter(r => r.photoPath).length;
+    wx.showModal({
+      title: "清除全部数据？",
+      content: "将删除 " + db.records.length + " 条记录、" + photos + " 张照片和阶段选择，回到首次打开。删前请先做全备份，删完不可恢复。",
+      confirmText: "继续", confirmColor: "#d93a2b",
+      success: res => {
+        if (!res.confirm) return;
+        wx.showModal({
+          title: "真的全部删除？", content: "这一步不能撤销。", confirmText: "全部删除",
+          confirmColor: "#d93a2b",
+          success: r2 => {
+            if (!r2.confirm) return;
+            db.records.forEach(r => { if (r.photoPath) S.deletePhotoFile(r.photoPath); });
+            wx.clearStorageSync();
+            wx.reLaunch({ url: "/pages/journey/journey" });
+          }
+        });
+      }
+    });
+  },
   exportData() {
     wx.setClipboardData({
       data: JSON.stringify(S.load()),

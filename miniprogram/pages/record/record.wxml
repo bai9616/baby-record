@@ -29,8 +29,25 @@
     </block>
 
     <block wx:if="{{type === 'sleep'}}">
-      <view class="field-label">睡了多久（分钟）</view>
-      <input class="field" type="number" placeholder="90" bindinput="onInput" data-k="minutes" value="{{minutes}}" />
+      <view class="field-label">开始睡</view>
+      <view style="display:flex;gap:16rpx;">
+        <picker mode="date" value="{{startDate}}" bindchange="onInput" data-k="startDate" style="flex:1;">
+          <view class="field">{{startDate}}</view>
+        </picker>
+        <picker mode="time" value="{{startTime}}" bindchange="onInput" data-k="startTime" style="flex:1;">
+          <view class="field">{{startTime}}</view>
+        </picker>
+      </view>
+      <view class="field-label">醒了</view>
+      <view style="display:flex;gap:16rpx;">
+        <picker mode="date" value="{{endDate}}" bindchange="onInput" data-k="endDate" style="flex:1;">
+          <view class="field">{{endDate}}</view>
+        </picker>
+        <picker mode="time" value="{{endTime}}" bindchange="onInput" data-k="endTime" style="flex:1;">
+          <view class="field">{{endTime}}</view>
+        </picker>
+      </view>
+      <view class="hint" style="margin-top:16rpx;">{{sleepText}}</view>
     </block>
 
     <block wx:if="{{type === 'diaper'}}">
@@ -92,6 +109,7 @@
       <input class="field" type="digit" placeholder="50" bindinput="onInput" data-k="height" />
     </block>
 
+    <block wx:if="{{type !== 'sleep'}}">
     <view class="field-label">日期</view>
     <picker mode="date" value="{{date}}" bindchange="onInput" data-k="date">
       <view class="field">{{date}}</view>
@@ -100,6 +118,7 @@
     <picker mode="time" value="{{time}}" bindchange="onInput" data-k="time">
       <view class="field">{{time}}</view>
     </picker>
+    </block>
     <view class="field-label">备注（可选）</view>
     <input class="field" bindinput="onInput" data-k="note" value="{{note}}" />
     <view class="primary-btn" bindtap="submit">保存</view>

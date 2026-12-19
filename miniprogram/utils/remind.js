@@ -1,0 +1,80 @@
+// 提醒（R-013）与反馈（R-011）的纯逻辑，页面只负责渲染和点击。
+// 微信订阅消息要小程序正式发布后才能弹通知：requestSubscribe 预留接口，
+// 发布后填模板 ID 并在用户点击「开启微信提醒」时调用即可，今日待办逻辑不用改。
+const S = require("./store.js");
+
+const SUBSCRIBE_TEMPLATE_ID = ""; // TODO 正式发布后在小程序后台申请订阅消息模板，填到这里
+function requestSubscribe() {
+if (!SUBSCRIBE_TEMPLATE_ID || typeof wx.requestSubscribeMessage!== "function") {
+return Promise.resolve(false); // 体验版/未发布：先用页面内今日待办
+}
+return new Promise(resolve => {
+wx.requestSubscribeMessage({
+tmplIds: [SUBSCRIBE_TEMPLATE_ID],
+success: res => resolve(res[SUBSCRIBE_TEMPLATE_ID] === "accept"),
+fail: () => resolve(false)
+});
+});
+}
+
+function ageDays(birth, dayStr) {
+if (!birth) return -1;
+return Math.round((Date.parse(dayStr + "T00:00:00Z") - Date.parse(birth + "T00:00:00Z")) / 864e5);
+}
+function addDays(dayStr, n) {
+const t = new Date(dayStr + "T00:00:00"); t.setDate(t.getDate() + n);
+return t.getFullYear() + "-" + S.pad(t.getMonth() + 1) + "-" + S.pad(t.getDate());
+}
+function dayOfDate(d) {
+return d.getFullYear() + "-" + S.pad(d.getMonth() + 1) + "-" + S.pad(d.getDate());
+}
+
+// 婴儿期月龄建议模板（需求记录附录）：建议不是医嘱，每条可关（db.suggestionOff）。
+// 只在婴儿期（出生后 12 个月内）出现；其他阶段建议后续收集再加。
+function suggestions(db, today) {
+const birth = db.baby && db.baby.birth;
+const days = ageDays(birth, today);
+if (days < 0 || days >= 366) return [];
+const out = [];
+const add = (key, title, time) => { if (!db.suggestionOff[key]) out.push({ key, title, time: time || "", sug: true});};
+add("vitd", "维生素 D / AD（按医生交代的种类）", "09:00");
+if (days < 183) add("tummy", "俯卧抬头练习（清醒有人看护时）", "");
+if (days >= 165 && days < 200) add("food-prep", "辅食添加准备：约 6 月龄开始，从一种富铁泥糊试起", "");
+if (days >= 183 && days < 274) add("food", "辅食 1–2 次/天", "");
+if (days >= 274) add("food", "辅食 2–3 次/天", "");
+if (days >= 183) add("teeth", "清洁牙齿（纱布/指套牙刷，早晚）", "");
+add("safe-sleep", "安全睡眠：仰睡、床面无松软物品", "21:00");
+if (today.slice(8) === birth.slice(8)) add("monthly", "每月成长照 + 记身高体重", "");
+// 疫苗：下一针在 7 天内（含已到日子未打）
+for (const [id, months, name] of S.VACCINES) {
+if (db.vaccines[id] && db.vaccines[id].date) continue;
+const due = dayOfDate(S.addMonths(birth, months));
+if (due <= addDays(today, 7)) { add("vaccine-" + id, "疫苗：" + name + "（预计 " + due + "，发热生病先问门诊）", ""); break;}
+}
+// 儿保：节点在 3 天内（含已到日子未记）
+for (const [id, months, name] of S.CHECKUP_NODES) {
+if (db.checkupsDone[id] && db.checkupsDone[id].date) continue;
+const due = dayOfDate(S.addMonths(birth, months));
+if (due <= addDays(today, 3)) { add("checkup-" + id, "儿保：" + name + "（预计 " + due + "）", ""); break;}
+}
+return out;
+}
+
+// 今日待办 = 自定义提醒 + 月龄建议，带打勾状态，按时间排（无时间的在后）
+function todayTodos(db, today) {
+const done = db.reminderDone || {};
+const custom = (db.reminders || []).map(r => ({ key: "custom-" + r.id, id: r.id, title: r.title, time: r.time || "", custom: true}));
+return custom.concat(suggestions(db, today))
+.map(t => Object.assign({}, t, { done:!!done[today + "|" + t.key]}))
+.sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
+}
+
+function feedbackText(pageName, text, now) {
+const d = now || new Date();
+const stamp = d.getFullYear() + "-" + S.pad(d.getMonth() + 1) + "-" + S.pad(d.getDate())
++ " " + S.fmtTime(d.getTime());
+return "" + (text || "").trim()
++ "\n页面：" + pageName + " · 版本 " + S.VERSION + " · " + stamp;
+}
+
+module.exports = { requestSubscribe, suggestions, todayTodos, feedbackText, ageDays};

@@ -21,6 +21,26 @@ Page({
     };
     wx.setNavigationBarTitle({ title: titles[q.type] || "记录" });
     this.kickStart = Date.now();
+    if(q.type==='sleep'){
+      const end=new Date(now.getTime()), start=new Date(now.getTime()-3600e3);
+      const dstr=t=>t.getFullYear()+'-'+S.pad(t.getMonth()+1)+'-'+S.pad(t.getDate());
+      this.setData({startDate:dstr(start),startTime:S.fmtTime(start.getTime()),
+        endDate:dstr(end),endTime:S.fmtTime(end.getTime())});
+      if(q.id){
+        const r=db.records.find(r=>r.id===q.id&&r.type==='sleep');
+        if(!r){ wx.showToast({title:'记录不存在',icon:'none'}); return; }
+        if(r.startTs&&r.endTs){
+          const a=new Date(r.startTs),b=new Date(r.endTs);
+          this.setData({editId:r.id,startDate:dstr(a),startTime:S.fmtTime(r.startTs),
+            endDate:dstr(b),endTime:S.fmtTime(r.endTs),note:r.note||''});
+        } else { // 旧记录只有分钟数：以记录时间为终点往前推，改完变成起止记录
+          const b=new Date(r.ts),a=new Date(r.ts-(r.minutes||0)*6e4);
+          this.setData({editId:r.id,startDate:dstr(a),startTime:S.fmtTime(a.getTime()),
+            endDate:dstr(b),endTime:S.fmtTime(r.ts),note:r.note||''});
+        }
+      }
+      this.sleepDur();
+    }
     if(q.id && q.type==='feed'){
       const r=db.records.find(r=>r.id===q.id&&r.type==='feed');
       if(!r){ wx.showToast({title:'记录不存在',icon:'none'}); return; }
@@ -34,7 +54,14 @@ Page({
     wx.chooseMedia({ count: 1, mediaType: ["image"], sizeType: ["compressed"],
       success: res => this.setData({ tempPhoto: res.tempFiles[0].tempFilePath }) });
   },
-  onInput(e) { this.setData({ [e.currentTarget.dataset.k]: e.detail.value }); },
+  onInput(e) { this.setData({ [e.currentTarget.dataset.k]: e.detail.value }); this.sleepDur(); },
+  sleepDur(){
+    const d=this.data;
+    if(d.type!=='sleep'||!d.startDate||!d.endDate)return;
+    const a=new Date(d.startDate+'T'+d.startTime+':00').getTime();
+    const b=new Date(d.endDate+'T'+d.endTime+':00').getTime();
+    this.setData({sleepText:b>a?'睡了 '+S.fmtDuration((b-a)/6e4):'结束时间要晚于开始时间'});
+  },
   kickTap() { this.setData({ kickCount: this.data.kickCount + 1 }); },
   saveFeed(){
     if(this.feedSaved) return;
@@ -69,7 +96,18 @@ Page({
       r.kind = d.feedKind;
       r.minutes = +d.minutes || 0; r.ml = +d.ml || 0; r.food = d.food || "";
     }
-    if (d.type === "sleep") r.minutes = +d.minutes || 0;
+    if (d.type === "sleep") {
+      const a=new Date(d.startDate+'T'+d.startTime+':00').getTime();
+      const b=new Date(d.endDate+'T'+d.endTime+':00').getTime();
+      if(!(b>a)){ wx.showToast({title:'结束时间要晚于开始时间',icon:'none'}); return; }
+      r.ts=a; r.startTs=a; r.endTs=b; r.minutes=Math.round((b-a)/6e4);
+      if(d.editId){
+        const old=db.records.find(x=>x.id===d.editId&&x.type==='sleep');
+        if(!old){ wx.showToast({title:'记录已被删除',icon:'none'}); return; }
+        Object.assign(old,{ts:a,startTs:a,endTs:b,minutes:r.minutes,note:d.note||''});
+        S.save(db); wx.navigateBack(); return;
+      }
+    }
     if (d.type === "diaper") r.kind = d.diaperKind;
     if (d.type === "growth") {
       r.height = +d.height || 0; r.weight = +d.weight || 0;

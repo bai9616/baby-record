@@ -1,4 +1,43 @@
 <view class="wrap">
+  <view class="headrow">
+    <view class="brand">记录</view>
+    <view class="headbtns">
+      <text class="link" bindtap="openFeedback">反馈</text>
+      <text class="gear" bindtap="goSettings">⚙</text>
+    </view>
+  </view>
+
+  <view class="card overview">
+    <view class="ovrow">
+      <view><view class="ovnum">😴 {{sleepToday}}</view><view class="ovlbl">今日已睡</view></view>
+      <view><view class="ovnum">🍼 {{lastFeed}}</view><view class="ovlbl">上次喂奶</view></view>
+    </view>
+    <view wx:if="{{sleeping}}" class="sleeping">正在睡 · {{sleeping}} 开始 · 已睡 {{sleepingDur}}</view>
+    <view class="primary-btn sleepbtn" bindtap="toggleSleep">{{sleeping ? '醒了' : '开始睡'}}</view>
+  </view>
+
+  <view class="card">
+    <view class="row"><view class="card-title" style="margin:0;">今日待办</view>
+      <text class="link" bindtap="addReminder">＋ 自定义提醒</text></view>
+    <block wx:if="{{adding}}">
+      <input class="field" placeholder="比如：吃 AD" value="{{newTitle}}" data-k="newTitle" bindinput="onInput" style="margin-top:20rpx;" />
+      <picker mode="time" value="{{newTime}}" data-k="newTime" bindchange="onInput">
+        <view class="field" style="margin-top:16rpx;">每天 {{newTime}}</view>
+      </picker>
+      <view class="row" style="margin-top:16rpx;">
+        <text class="link" bindtap="cancelReminder">取消</text>
+        <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="saveReminder">保存提醒</view>
+      </view>
+    </block>
+    <view wx:for="{{todos}}" wx:key="key" class="check-row {{item.done ? 'done' : ''}}">
+      <view class="checkbox" bindtap="toggleTodo" data-key="{{item.key}}">{{item.done ? '✓' : ''}}</view>
+      <text class="todotitle" bindtap="toggleTodo" data-key="{{item.key}}">{{item.time ? item.time + ' ' : ''}}{{item.title}}</text>
+      <text class="offbtn" bindtap="offTodo" data-key="{{item.key}}" data-id="{{item.id || ''}}">{{item.custom ? '删除' : '关闭'}}</text>
+    </view>
+    <view wx:if="{{!todos.length}}" class="hint" style="margin-top:16rpx;">今天没有待办。点「自定义提醒」加一条，比如每天吃 AD。</view>
+    <view class="hint" style="margin-top:16rpx;">月龄建议只是模板、不是医嘱，可关；微信弹通知提醒要正式发布后开通。</view>
+  </view>
+
   <view class="quick">
     <view wx:for="{{quick}}" wx:key="k" class="qbtn" bindtap="add" data-k="{{item.k}}">
       <text class="qico">{{item.ico}}</text><text>{{item.label}}</text>
@@ -14,10 +53,24 @@
           <view class="item-note" wx:if="{{item.note}}">{{item.note}}</view>
         </view>
         <button wx:if="{{item.type === 'feed'}}" size="mini" catchtap="editFeed" data-id="{{item.id}}">编辑</button>
+        <button wx:if="{{item.type === 'sleep'}}" size="mini" catchtap="editSleep" data-id="{{item.id}}">编辑</button>
         <view class="item-time">{{item.time}}</view>
       </view>
     </block>
     <view class="hint" style="text-align:center;margin-top:20rpx;">长按一条记录可以删除</view>
   </block>
   <view class="card" wx:else><view class="empty">还没有记录，点上方按钮记第一笔吧</view></view>
+
+  <view class="shade" wx:if="{{feedback}}">
+    <view class="card fbcard">
+      <view class="card-title">反馈问题</view>
+      <textarea class="field" placeholder="写一句话，比如：睡眠点醒了没反应" value="{{feedbackText}}"
+        data-k="feedbackText" bindinput="onInput" maxlength="200" />
+      <view class="hint" style="margin-top:12rpx;">复制时自动带上页面和版本号，不带宝宝记录，粘贴发微信就行。</view>
+      <view class="row" style="margin-top:20rpx;">
+        <text class="link" bindtap="closeFeedback">取消</text>
+        <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="copyFeedback">复制反馈</view>
+      </view>
+    </view>
+  </view>
 </view>

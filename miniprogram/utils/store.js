@@ -1,5 +1,6 @@
 // 数据层：与网页版相同的数据结构，全部存本机
 const KEY = "baby-record-v1";
+const VERSION = "1.0.3"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
 
 function load() {
   let d = wx.getStorageSync(KEY) || {};
@@ -14,6 +15,10 @@ function load() {
   d.vaccines = d.vaccines || {};
   d.customVaccines = d.customVaccines || [];
   d.checkupsDone = d.checkupsDone || {};
+  d.reminders = d.reminders || [];       // 自定义提醒 [{id,title,time}]
+  d.reminderDone = d.reminderDone || {}; // {"2026-12-19|key": true}
+  d.suggestionOff = d.suggestionOff || {}; // 关掉的月龄建议 {key:true}
+  if (d.sleepingStart === undefined) d.sleepingStart = null; // 正在睡的起点 ts
   return d;
 }
 function save(db) { wx.setStorageSync(KEY, db); }
@@ -63,7 +68,11 @@ function recordTitle(r) {
   if(r.type==="photo")return r.story||"成长照片";
   if (r.type === "feed") return r.kind === "母乳" ? "母乳 " + (r.minutes || 0) + " 分钟"
     : r.kind === "奶粉" ? "奶粉 " + (r.ml || 0) + " ml" : "辅食 " + (r.food || "");
-  if (r.type === "sleep") return "睡了 " + Math.floor((r.minutes || 0) / 60) + " 小时 " + ((r.minutes || 0) % 60) + " 分钟";
+  if (r.type === "sleep") {
+    const dur = fmtDuration(r.minutes || 0);
+    if (r.startTs && r.endTs) return fmtTime(r.startTs) + "–" + fmtTime(r.endTs) + " · 睡了 " + dur;
+    return "睡了 " + dur; // 旧记录只有分钟数
+  }
   if (r.type === "diaper") return "换尿布 · " + (r.kind || "");
   if (r.type === "growth") return [r.height ? r.height + " cm" : "", r.weight ? r.weight + " kg" : ""].filter(Boolean).join(" · ");
   if (r.type === "period") return "经期开始";
@@ -75,6 +84,27 @@ function recordTitle(r) {
 function decorate(r) {
   const t = TYPES[r.type] || TYPES.note;
   return Object.assign({}, r, { ico: t.ico, color: t.color, title: recordTitle(r), time: fmtTime(r.ts), day: fmtDay(r.ts) });
+}
+function fmtDuration(min) {
+  min = Math.max(0, Math.round(min || 0));
+  const h = Math.floor(min / 60), m = min % 60;
+  if (!h) return m + " 分钟";
+  return h + " 小时" + (m ? " " + m + " 分钟" : "");
+}
+// 某天实际睡了多少分钟：新记录按起止与当天的重叠拆（跨夜拆到两天），
+// 旧记录（只有分钟数）计入它记录那天。
+function sleepMinutesOnDay(records, dayStr) {
+  const dayStart = new Date(dayStr + "T00:00:00").getTime();
+  const dayEnd = dayStart + 864e5;
+  let total = 0;
+  for (const r of records || []) {
+    if (r.type !== "sleep") continue;
+    if (r.startTs && r.endTs) {
+      const overlap = Math.min(r.endTs, dayEnd) - Math.max(r.startTs, dayStart);
+      if (overlap > 0) total += overlap / 6e4;
+    } else if (r.ts >= dayStart && r.ts < dayEnd) total += r.minutes || 0;
+  }
+  return Math.round(total);
 }
 const BAG_ITEMS = ["身份证、医保卡、产检资料", "手机充电器、充电宝", "产褥垫、计量卫生巾",
   "一次性内裤、哺乳内衣", "洗漱用品、拖鞋", "宝宝衣服、包被、帽子", "NB 纸尿裤一包",
@@ -142,4 +172,4 @@ function writePhotoBase64(id, dataUrl) {
   });
 }
 
-module.exports = { load, save, uid, savePhotoFile, deletePhotoFile, readPhotoBase64, writePhotoBase64, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };
+module.exports = { VERSION, KEY, load, save, uid, fmtDuration, sleepMinutesOnDay, savePhotoFile, deletePhotoFile, readPhotoBase64, writePhotoBase64, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };
