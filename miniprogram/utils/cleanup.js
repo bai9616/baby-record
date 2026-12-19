@@ -1,8 +1,16 @@
-// R-021-01（第二次整改）照片副本待清理任务：持久化多项队列，不再只存一个页面变量。
-// 两张照片连续 unlink 失败都保留，重启后读回可逐项重试；成功逐项移除并落盘，
-// 重试前核对共用引用（文件已被现存记录引用则不删、任务作废移除）。
+// R-021-01 照片副本待清理任务：持久化多项队列，逐项重试。
+// 第三次整改（GPT 第二次复审两项）：
+// 1. 文件归属：执行删除前核对自有照片目录，只删 USER_DATA_PATH/photos/<id>.jpg
+//    （photo.js savePixels、store.js savePhotoFile/writePhotoBase64 均写此目录此命名）。
+//    非照片路径/目录外路径不触发删除，并从队列移除作废——它们永远不会变成自有照片，
+//    留着只会无限重试；移除只是丢弃任务，不动文件本身。目录无法确定时不删也不丢弃，留待下次。
+// 2. 落盘失败：set 抛错不再吞掉。任务保留在内存（unsaved），loadQueue 合并内存与已落盘
+//    队列，页面当次重读即可重试；已移除但未落盘的用 tombstone 防重读复活。
+//    写入恢复后，下一次 loadQueue/saveQueue 即把合并队列落盘，重启后仍可清理。
+//    isSaveFailed() 供页面明确提示保存失败。
 // 存储可注入便于 Node 测试：storage={get(key),set(key,value)}，默认 wx 本地存储。
 const KEY = "baby-record-pending-cleanup-v1";
+const DEFAULT_STORAGE = {}; // 默认 wx 存储的内存状态键（注入存储按对象身份区分）
 
 function defaultStorage() {
   return {
@@ -20,13 +28,86 @@ function normalize(raw) {
   }
   return out;
 }
+
+// ---- 文件归属 ----
+function photoDir(userDataPath) {
+  let base = userDataPath;
+  if (base === undefined) {
+    try { base = typeof wx !== "undefined" && wx.env && wx.env.USER_DATA_PATH; } catch (e) { base = ""; }
+  }
+  if (!base || typeof base !== "string") return "";
+  return base.replace(/\/+$/, "") + "/photos";
+}
+function isOwnPhoto(path, userDataPath) {
+  const dir = photoDir(userDataPath);
+  if (!dir || typeof path !== "string" || !path.startsWith(dir + "/")) return false;
+  // 自有照片命名恒为 <id>.jpg 且在 photos 目录直下：子目录、..、其它扩展名一律不算
+  return /^[A-Za-z0-9_-]+\.jpg$/.test(path.slice(dir.length + 1));
+}
+
+// ---- 内存保留与落盘状态（按存储身份分开，注入的新存储对象模拟重启不带内存）----
+const states = new Map();
+function stateFor(storage) {
+  const key = storage || DEFAULT_STORAGE;
+  let s = states.get(key);
+  if (!s) {
+    s = { unsaved: new Map(), removed: new Set(), saveFailed: false, lastError: null, effective: null };
+    states.set(key, s);
+  }
+  return s;
+}
+function isSaveFailed(storage) { return stateFor(storage).saveFailed; }
+function dirty(s) { return s.unsaved.size > 0 || s.removed.size > 0; }
+
 function loadQueue(storage) {
-  try { return normalize((storage || defaultStorage()).get(KEY)); }
-  catch (e) { return []; }
+  const s = stateFor(storage);
+  let persisted = null;
+  try { persisted = normalize((storage || defaultStorage()).get(KEY)); }
+  catch (e) { persisted = null; }
+  if (persisted === null) {
+    // 读不到已落盘队列：返回内存中的有效队列（没有则空），不写回以免覆盖未知内容
+    return (s.effective || [...s.unsaved.values()]).map(x => ({ path: x.path }));
+  }
+  const seen = new Set(), out = [];
+  for (const item of persisted) {
+    if (s.removed.has(item.path) || seen.has(item.path)) continue;
+    seen.add(item.path); out.push(item);
+  }
+  for (const item of s.unsaved.values()) {
+    if (!seen.has(item.path) && !s.removed.has(item.path)) { seen.add(item.path); out.push({ path: item.path }); }
+  }
+  s.effective = out.map(x => ({ path: x.path }));
+  if (dirty(s)) {
+    // 写入已恢复则趁读队列时落盘合并结果；仍失败保留内存状态，下次再试
+    try {
+      (storage || defaultStorage()).set(KEY, s.effective);
+      s.unsaved.clear(); s.removed.clear(); s.saveFailed = false; s.lastError = null;
+    } catch (e) { s.saveFailed = true; s.lastError = e; }
+  }
+  return out.map(x => ({ path: x.path }));
 }
 function saveQueue(list, storage) {
-  try { (storage || defaultStorage()).set(KEY, list); } catch (e) { /* 落盘失败仍保留内存队列供本次重试 */ }
-  return list;
+  const s = stateFor(storage);
+  const next = normalize(list);
+  try {
+    (storage || defaultStorage()).set(KEY, next);
+    s.unsaved.clear(); s.removed.clear(); s.saveFailed = false; s.lastError = null;
+  } catch (e) {
+    // 落盘失败：按与上一有效队列的差异记内存状态，loadQueue 合并后当次可重试
+    const prev = s.effective || [];
+    const nextPaths = new Set(next.map(x => x.path));
+    for (const item of next) {
+      if (!prev.some(x => x.path === item.path)) { s.unsaved.set(item.path, { path: item.path }); s.removed.delete(item.path); }
+    }
+    for (const item of prev) {
+      if (!nextPaths.has(item.path)) { s.unsaved.delete(item.path); s.removed.add(item.path); }
+    }
+    // 上一有效队列未知（如直接 saveQueue）时，整表按未落盘保留
+    if (!s.effective) for (const item of next) s.unsaved.set(item.path, { path: item.path });
+    s.saveFailed = true; s.lastError = e;
+  }
+  s.effective = next.map(x => ({ path: x.path }));
+  return next;
 }
 function enqueue(path, storage) {
   const list = loadQueue(storage);
@@ -35,16 +116,25 @@ function enqueue(path, storage) {
 }
 
 let inFlight = null;
-// deps: deleteFile(path)->Promise<boolean>, isReferenced(path)->boolean, storage（可选）
-// 返回 {removed:[path], referenced:[path], remaining:[path]}
+// deps: deleteFile(path)->Promise<boolean>, isReferenced(path)->boolean,
+//       storage（可选）, userDataPath（可选，默认 wx.env.USER_DATA_PATH）
+// 返回 {removed, referenced, rejected, remaining, saveFailed}
+// rejected = 非自有照片路径，已从队列移除作废、未触发删除；目录未知时不删不丢弃，留在 remaining。
 function retryAll(deps) {
   if (inFlight) return inFlight; // 重复点击/重复重试不并发重复 unlink
   const run = (async () => {
-    const removed = [], referenced = [];
+    const removed = [], referenced = [], rejected = [];
+    const dirKnown = !!photoDir(deps.userDataPath);
     // 逐项移除时重读队列再落盘，避免覆盖重试期间新入队的任务
     const removeOne = path =>
       saveQueue(loadQueue(deps.storage).filter(x => x.path !== path), deps.storage);
     for (const item of loadQueue(deps.storage)) {
+      if (dirKnown && !isOwnPhoto(item.path, deps.userDataPath)) {
+        rejected.push(item.path);
+        removeOne(item.path); // 作废移除防无限重试；文件本身不动
+        continue;
+      }
+      if (!dirKnown) continue; // 无法核对归属：不删、不丢弃
       if (deps.isReferenced && deps.isReferenced(item.path)) {
         referenced.push(item.path);
         removeOne(item.path);
@@ -54,11 +144,15 @@ function retryAll(deps) {
       try { ok = await deps.deleteFile(item.path); } catch (e) { ok = false; }
       if (ok) {
         removed.push(item.path);
-        // 成功逐项移除并立即落盘，中途退出/重启不丢已完成进度、也不重复删
+        // 成功逐项移除并立即落盘（失败则内存 tombstone 防复活），重启不重复删
         removeOne(item.path);
       }
     }
-    return { removed, referenced, remaining: loadQueue(deps.storage).map(x => x.path) };
+    return {
+      removed, referenced, rejected,
+      remaining: loadQueue(deps.storage).map(x => x.path),
+      saveFailed: isSaveFailed(deps.storage)
+    };
   })();
   inFlight = run;
   const clear = () => { if (inFlight === run) inFlight = null; };
@@ -66,4 +160,4 @@ function retryAll(deps) {
   return run;
 }
 
-module.exports = { KEY, loadQueue, saveQueue, enqueue, retryAll };
+module.exports = { KEY, loadQueue, saveQueue, enqueue, retryAll, isOwnPhoto, photoDir, isSaveFailed };

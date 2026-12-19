@@ -277,7 +277,7 @@ async function main() {
 
   // ---------- 整改 R-021-01 unlink 失败提示未清理并可重试 ----------
   store = { baby: { name: '', birth: '2026-10-12' }, stage: 'born', stop: 3, records: [
-    { id: 'ph9', type: 'photo', ts: ts('2026-12-01', '10:00'), photoId: 'p9', photoPath: '/p/p9.jpg', family: true }
+    { id: 'ph9', type: 'photo', ts: ts('2026-12-01', '10:00'), photoId: 'p9', photoPath: '/test/photos/p9.jpg', family: true }
   ] }
   let unlinkFail = true
   const realFSM = global.wx.getFileSystemManager
@@ -287,13 +287,13 @@ async function main() {
   const realDel = S.deletePhotoFile
   let delCalls = 0
   S.deletePhotoFile = async () => { delCalls++; return !unlinkFail }
-  journey.data.drafts = [{ id: 'ph9', path: '/p/p9.jpg', date: '2026-12-01', ready: true }]
+  journey.data.drafts = [{ id: 'ph9', path: '/test/photos/p9.jpg', date: '2026-12-01', ready: true }]
   journey.data.reports = []
   modals = []
   journey.deletePhoto()
   await new Promise(r => setTimeout(r, 10))
   assert.equal(store.records.length, 0) // 记录已删
-  assert.equal(journey.data.pendingCleanup, '/p/p9.jpg') // 保留可重试信息
+  assert.equal(journey.data.pendingCleanup, '/test/photos/p9.jpg') // 保留可重试信息
   assert.ok(modals.some(m => m.title.includes('副本未清理')))
   unlinkFail = false
   await journey.retryCleanup()
@@ -409,38 +409,38 @@ async function main() {
   // ---------- 第二次整改 R-021-01 连续失败持久化、重启恢复、部分成功、重复重试 ----------
   extraStorage = {}
   store = { baby: { name: '', birth: '2026-10-12' }, stage: 'born', stop: 3, records: [
-    { id: 'phA', type: 'photo', ts: ts('2026-12-01', '10:00'), photoId: 'pa', photoPath: '/p/a.jpg', family: true },
-    { id: 'phB', type: 'photo', ts: ts('2026-12-02', '10:00'), photoId: 'pb', photoPath: '/p/b.jpg', family: true }
+    { id: 'phA', type: 'photo', ts: ts('2026-12-01', '10:00'), photoId: 'pa', photoPath: '/test/photos/a.jpg', family: true },
+    { id: 'phB', type: 'photo', ts: ts('2026-12-02', '10:00'), photoId: 'pb', photoPath: '/test/photos/b.jpg', family: true }
   ] }
-  const failPaths = new Set(['/p/a.jpg', '/p/b.jpg'])
+  const failPaths = new Set(['/test/photos/a.jpg', '/test/photos/b.jpg'])
   const delLog = []
   S.deletePhotoFile = async path => { delLog.push(path); return !failPaths.has(path) }
   for (const id of ['phA', 'phB']) { // 两张连续 unlink 失败，点「稍后」
-    journey.data.drafts = [{ id, path: id === 'phA' ? '/p/a.jpg' : '/p/b.jpg', date: '2026-12-01', ready: true }]
+    journey.data.drafts = [{ id, path: id === 'phA' ? '/test/photos/a.jpg' : '/test/photos/b.jpg', date: '2026-12-01', ready: true }]
     journey.data.reports = []
     modalAnswers = [true, true, false]
     journey.deletePhoto()
     await new Promise(r => setTimeout(r, 10))
   }
   assert.equal(store.records.length, 0)
-  assert.deepEqual(journey.data.pendingCleanups, ['/p/a.jpg', '/p/b.jpg']) // 不互相覆盖
-  assert.deepEqual(extraStorage[CL.KEY].map(x => x.path), ['/p/a.jpg', '/p/b.jpg']) // 已持久化
+  assert.deepEqual(journey.data.pendingCleanups, ['/test/photos/a.jpg', '/test/photos/b.jpg']) // 不互相覆盖
+  assert.deepEqual(extraStorage[CL.KEY].map(x => x.path), ['/test/photos/a.jpg', '/test/photos/b.jpg']) // 已持久化
   // 重启：新页面实例 onLoad/onShow 读回队列与重试入口
   delete require.cache[require.resolve('../miniprogram/pages/journey/journey.js')]
   require('../miniprogram/pages/journey/journey.js')
   const journey2 = pages.current
   journey2.data = copy(journey2.data); journey2.data.drafts = []; journey2.data.reports = []
   journey2.onLoad(); journey2.onShow()
-  assert.deepEqual(journey2.data.pendingCleanups, ['/p/a.jpg', '/p/b.jpg'])
+  assert.deepEqual(journey2.data.pendingCleanups, ['/test/photos/a.jpg', '/test/photos/b.jpg'])
   // 部分成功：a 成功逐项移除，b 仍失败保留
-  failPaths.delete('/p/a.jpg')
+  failPaths.delete('/test/photos/a.jpg')
   await journey2.retryCleanup()
-  assert.deepEqual(journey2.data.pendingCleanups, ['/p/b.jpg'])
-  assert.deepEqual(extraStorage[CL.KEY].map(x => x.path), ['/p/b.jpg'])
+  assert.deepEqual(journey2.data.pendingCleanups, ['/test/photos/b.jpg'])
+  assert.deepEqual(extraStorage[CL.KEY].map(x => x.path), ['/test/photos/b.jpg'])
   // 重复重试：b 仍失败不重复入队、不丢项
   await journey2.retryCleanup(); await journey2.retryCleanup()
-  assert.deepEqual(journey2.data.pendingCleanups, ['/p/b.jpg'])
-  failPaths.delete('/p/b.jpg')
+  assert.deepEqual(journey2.data.pendingCleanups, ['/test/photos/b.jpg'])
+  failPaths.delete('/test/photos/b.jpg')
   await journey2.retryCleanup()
   assert.deepEqual(journey2.data.pendingCleanups, [])
   const delCount = delLog.length
@@ -448,16 +448,118 @@ async function main() {
   assert.equal(delLog.length, delCount)
   // 重试前核对共用引用：文件被现存记录引用则不删、任务移除
   store = { baby: { name: '', birth: '2026-10-12' }, stage: 'born', stop: 3, records: [
-    { id: 'phC', type: 'photo', ts: 1, photoId: 'pc', photoPath: '/p/shared2.jpg', family: true }
+    { id: 'phC', type: 'photo', ts: 1, photoId: 'pc', photoPath: '/test/photos/shared2.jpg', family: true }
   ] }
-  CL.enqueue('/p/shared2.jpg')
+  CL.enqueue('/test/photos/shared2.jpg')
   journey2.refreshCleanup()
-  assert.deepEqual(journey2.data.pendingCleanups, ['/p/shared2.jpg'])
+  assert.deepEqual(journey2.data.pendingCleanups, ['/test/photos/shared2.jpg'])
   await journey2.retryCleanup()
-  assert.ok(!delLog.includes('/p/shared2.jpg')) // 共用文件未删
+  assert.ok(!delLog.includes('/test/photos/shared2.jpg')) // 共用文件未删
   assert.deepEqual(journey2.data.pendingCleanups, [])
   S.deletePhotoFile = realDel
 
-  console.log('v108 ok: R-020 R-021 R-028 R-029 R-030 + 整改 R-020-01/02 R-029-01/02 R-021-01 + 第二次整改 R-020-01 解码/R-029-01 站外拦截/R-021-01 持久队列')
+
+  // ---------- 第三次整改 R-021-01 文件归属：只删自有照片目录内照片 ----------
+  // GPT 第二次复审复现形态：用户目录 /mock，队列含未引用、共用、非照片、目录外路径。
+  // 照片实际存放：USER_DATA_PATH/photos/<id>.jpg（photo.js/store.js 均如此写）。
+  {
+    let backing = ['/mock/photos/one.jpg', '/mock/photos/two.jpg', '/mock/photos/shared.jpg',
+      '/mock/other.txt', '/elsewhere/photos/out.jpg', '/mock/photos/note.png', '/mock/photos/sub/x.jpg']
+      .map(path => ({ path }))
+    const st = { get: () => copy(backing), set: (k, v) => { backing = copy(v) } }
+    const calls = []
+    const out = await CL.retryAll({ storage: st, userDataPath: '/mock',
+      deleteFile: async p => { calls.push(p); return true },
+      isReferenced: p => p === '/mock/photos/shared.jpg' })
+    assert.deepEqual(calls, ['/mock/photos/one.jpg', '/mock/photos/two.jpg']) // 非照片/目录外不触发删除回调
+    assert.deepEqual(out.removed, ['/mock/photos/one.jpg', '/mock/photos/two.jpg']) // 自有目录内未引用正常删
+    assert.deepEqual(out.referenced, ['/mock/photos/shared.jpg']) // 共用照片仍不删
+    assert.deepEqual(out.rejected, ['/mock/other.txt', '/elsewhere/photos/out.jpg',
+      '/mock/photos/note.png', '/mock/photos/sub/x.jpg'])
+    assert.deepEqual(out.remaining, [])
+    assert.deepEqual(backing, []) // 非自有路径作废移除，不无限重试（文件本身未动）
+    assert.equal(CL.isOwnPhoto('/mock/photos/a1.jpg', '/mock'), true)
+    assert.equal(CL.isOwnPhoto('/mock/photos/../other.jpg', '/mock'), false)
+    assert.equal(CL.isOwnPhoto('/mock/photos2/a.jpg', '/mock'), false)
+    assert.equal(CL.isOwnPhoto('/mock/other.txt', '/mock'), false)
+  }
+  // 页面路径同样核对归属：journey 传 wx.env.USER_DATA_PATH（测试为 /test）
+  extraStorage = {}
+  store = { baby: { name: '', birth: '2026-10-12' }, stage: 'born', stop: 3, records: [
+    { id: 'phS', type: 'photo', ts: 1, photoId: 'shared3', photoPath: '/test/photos/shared3.jpg', family: true }
+  ] }
+  extraStorage[CL.KEY] = [{ path: '/test/photos/free.jpg' }, { path: '/test/photos/shared3.jpg' }, { path: '/test/other.txt' }]
+  const pageCalls = []
+  S.deletePhotoFile = async p => { pageCalls.push(p); return true }
+  journey2.refreshCleanup()
+  await journey2.retryCleanup()
+  assert.deepEqual(pageCalls, ['/test/photos/free.jpg']) // 共用与非照片均未进删除回调
+  assert.deepEqual(journey2.data.pendingCleanups, [])
+
+  // ---------- 第三次整改 R-021-01 落盘失败：内存保留、当次可重试、恢复落盘、重启可清理 ----------
+  {
+    // get 返回空、set 抛错：enqueue 后 loadQueue 仍拿到内存任务，当次重试成功清理
+    let backing = [], failSet = true
+    const st = { get: () => copy(backing),
+      set: (k, v) => { if (failSet) throw new Error('storage full'); backing = copy(v) } }
+    assert.deepEqual(CL.enqueue('/mock/photos/x.jpg', st).map(x => x.path), ['/mock/photos/x.jpg'])
+    assert.equal(CL.isSaveFailed(st), true) // 保存失败状态明确，不再吞异常
+    assert.deepEqual(CL.loadQueue(st).map(x => x.path), ['/mock/photos/x.jpg']) // 页面重读有目标
+    const calls = []
+    const out = await CL.retryAll({ storage: st, userDataPath: '/mock',
+      deleteFile: async p => { calls.push(p); return true }, isReferenced: () => false })
+    assert.deepEqual(calls, ['/mock/photos/x.jpg'])
+    assert.deepEqual(out.removed, ['/mock/photos/x.jpg'])
+    assert.deepEqual(out.remaining, []) // set 仍抛错也不复活已清理项
+  }
+  {
+    // set 恢复后读队列即落盘；模拟重启（新模块实例无内存）读回仍可清理
+    let backing = [], failSet = true
+    const st = { get: () => copy(backing),
+      set: (k, v) => { if (failSet) throw new Error('storage full'); backing = copy(v) } }
+    CL.enqueue('/mock/photos/y.jpg', st)
+    assert.deepEqual(backing, []) // 尚未落盘，只在内存
+    failSet = false
+    assert.deepEqual(CL.loadQueue(st).map(x => x.path), ['/mock/photos/y.jpg'])
+    assert.deepEqual(backing.map(x => x.path), ['/mock/photos/y.jpg']) // 恢复后已落盘
+    assert.equal(CL.isSaveFailed(st), false)
+    delete require.cache[require.resolve('../miniprogram/utils/cleanup')]
+    const CL2 = require('../miniprogram/utils/cleanup') // 新实例模拟重启，journey 仍持旧实例
+    const st2 = { get: () => copy(backing), set: (k, v) => { backing = copy(v) } }
+    assert.deepEqual(CL2.loadQueue(st2).map(x => x.path), ['/mock/photos/y.jpg'])
+    const out = await CL2.retryAll({ storage: st2, userDataPath: '/mock',
+      deleteFile: async () => true, isReferenced: () => false })
+    assert.deepEqual(out.removed, ['/mock/photos/y.jpg'])
+    assert.deepEqual(backing, [])
+  }
+  // 页面可见提示：队列 set 抛错时删照片，弹窗与页面状态提示保存失败，当次可重试
+  extraStorage = {}
+  store = { baby: { name: '', birth: '2026-10-12' }, stage: 'born', stop: 3, records: [
+    { id: 'phF', type: 'photo', ts: ts('2026-12-01', '10:00'), photoId: 'f', photoPath: '/test/photos/f.jpg', family: true }
+  ] }
+  const realSetStorage = global.wx.setStorageSync
+  global.wx.setStorageSync = (k, x) => { if (k === CL.KEY) throw new Error('storage full'); realSetStorage(k, x) }
+  let pageDelFail = true
+  S.deletePhotoFile = async () => !pageDelFail
+  journey2.data.drafts = [{ id: 'phF', path: '/test/photos/f.jpg', date: '2026-12-01', ready: true }]
+  journey2.data.reports = []
+  modals = []; modalAnswers = [true, true, false]
+  journey2.deletePhoto()
+  await new Promise(r => setTimeout(r, 10))
+  assert.equal(store.records.length, 0)
+  assert.deepEqual(journey2.data.pendingCleanups, ['/test/photos/f.jpg']) // 内存保留，页面重读有目标
+  assert.equal(journey2.data.cleanupSaveFailed, true)
+  assert.ok(modals.some(m => m.content.includes('保存失败'))) // 保存失败提示被触发
+  assert.ok(read('pages/journey/journey.wxml').includes('cleanupSaveFailed')) // 页面常驻提示行
+  pageDelFail = false
+  await journey2.retryCleanup() // set 仍抛错，当次重试成功清理
+  assert.deepEqual(journey2.data.pendingCleanups, [])
+  global.wx.setStorageSync = realSetStorage
+  journey2.refreshCleanup() // 写入恢复后落盘，保存失败提示解除
+  assert.equal(journey2.data.cleanupSaveFailed, false)
+  assert.deepEqual(extraStorage[CL.KEY], [])
+  S.deletePhotoFile = realDel
+
+  console.log('v108 ok: R-020 R-021 R-028 R-029 R-030 + 整改 R-020-01/02 R-029-01/02 R-021-01 + 第二次整改 R-020-01 解码/R-029-01 站外拦截/R-021-01 持久队列 + 第三次整改 R-021-01 文件归属/落盘失败')
 }
 main().catch(e => { console.error(e); process.exit(1) })

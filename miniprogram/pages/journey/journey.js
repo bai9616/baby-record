@@ -12,7 +12,7 @@ const titles={note:'成长日记',vaccine:'疫苗体检'}
 const emojis=['🌱','🤰','🎂','🍼','🧸','🎒']
 const range=R.stageRange
 Page({
-  data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false,pendingCleanups:[],pendingCleanup:''},
+  data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false,pendingCleanups:[],pendingCleanup:'',cleanupSaveFailed:false},
   onLoad(){wx.hideShareMenu();this.refreshCleanup()}, // R-021-01 重启读回待清理队列，提供重试入口
   onShow(){
     this.refreshCleanup()
@@ -249,7 +249,12 @@ Page({
             if(plan.fileToDelete&&!(await S.deletePhotoFile(plan.fileToDelete))){
               C.enqueue(plan.fileToDelete) // 持久化多项队列，连续失败不互相覆盖
               this.refreshCleanup()
-              wx.showModal({title:'记录已删，副本未清理',content:'照片文件没删掉，点重试再清理一次。',
+              // R-021-01 落盘失败明确提示：任务只在内存，先别关闭小程序，点重试当次清理
+              const saveFailed=C.isSaveFailed()
+              wx.showModal({title:'记录已删，副本未清理',
+                content:saveFailed
+                  ?'照片文件没删掉，待清理任务保存失败（可能空间不足），先别关闭小程序，点重试再清理一次。'
+                  :'照片文件没删掉，点重试再清理一次。',
                 confirmText:'重试清理',cancelText:'稍后',
                 success:r3=>{if(r3.confirm)this.retryCleanup()}})
               return
@@ -258,13 +263,14 @@ Page({
           }})
       }})
   },
-  // R-021-01 待清理队列读回（重启/切页后仍在），pendingCleanup 保留首项兼容旧界面判断
+  // R-021-01 待清理队列读回（重启/切页后仍在；落盘失败时内存任务也在），pendingCleanup 保留首项兼容旧界面判断
   refreshCleanup(){
     const list=C.loadQueue().map(x=>x.path)
-    this.setData({pendingCleanups:list,pendingCleanup:list[0]||''})
+    this.setData({pendingCleanups:list,pendingCleanup:list[0]||'',cleanupSaveFailed:C.isSaveFailed()})
     return list
   },
-  // R-021-01 逐项重试：重试前核对共用引用，成功逐项移除；重复点击不并发重复删
+  // R-021-01 逐项重试：删前核对自有照片目录与共用引用，非自有路径不删并作废；
+  // 成功逐项移除；重复点击不并发重复删
   async retryCleanup(){
     if(this.cleanupBusy)return
     if(!this.refreshCleanup().length)return
@@ -272,10 +278,12 @@ Page({
     try{
       const out=await C.retryAll({
         deleteFile:p=>S.deletePhotoFile(p),
-        isReferenced:p=>S.load().records.some(r=>r.photoPath===p)
+        isReferenced:p=>S.load().records.some(r=>r.photoPath===p),
+        userDataPath:wx.env.USER_DATA_PATH
       })
       this.refreshCleanup()
-      if(!out.remaining.length)tip('副本已清理')
+      if(out.saveFailed&&out.remaining.length)tip('待清理任务保存失败，先别关闭小程序，可稍后再试')
+      else if(!out.remaining.length)tip(out.rejected.length?'副本已清理，已跳过非照片路径':'副本已清理')
       else if(out.removed.length)tip('已清理 '+out.removed.length+' 张，还有 '+out.remaining.length+' 张未清理')
       else tip('副本仍未清理，可稍后再试')
     }finally{this.cleanupBusy=false}
