@@ -1,5 +1,6 @@
 const S = require("../../utils/store.js");
 const M = require("../../utils/remind.js");
+const C = require("../../utils/cleanup.js");
 
 Page({
   data: { groups: [], todos: [], quick: [
@@ -135,11 +136,18 @@ Page({
     wx.showModal({
       title: "删除这条记录？", success: res => {
         if (!res.confirm) return;
+        // 异常路径：先写库成功再清理文件；写库失败记录与文件都保留可重试；
+        // 共用引用不删，删除失败入待清理队列。
         const db = S.load();
         const rec = db.records.find(r => r.id === id);
-        if (rec && rec.photoPath) S.deletePhotoFile(rec.photoPath);
         db.records = db.records.filter(r => r.id !== id);
-        S.save(db); this.onShow();
+        try { S.save(db); } catch (e) {
+          wx.showToast({ title: "删除失败，请重试", icon: "none" }); return;
+        }
+        this.onShow();
+        if (rec && rec.photoPath && !db.records.some(r => r.photoPath === rec.photoPath)) {
+          S.deletePhotoFile(rec.photoPath).then(ok => { if (!ok) C.enqueue(rec.photoPath); });
+        }
       }
     });
   }

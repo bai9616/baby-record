@@ -22,6 +22,23 @@ function load() {
   return d;
 }
 function save(db) { wx.setStorageSync(KEY, db); }
+// 完整业务状态指纹（R-020-D）：稳定序列化全部字段——记录内容、睡眠起点、
+// 宝宝资料、疫苗计划、设置等任何变化都改变指纹，不能只比数量和 ID。
+function stableStringify(v) {
+  if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
+  if (Array.isArray(v)) return "[" + v.map(stableStringify).join(",") + "]";
+  return "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + stableStringify(v[k])).join(",") + "}";
+}
+function stateFingerprint(db) { return stableStringify(db || {}); }
+// 统一最新库增量提交（第四轮设计落地的小步）：重读最新库后由 mutator 做
+// 增量变更并同步保存；mutator 返回 false 表示中止不写。异步等待（await/modal）
+// 必须在调用前完成，绝不持有旧库跨异步整表保存。详见 docs/第四轮整改交接.md。
+function commitLatest(mutator) {
+  const db = load();
+  if (mutator(db) === false) return null;
+  save(db);
+  return db;
+}
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function pad(n) { return String(n).padStart(2, "0"); }
 function fmtTime(ts) { const d = new Date(ts); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
@@ -197,4 +214,4 @@ function writePhotoBase64(id, dataUrl) {
   });
 }
 
-module.exports = { VERSION, KEY, load, save, uid, fmtDuration, sleepMinutesOnDay, savePhotoFile, deletePhotoFile, photoFileExists, readPhotoBase64, writePhotoBase64, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };
+module.exports = { VERSION, KEY, load, save, stableStringify, stateFingerprint, commitLatest, uid, fmtDuration, sleepMinutesOnDay, savePhotoFile, deletePhotoFile, photoFileExists, readPhotoBase64, writePhotoBase64, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };

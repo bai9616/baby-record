@@ -182,7 +182,9 @@ Page({
           (v.photos === null ? "（轻备份不含照片）" : "和 " + v.photoCount + " 张照片") + "。覆盖后不能撤销。";
         // R-010-D 风险排查：覆盖恢复确认期间数据若被并发改动，范围说明已失效，
         // 须中止并重新确认；恢复写入期间再变，commit 前同样拦截，绝不静默覆盖新数据。
-        const fingerprint = d => d.records.length + "|" + d.records.map(r => r.id).join(",");
+        // R-020-D：完整业务状态指纹（记录内容/睡眠起点/宝宝资料/疫苗计划/设置），
+        // 数量与 ID 不变但内容被改（90→120mL、计时起点变化）同样中止恢复。
+        const fingerprint = d => S.stateFingerprint(d);
         const beforeRestore = fingerprint(cur);
         const go = await new Promise(resolve => wx.showModal({
           title: "导入会覆盖现有记录，确定？", content: scope,

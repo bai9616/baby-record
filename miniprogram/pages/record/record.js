@@ -1,6 +1,7 @@
 const S = require("../../utils/store.js");
 const R = require("../../utils/route.js");
 const B = require("../../utils/vendor/feeding-backup.js");
+const C = require("../../utils/cleanup.js");
 
 Page({
   data: {
@@ -133,6 +134,13 @@ Page({
       wx.navigateBack();
     } catch(e){ this.feedSaved=false; wx.showToast({title:e.message||'保存失败',icon:'none'}); }
   },
+  // 日记照片副本已创建但未落库时清理：最新库仍引用该文件则绝不删；
+  // 删除失败入待清理队列（归属校验在 cleanup 内），不误删、不静默丢弃。
+  async cleanupOrphanPhoto(path) {
+    if (!path) return;
+    if (S.load().records.some(x => x.photoPath === path)) return;
+    if (!(await S.deletePhotoFile(path))) C.enqueue(path);
+  },
   async submit() {
     try { return await this.submitInner(); }
     catch (e) { wx.showToast({title:'保存失败，输入已保留，请重试',icon:'none'}); }
@@ -228,17 +236,29 @@ Page({
       r.text = (d.text || "").trim();
       if (!r.text) { wx.showToast({ title: "写点什么吧", icon: "none" }); return; }
       if (d.tempPhoto) {
+        // R-010-E：成功/失败/取消/超时/写库失败全部走最新库增量提交。
+        // 旧版照片失败 catch 后落到下方用 await 前旧 db 整表保存，
+        // 期间并发新增的 90mL 喂奶被覆盖丢失（GPT 已复现）。
+        let saved = null, timedOut = false;
+        const photoPromise = S.savePhotoFile(d.tempPhoto);
         try {
-          const saved = await S.savePhotoFile(d.tempPhoto);
-          r.photoId = saved.photoId; r.photoPath = saved.photoPath;
-          // R-010-D 同类风险：照片保存 await 期间可能有并发写入，
-          // 提交前重读最新库再增量 push，绝不拿 await 前的旧 db 整表覆盖。
-          const fresh = S.load(); fresh.records.push(r);
-          try { S.save(fresh); } catch (e2) {
-            wx.showToast({ title: "保存失败，输入已保留，请重试", icon: "none" }); return;
-          }
-          wx.navigateBack(); return;
-        } catch (e) { wx.showToast({ title: "照片保存失败，只存文字", icon: "none" }); }
+          let timer;
+          saved = await Promise.race([photoPromise,
+            new Promise((_, no) => { timer = setTimeout(() => { timedOut = true; no(new Error("timeout")); }, 15000); })])
+            .finally(() => clearTimeout(timer));
+        } catch (e) {
+          wx.showToast({ title: "照片保存失败，只存文字", icon: "none" });
+          if (timedOut) photoPromise.then(s2 => this.cleanupOrphanPhoto(s2 && s2.photoPath)).catch(() => {});
+        }
+        if (saved) { r.photoId = saved.photoId; r.photoPath = saved.photoPath; }
+        try {
+          S.commitLatest(fresh => { fresh.records.push(r); });
+        } catch (e2) {
+          // 文件已创建但写库失败：清理新建副本（已被引用则不删），失败入队
+          if (saved) await this.cleanupOrphanPhoto(saved.photoPath);
+          wx.showToast({ title: "保存失败，输入已保留，请重试", icon: "none" }); return;
+        }
+        wx.navigateBack(); return;
       }
     }
     if (d.type === "birth") {
