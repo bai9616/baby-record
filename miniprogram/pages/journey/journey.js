@@ -255,27 +255,29 @@ Page({
   },
   deletePhoto(){
     const d=this.data.drafts[0]
-    if(this.busy||!d||!d.id)return
+    if(this.busy||this.deletingPhoto||!d||!d.id)return // 第五轮：连点不重复弹删除确认
+    this.deletingPhoto=true
     wx.showModal({title:'删除这张照片？',
       content:'只删小程序里的副本，不删手机相册原件；同日照护记录不受影响。',
       confirmText:'继续',confirmColor:'#d93a2b',
+      fail:()=>{this.deletingPhoto=false},
       success:r=>{
-        if(!r.confirm)return // 取消：无变化
+        if(!r.confirm){this.deletingPhoto=false;return} // 取消：无变化，释放可再删
         wx.showModal({title:'真的删除？',content:'删完不能恢复（相册原件还在）。',
           confirmText:'删除',confirmColor:'#d93a2b',
           success:async r2=>{
-            if(!r2.confirm)return
+            if(!r2.confirm){this.deletingPhoto=false;return}
             const db=S.load()
             const plan=R.planPhotoDelete(db,d.id)
-            if(!plan)return tip('照片不存在')
+            if(!plan){this.deletingPhoto=false;return tip('照片不存在')}
             try{
               db.records=plan.records;S.save(db)
-            }catch(e){return tip('删除失败，请重试')} // 保存失败可重试，草稿保留
+            }catch(e){this.deletingPhoto=false;return tip('删除失败，请重试')} // 保存失败可重试，草稿保留
             this.updateDrafts([],[]);this.draw()
             // R-021-01 首次删除同样先核对归属（与重试一致）：非自有照片路径不触发删除、
             // 也不入队（记录已删，异常路径文件不动）；目录未知不删，入队待目录可知时重试
             if(plan.fileToDelete&&C.photoDir(wx.env.USER_DATA_PATH)&&!C.isOwnPhoto(plan.fileToDelete,wx.env.USER_DATA_PATH)){
-              return tip('已删除')
+              this.deletingPhoto=false;return tip('已删除')
             }
             // R-021-01 等文件删除结果：失败不提示已删除，保留路径可重试（共用文件 plan 已排除）
             if(plan.fileToDelete&&(!C.photoDir(wx.env.USER_DATA_PATH)||!(await S.deletePhotoFile(plan.fileToDelete)))){
@@ -289,9 +291,9 @@ Page({
                   :'照片文件没删掉，点重试再清理一次。',
                 confirmText:'重试清理',cancelText:'稍后',
                 success:r3=>{if(r3.confirm)this.retryCleanup()}})
-              return
+              this.deletingPhoto=false;return
             }
-            tip('已删除')
+            this.deletingPhoto=false;tip('已删除')
           }})
       }})
   },
@@ -352,8 +354,11 @@ Page({
         if(p.id){
           const base=baseDb.records.find(r=>r.id===p.id)
           if(!base){p.conflict='deleted';throw Error('missing')}
+          // 第五轮 P2：草稿缺失原始基线（旧草稿/异常恢复）禁止拿当前库现取
+          // 指纹冒充基线直接覆盖已有记录；留草稿并提示重新加载（再次 edit）。
+          if(typeof p.base!=='string'||!p.base){p.conflict='no-base';throw Error('no-base')}
           if(base.type==='photo')fields.ts=ts
-          changes.push({kind:'edit',id:p.id,fields,base:p.base||fingerprint(base),draft:p})
+          changes.push({kind:'edit',id:p.id,fields,base:p.base,draft:p})
         }else{
           const id=S.uid();photoPath=await P.savePixels(p.path,id)
           created.push(photoPath)
@@ -404,6 +409,7 @@ Page({
     this.setData({limit:30});this.draw()
     if(remain.length)wx.pageScrollTo({scrollTop:0,duration:0})
     if(saved&&failed.length)tip('已保存 '+saved+' 张，'+failed.length+' 张保存失败保留草稿，可重试')
+    else if(failed.some(d=>d.conflict==='no-base'))tip('照片编辑信息不完整，未覆盖已有记录；请关闭后重新打开这张照片再编辑')
     else if(failed.some(d=>d.conflict))tip('照片已被修改或删除，未覆盖对方结果；重新打开可加载最新内容')
     else if(saved)tip('已归入 '+dates.size+' 天'+(pending.length?'，还有 '+pending.length+' 张待核对':''))
     else tip('保存失败，请检查空间或改选 JPEG')

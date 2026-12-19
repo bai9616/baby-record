@@ -93,15 +93,23 @@ Page({
     else db.suggestionOff[key] = true;
     S.save(db); this.onShow();
   },
-  addReminder() { this.setData({ adding: true, newTitle: "", newTime: "09:00" }); },
+  addReminder() { this.reminderSaving = false; this.setData({ adding: true, newTitle: "", newTime: "09:00" }); },
   cancelReminder() { this.setData({ adding: false }); },
   onInput(e) { this.setData({ [e.currentTarget.dataset.k]: e.detail.value }); },
   saveReminder() {
+    if (this.reminderSaving) return; // 第五轮：连点只新增一条提醒
     const title = (this.data.newTitle || "").trim();
     if (!title) { wx.showToast({ title: "写一下提醒什么", icon: "none" }); return; }
-    const db = S.load();
-    db.reminders.push({ id: S.uid(), title, time: this.data.newTime || "" });
-    S.save(db); this.setData({ adding: false }); this.onShow();
+    this.reminderSaving = true;
+    try {
+      const db = S.load();
+      db.reminders.push({ id: S.uid(), title, time: this.data.newTime || "" });
+      S.save(db);
+    } catch (e) {
+      this.reminderSaving = false; // 失败释放，输入保留可重试
+      wx.showToast({ title: "保存失败，请重试", icon: "none" }); return;
+    }
+    this.setData({ adding: false }); this.onShow();
   },
   goSettings() { wx.navigateTo({ url: "/pages/settings/settings" }); },
   openFeedback() { this.setData({ feedback: true, feedbackText: "" }); },

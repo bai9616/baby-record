@@ -42,6 +42,8 @@ Page({
   },
   onLoad(q) {
     this.sleepSaving = false;
+    this.submitting = false; // 第五轮：全部保存入口统一防重入，成功后保持锁定只返回一次
+    this.feedSaved = false;
     const db = S.load();
     const now = new Date();
     const day = q.day || S.todayStr();
@@ -121,7 +123,7 @@ Page({
   },
   kickTap() { this.setData({ kickCount: this.data.kickCount + 1 }); },
   saveFeed(){
-    if(this.feedSaved) return;
+    if(this.feedSaved) return true;
     this.feedSaved=true;
     try {
       const db=S.load(), d=this.data;
@@ -132,7 +134,8 @@ Page({
       db.records=old?db.records.map(r=>r.id===old.id?Object.assign({},r,feed):r):db.records.concat(feed);
       S.save(db);
       wx.navigateBack();
-    } catch(e){ this.feedSaved=false; wx.showToast({title:e.message||'保存失败',icon:'none'}); }
+      return true;
+    } catch(e){ this.feedSaved=false; wx.showToast({title:e.message||'保存失败',icon:'none'}); return false; }
   },
   // 日记照片副本已创建但未落库时清理：最新库仍引用该文件则绝不删；
   // 删除失败入待清理队列（归属校验在 cleanup 内），不误删、不静默丢弃。
@@ -141,9 +144,21 @@ Page({
     if (S.load().records.some(x => x.photoPath === path)) return;
     if (!(await S.deletePhotoFile(path))) C.enqueue(path);
   },
+  // 第五轮 P1：保存入口防重入锁。日记(带/不带照片)/喂奶/尿布/生长/胎动/睡眠/
+  // 经期/产检/出生共用 submit：处理中再次点击直接忽略；校验失败/保存失败/
+  // 取消释放锁可重试；成功保持锁定，navigateBack 只发生一次（onLoad 重置）。
   async submit() {
-    try { return await this.submitInner(); }
-    catch (e) { wx.showToast({title:'保存失败，输入已保留，请重试',icon:'none'}); }
+    if (this.submitting) return false;
+    this.submitting = true;
+    try {
+      const ok = await this.submitInner();
+      if (!ok) this.submitting = false;
+      return !!ok;
+    } catch (e) {
+      this.submitting = false;
+      wx.showToast({title:'保存失败，输入已保留，请重试',icon:'none'});
+      return false;
+    }
   },
   async submitInner() {
     const d0 = this.data;
@@ -157,13 +172,13 @@ Page({
     if (d0.type === 'sleep' && ((d0.startDate && d0.startDate > S.todayStr()) || (d0.endDate && d0.endDate > S.todayStr()))) {
       wx.showToast({title:'睡眠不能记到未来',icon:'none'}); return;
     }
-    if(this.data.type==='feed'){this.saveFeed();return;}
+    if(this.data.type==='feed'){return this.saveFeed();}
     const db = S.load(); const d = this.data;
     const ts = new Date(d.date + "T" + d.time + ":00").getTime();
     if (d.type === "birth" && db.stage === "prep") {
       db.due = d.due || ""; db.stage = "preg";
       db.records.push({ id: S.uid(), type: "note", ts, text: "🎉 怀上了！", note: d.note || "" });
-      S.save(db); wx.navigateBack(); return;
+      S.save(db); wx.navigateBack(); return true;
     }
     if (d.type === "kick") {
       // R-029-02 历史补录用所选日期和录入时间落库，不写今天；今天实时数才记用时
@@ -171,7 +186,7 @@ Page({
       const mins = Math.max(1, Math.round((Date.now() - this.kickStart) / 6e4));
       db.records.push({ id: S.uid(), type: "kick", ts, count: d.kickCount,
         note: historical ? "补录" : "用时约 " + mins + " 分钟" });
-      S.save(db); wx.navigateBack(); return;
+      S.save(db); wx.navigateBack(); return true;
     }
     const r = { id: S.uid(), type: d.type, ts, note: d.note || "" };
     if (d.type === "feed") {
@@ -218,9 +233,9 @@ Page({
           const old=lib.records.find(x=>x.id===d.editId&&x.type==='sleep');
           if(!old){ this.sleepSaving=false; wx.showToast({title:'记录已被删除',icon:'none'}); return; }
           Object.assign(old,{ts:a,startTs:a,endTs:b,minutes:r.minutes,note:d.note||''});
-          S.save(lib); wx.navigateBack(); return;
+          S.save(lib); wx.navigateBack(); return true;
         }
-        lib.records.push(r); S.save(lib); wx.navigateBack(); return;
+        lib.records.push(r); S.save(lib); wx.navigateBack(); return true;
       } catch(e){ this.sleepSaving=false; wx.showToast({title:'保存失败，请重试',icon:'none'}); return; }
     }
     if (d.type === "diaper") r.kind = d.diaperKind;
@@ -258,7 +273,7 @@ Page({
           if (saved) await this.cleanupOrphanPhoto(saved.photoPath);
           wx.showToast({ title: "保存失败，输入已保留，请重试", icon: "none" }); return;
         }
-        wx.navigateBack(); return;
+        wx.navigateBack(); return true;
       }
     }
     if (d.type === "birth") {
@@ -272,5 +287,6 @@ Page({
     db.records.push(r);
     S.save(db);
     wx.navigateBack();
+    return true;
   }
 });

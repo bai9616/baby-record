@@ -161,8 +161,11 @@ Page({
     } finally { this.backupBusy = false; }
   },
   importData() {
+    if (this.importBusy) return; // 第五轮：连点不重复弹覆盖确认/重复恢复
+    this.importBusy = true;
     wx.getClipboardData({
       success: async res => {
+       try {
         let parsed;
         try { parsed = JSON.parse(res.data); }
         catch (e) { wx.showToast({ title: "剪贴板里没有有效的备份", icon: "none" }); return; }
@@ -219,8 +222,9 @@ Page({
             content: (e && e.message ? e.message : "写入失败") + "。请检查空间后重试。",
             showCancel: false });
         }
+       } finally { this.importBusy = false; } // 成功/失败/取消都释放，可重新导入
       },
-      fail: () => wx.showToast({ title: "读不到剪贴板", icon: "none" })
+      fail: () => { this.importBusy = false; wx.showToast({ title: "读不到剪贴板", icon: "none" }); }
     });
   }
 });
