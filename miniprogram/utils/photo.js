@@ -3,15 +3,16 @@
 // 无偏移按相机墙钟。原始时间与偏移保留在 raw/offset 供手动纠正，不迁移旧数据。
 function stamp(raw,today,knownOffset) {
   const s=String(raw||'').trim()
-  const m=s.match(/^(\d{4})[:-](\d\d)[:-](\d\d)(?:[T ]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?)?\s*(Z|[+-]\d\d:?\d\d)?$/)
+  const m=s.match(/^(\d{4})[:-](\d\d)[:-](\d\d)(?:[T ]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.(\d{1,9}))?)?)?\s*(Z|[+-]\d\d:?\d\d)?$/)
   if(!m)return null
   const wall=m.slice(1,4).join('-')
   if(wall<'1900-01-01'||new Date(Date.UTC(+m[1],m[2]-1,+m[3])).toISOString().slice(0,10)!==wall)return null
   const time=m[4]?m[4]+':'+m[5]:''
-  const off=m[7]||''
+  const off=m[8]||''
+  if(off&&off!=='Z'){const d=off.replace(':','');if(+d.slice(1,3)>14||+d.slice(3,5)>59)return null}
   let date=wall,outTime=time,offset=off
   if(off==='Z'&&time){
-    const known=/^[+-]\d\d:?\d\d$/.test(knownOffset||'')?knownOffset:'+08:00'
+    const known=/^[+-](?:0\d|1[0-4]):?[0-5]\d$/.test(knownOffset||'')?knownOffset:'+08:00'
     const sign=known[0]==='-'?-1:1,digits=known.replace(':','')
     const mins=sign*(+digits.slice(1,3)*60+ +digits.slice(3,5))
     const utc=Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))+mins*6e4
@@ -196,11 +197,12 @@ function scan(buffer,today,out) {
     const sig=v.getUint32(base)
     if(sig===0x44617465||sig===0x43726561||sig===0x4d6f6469){
       const raw=String.fromCharCode(...bytes.subarray(base,base+100))
-      const m=raw.match(/^(DateTimeOriginal|CreateDate|DateCreated|ModifyDate)\s*(?:=\s*["']|>)\s*(\d{4}[-:]\d\d[-:]\d\d(?:[T ]\d\d:\d\d(?::\d\d)?)?)(?=[.Z+\-<"'\s]|$)/)
+      // 第五轮 P1：完整捕获毫秒与 Z/正负偏移，禁止在 . / Z / + / - 处提前截断
+      const m=raw.match(/^(DateTimeOriginal|CreateDate|DateCreated|ModifyDate)\s*(?:=\s*["']|>)\s*(\d{4}[-:]\d\d[-:]\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d{1,9})?)?)?(?:Z|[+-]\d\d:?\d\d)?)(?=[<"'\s]|$)/)
       if(m){
         const key={DateTimeOriginal:'xmp',CreateDate:'created',DateCreated:'created',ModifyDate:'modified'}[m[1]]
         out.hasXmp=true
-        if(!out[key])out[key]=stamp(m[2],today)
+        if(!out[key])out[key]=stamp(m[2],today,out.offset)
         if(!out[key])out.invalid=true
       }
     }
@@ -242,9 +244,18 @@ function scan(buffer,today,out) {
     } catch (_) {}
   }
 }
+// XMP 的 Z 时间若扫描时 EXIF OffsetTimeOriginal 尚未读到，先按默认北京时间；
+ // 全文件扫完后用已知拍摄时区重算（原始时间不变）。
+function restampZ(fields,today){
+  if(fields.xmp&&/Z$/.test(fields.xmp.raw)&&fields.offset){
+    const again=stamp(fields.xmp.raw,today,fields.offset)
+    if(again)fields.xmp=again
+  }
+}
 function readMeta(buffer,today){
   const fields={}
   scan(buffer,today,fields)
+  restampZ(fields,today)
   const meta={...(fields.original||fields.xmp||{})}
   if(fields.gps)meta.gps=fields.gps
   return meta
@@ -288,6 +299,7 @@ async function inspect(f,today,source) {
       if(fields.original&&fields.gps)break
     }while(scanned<size&&scanned<limit&&scanned>=65536)
   }catch(_){failed=true}
+  restampZ(fields,today)
   const named=filenameDate(f.name,today)
   const candidates=[['EXIF 拍摄时间',fields.original],['XMP 拍摄时间',fields.xmp],
     ['数字化时间',fields.digitized],['创建日期',fields.created],['文件名日期',named]]

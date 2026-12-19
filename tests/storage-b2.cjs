@@ -142,23 +142,26 @@ async function main() {
     assert.equal((await inspectBuf('x', 'IMG_20260229.jpg')).date, '')
     console.log('38 ok 非法日期不滚动、待确认')
   }
-  // 39 时区边界：原值带偏移/Z，解析与展示日 = 写入的墙钟日期（photo.js stamp 忽略偏移）
+  // 39 时区边界（第五轮更新口径）：明确偏移保留拍摄当地日期/时间；
+  // Z 优先 EXIF OffsetTimeOriginal 已知拍摄时区，未知默认北京时间换算；
+  // 原始时间与偏移完整保留（XMP 扫描不得在 Z/偏移/毫秒处截断）。
   {
     const cases = [
-      ['2026-01-01T00:30:00+14:00', '2026-01-01', '00:30'],
-      ['2025-12-31T23:30:00-07:00', '2025-12-31', '23:30'],
-      ['2026-06-01T00:30:00Z', '2026-06-01', '00:30'],
-      ['2026-06-01T00:30:00+08:00', '2026-06-01', '00:30']
+      ['2026-01-01T00:30:00+14:00', '2026-01-01', '00:30', '+14:00'],
+      ['2025-12-31T23:30:00-07:00', '2025-12-31', '23:30', '-07:00'],
+      ['2026-06-01T00:30:00Z', '2026-06-01', '08:30', '+08:00'],
+      ['2026-06-01T16:30:00Z', '2026-06-02', '00:30', '+08:00'],
+      ['2026-06-01T00:30:00+08:00', '2026-06-01', '00:30', '+08:00'],
+      ['2026-06-01T16:30:00.500Z', '2026-06-02', '00:30', '+08:00']
     ]
-    for (const [raw, date, time] of cases) {
+    for (const [raw, date, time, offset] of cases) {
       const m = await inspectBuf('xmp:DateTimeOriginal="' + raw + '" ')
       assert.equal(m.date, date, raw); assert.equal(m.time, time, raw); assert.equal(m.auto, true)
+      assert.equal(m.rawTime, raw, raw + ' 原始时间完整保留')
+      assert.equal(m.tzOffset, offset, raw + ' 偏移保留')
       console.log('39 原值 ' + raw + ' -> 解析/展示日 ' + m.date + ' ' + m.time)
     }
-    // 口径：保留相机墙钟日期（photo.js 首行注释）；偏移与 Z 被忽略，
-    // 保存时 ts 按设备本地时区由 date+time 反推，展示日以 photoDate 为准不变。
-    // EXIF OffsetTimeOriginal 未读取。Z 结尾（UTC）样本会被当作本地墙钟，见方案文档待决。
-    console.log('39 NOTE 偏移/Z 忽略、按墙钟日期归档，口径待 PF/GPT 确认（尤其 Z）')
+    console.log('39 ok 偏移保留当地日期、Z 默认北京时间、原始时间完整；全过程见 tests/r5-review.cjs')
   }
   // 40 无后缀图片：按内容识别（改名 .bin 已有 file-import.cjs:40；此处无扩展名多格式）
   {
