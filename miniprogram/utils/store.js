@@ -1,6 +1,6 @@
 // 数据层：与网页版相同的数据结构，全部存本机
 const KEY = "baby-record-v1";
-const VERSION = "1.0.5"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
+const VERSION = "1.0.6"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
 
 function load() {
   let d = wx.getStorageSync(KEY) || {};

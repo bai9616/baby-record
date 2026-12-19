@@ -66,7 +66,7 @@
     </scroll-view>
 
     <view wx:if="{{!family}}" class="importrow">
-      <button class="orange" bindtap="pick">📷 导入照片</button>
+      <button class="orange" bindtap="pick">导入照片</button>
       <button class="plain" bindtap="chat">从聊天选图</button>
       <button class="plain" bindtap="file">从文件导入</button>
     </view>
@@ -75,7 +75,7 @@
       <view wx:for="{{actions}}" wx:key="k" bindtap="add" data-k="{{item.k}}">{{item.title}}</view>
     </view>
 
-    <view class="card welcome" wx:if="{{empty}}">{{family?'还没有选给家人看的照片':'这一站还没有记录，导入照片或点上方按钮记一笔吧'}}</view>
+    <view class="card welcome" wx:if="{{empty}}">{{family?'还没有选给家人看的照片':'还没有记录，导入照片或记一笔吧'}}</view>
 
     <view class="tl">
     <view class="day {{card.big?'big':''}}" wx:for="{{cards}}" wx:key="date" wx:for-item="card">
