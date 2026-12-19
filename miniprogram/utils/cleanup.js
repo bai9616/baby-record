@@ -128,9 +128,15 @@ function saveQueue(list, storage) {
   s.effective = next.map(x => ({ path: x.path }));
   return next;
 }
-function enqueue(path, storage) {
+// D-49 入队即设防：自有目录可知时，明确外部路径（目录外/子目录/非 JPG）拒绝入队，
+// 返回未变更的当前队列，不落盘；目录暂时未知（userDataPath 传空，或未传且
+// wx.env.USER_DATA_PATH 不可用）时无法判定归属，暂存待重试，目录恢复后 retryAll
+// 再判定：自有路径正常清理，外部路径作废移除且不触发删除。
+function enqueue(path, storage, userDataPath) {
   const list = loadQueue(storage);
-  if (path && !list.some(x => x.path === path)) list.push({ path });
+  if (!path) return list;
+  if (photoDir(userDataPath) && !isOwnPhoto(path, userDataPath)) return list;
+  if (!list.some(x => x.path === path)) list.push({ path });
   return saveQueue(list, storage);
 }
 

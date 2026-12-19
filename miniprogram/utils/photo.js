@@ -27,15 +27,149 @@ function format(buf){
   }
   return '未知格式'
 }
+// D-42a 结构完整性：走完整文件段/块结构，截断（无 EOI/IEND、段长越界）判损坏。
+// 与备份恢复的严格校验不同，导入允许 EOI/IEND 后有尾随元数据（部分相机/软件会追加），
+// 只要求图像本体完整到达结束标记；能否真正显示再由下方解码检查确认。
+function completeJpeg(b){
+  if(b.length<4||b[0]!==255||b[1]!==216)return false
+  let i=2,sawSof=false,sawSos=false
+  while(i<b.length){
+    if(b[i]!==255)return false
+    let marker=b[i+1]
+    while(marker===255){i++;marker=b[i+1]}
+    if(marker===0xd9)return sawSof&&sawSos
+    if(marker===0x01||(marker>=0xd0&&marker<=0xd7)){i+=2;continue}
+    if(i+4>b.length)return false
+    const len=(b[i+2]<<8)|b[i+3]
+    if(len<2||i+2+len>b.length)return false
+    if(marker>=0xc0&&marker<=0xcf&&marker!==0xc4&&marker!==0xc8&&marker!==0xcc)sawSof=true
+    i+=2+len
+    if(marker===0xda){
+      sawSos=true
+      while(i<b.length){
+        if(b[i]!==255){i++;continue}
+        const m2=b[i+1]
+        if(m2===0x00||(m2>=0xd0&&m2<=0xd7)){i+=2;continue}
+        break
+      }
+    }
+  }
+  return false
+}
+function completePng(b){
+  const sig=[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]
+  if(b.length<8||sig.some((v,i)=>b[i]!==v))return false
+  let i=8,sawIhdr=false,sawIdat=false
+  while(i+8<=b.length){
+    const len=(b[i]*16777216)+(b[i+1]<<16)+(b[i+2]<<8)+b[i+3]
+    const type=String.fromCharCode(b[i+4],b[i+5],b[i+6],b[i+7])
+    if(i+12+len>b.length)return false
+    if(!sawIhdr&&type!=='IHDR')return false
+    if(type==='IHDR')sawIhdr=true
+    if(type==='IDAT')sawIdat=true
+    i+=12+len
+    if(type==='IEND')return sawIhdr&&sawIdat
+  }
+  return false
+}
+function completeWebp(b){
+  if(b.length<20)return false
+  const tag=(o,n)=>String.fromCharCode(...b.subarray(o,o+n))
+  if(tag(0,4)!=='RIFF'||tag(8,4)!=='WEBP')return false
+  const riffSize=b[4]|(b[5]<<8)|(b[6]<<16)|(b[7]*16777216)
+  if(riffSize>b.length-8)return false // 声明长度超过实际：截断
+  const end=8+riffSize
+  let i=12,sawImage=false
+  while(i+8<=end){
+    const type=tag(i,4)
+    const len=b[i+4]|(b[i+5]<<8)|(b[i+6]<<16)|(b[i+7]*16777216)
+    if(i+8+len>end)return false
+    if(type==='VP8 '||type==='VP8L'||type==='VP8X')sawImage=true
+    i+=8+len+(len%2)
+  }
+  return sawImage
+}
+// D-41/42 HEIC/HEIF 完整性：走 ISOBMFF 顶层 box 结构。仅 ftyp 文件头（如 24 字节）
+// 无 meta/mdat 判损坏；box 声明长度越过文件尾（截断）判损坏；mdat 须有实际载荷。
+// 不强制 getImageInfo 解码（部分机型 HEIC 支持不一，避免误拦真图），结构完整即放行，
+// 保存时 canvas 解码再兜底。bytes 为已读部分，size 为文件总长（大文件只读头部时
+// 仅核对已读范围内 box 头，mdat 载荷以总长与声明长度核对）。
+function completeHeif(b,size){
+  const total=size||b.length
+  if(total<32||b.length<16)return false
+  const tag=(o,n)=>String.fromCharCode(...b.subarray(o,o+n))
+  let i=0,sawFtyp=false,sawMeta=false,sawMdat=false
+  while(i+8<=b.length){
+    let len=(b[i]*16777216)+(b[i+1]<<16)+(b[i+2]<<8)+b[i+3]
+    const type=tag(i+4,4);let head=8
+    if(len===1){ // 64 位 largesize
+      if(i+16>b.length)return false
+      const hi=(b[i+8]*16777216)+(b[i+9]<<16)+(b[i+10]<<8)+b[i+11]
+      const lo=(b[i+12]*16777216)+(b[i+13]<<16)+(b[i+14]<<8)+b[i+15]
+      if(hi>0)return false // 超大 box 与照片不符，按损坏处理
+      len=lo;head=16
+    }else if(len===0){len=total-i} // box 延伸到文件尾（常见于 mdat）
+    if(len<head)return false
+    if(i+len>total)return false // 声明长度越过文件尾：截断
+    if(!sawFtyp&&type!=='ftyp')return false
+    if(type==='ftyp')sawFtyp=true
+    if(type==='meta')sawMeta=true
+    if(type==='mdat'){if(len<=head)return false;sawMdat=true}
+    if(i+len>b.length)break // 大文件头部已核到此 box，剩余载荷以总长核对通过
+    i+=len
+    if(i>=total)break
+  }
+  return sawFtyp&&sawMeta&&sawMdat
+}
+function decodeOk(path){
+  // 实际解码确认能显示；环境无 getImageInfo 时跳过（结构完整性已查），真机微信恒有此接口
+  if(typeof wx==='undefined'||typeof wx.getImageInfo!=='function')return Promise.resolve(true)
+  return new Promise(resolve=>{
+    let done=false
+    const timer=setTimeout(()=>finish(false),10000)
+    const finish=v=>{if(!done){done=true;clearTimeout(timer);resolve(v)}}
+    try{
+      wx.getImageInfo({src:path,
+        success:r=>finish(!!(r&&r.width>0&&r.height>0)),
+        fail:()=>finish(false)})
+    }catch(_){finish(false)}
+  })
+}
+// 三入口（相册/聊天/文件）统一内容与解码检查（D-41/D-42a）：
+// 返回 '' 放行；'unsupported' 魔数未知（伪装图）；'corrupt' 截断/解码失败；'unreadable' 读不到。
+// HEIC/HEIF 查 ISOBMFF box 完整性（纯文件头/截断判损坏），不强制解码以免误拦真图。
 async function checkFile(f){
   const path=f.tempFilePath||f.path
   if(!path)return 'unreadable'
   try{
-    const size=Number(f.size)||Number((await fileCall('stat',{path})).stats.size)
-    if(!(size>0))return 'unreadable'
-    const {data}=await fileCall('readFile',{filePath:path,position:0,length:Math.min(size,128)})
-    if(!data||!data.byteLength)return 'unreadable'
-    return format(data)==='未知格式'?'unsupported':''
+    let size=Number(f.size)||0
+    if(!size){try{size=Number((await fileCall('stat',{path})).stats.size)||0}catch(_){}}
+    const {data:head}=await fileCall('readFile',{filePath:path,position:0,length:size?Math.min(size,128):128})
+    if(!head||!head.byteLength)return 'unreadable'
+    const kind=format(head)
+    if(kind==='未知格式')return 'unsupported'
+    if(kind==='JPEG'||kind==='PNG'||kind==='WebP'){
+      const limit=32*1024*1024
+      if(!size||size<=limit){
+        const {data:full}=await fileCall('readFile',{filePath:path,position:0,length:size||limit})
+        if(!full||!full.byteLength)return 'unreadable'
+        const bytes=new Uint8Array(full)
+        if(size&&bytes.length<size)return 'corrupt' // 实际读到的比声明短：截断
+        const complete=kind==='JPEG'?completeJpeg(bytes):kind==='PNG'?completePng(bytes):completeWebp(bytes)
+        if(!complete)return 'corrupt'
+      }
+      if(!(await decodeOk(path)))return 'corrupt'
+    }
+    if(kind==='HEIC'||kind==='HEIF'){
+      const limit=32*1024*1024
+      const want=size&&size<=limit?size:Math.min(size||limit,1024*1024)
+      const {data:full}=await fileCall('readFile',{filePath:path,position:0,length:want})
+      if(!full||!full.byteLength)return 'unreadable'
+      const bytes=new Uint8Array(full)
+      if(size&&size<=limit&&bytes.length<size)return 'corrupt'
+      if(!completeHeif(bytes,size||bytes.length))return 'corrupt'
+    }
+    return ''
   } catch(_){return 'unreadable'}
 }
 function scan(buffer,today,out) {

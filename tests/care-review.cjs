@@ -7,7 +7,10 @@ global.wx={
  setStorageSync:(k,x)=>{if(saveFail)throw new Error('disk');if(k==='baby-record-v1')store=copy(x);else extra[k]=copy(x)},
  removeStorageSync(k){delete extra[k]},clearStorageSync(){store=undefined;extra={}},
  getStorageInfoSync:()=>({keys:['baby-record-v1',...Object.keys(extra)]}),
- getFileSystemManager:()=>({mkdirSync(){},unlink(o){o.success&&o.success()},access(o){o.success&&o.success()}}),
+ getFileSystemManager:()=>({mkdirSync(){},unlink(o){o.success&&o.success()},access(o){o.success&&o.success()},
+   stat(o){o.success({stats:{size:require('node:fs').statSync('tests/metadata.jpg').size}})},
+   readFile(o){const b=require('node:fs').readFileSync('tests/metadata.jpg')
+     const start=o.position||0;o.success({data:b.buffer.slice(b.byteOffset+start,b.byteOffset+Math.min(b.length,start+(o.length||b.length)))})}}),
  env:{USER_DATA_PATH:'/test'},
  showToast:o=>toasts.push(o.title),showModal:o=>{modals.push(o);if(modalHold){modalHold.push(o);return}o.success&&o.success({confirm:modalAnswers.length?modalAnswers.shift():true})},
  setClipboardData:o=>o.success&&o.success(),showLoading(){},hideLoading(){},pageScrollTo(){},navigateTo(){},navigateBack(){},reLaunch(){},setNavigationBarTitle(){},previewImage(){},
@@ -120,10 +123,15 @@ async function main(){
  assert.equal(jp.data.drafts.length,1,'待核对保留')
  jp.cancel(); assert.equal(jp.data.drafts.length,0,'取消清空草稿不写库')
  assert.equal(store.records.length,1)
- // 批量部分失败：第二张写失败，整批不提交、已创建副本清理
+ // D-42b 批量部分失败统一口径：好图正常保存、坏图保留草稿重试（不再整批回滚）
  jp.updateDrafts([draft('2026-12-02',true,'ok2'),draft('2026-12-02',true,'bad')],[])
  await jp.save()
- assert.equal(store.records.length,1,'部分失败不重复/不半提交')
+ assert.equal(store.records.length,2,'好图正常保存')
+ assert.deepEqual(jp.data.drafts.map(d=>d.path),['bad'],'坏图保留草稿')
+ P.savePixels=async path=>'/test/photos/'+path+'.jpg'
+ await jp.save()
+ assert.equal(store.records.length,3,'重试补齐坏图且不重复好图')
+ assert.equal(jp.data.drafts.length,0)
  // 06 备份恢复隔离模拟（仅测试）
  const BK=require('../miniprogram/utils/backup')
  const JPG='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q=='

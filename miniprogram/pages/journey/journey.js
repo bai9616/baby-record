@@ -193,16 +193,16 @@ Page({
     const callbacks={
       success:async res=>{
         if(!alive())return // 已切预览/取消/卸载/被新一批取代：迟到回调直接丢弃
-        const rejected={unsupported:0,unreadable:0}
+        const rejected={unsupported:0,unreadable:0,corrupt:0}
         wx.showLoading({title:'读取拍摄日期',mask:true})
         try{
           const seen=new Set(S.load().records.map(r=>r.photoHash).filter(Boolean)),drafts=[],reports=[]
           for(const f of res.tempFiles){
-            if(source==='file'){
-              const issue=await P.checkFile(f)
-              if(!alive())return
-              if(issue){rejected[issue]++;continue}
-            }
+            // D-41/D-42a 三入口统一内容与解码检查：伪装/截断/解码失败不进草稿，
+            // 坏图只跳过自身，同批好图继续导入（D-45 代次守卫保留）
+            const issue=await P.checkFile(f)
+            if(!alive())return
+            if(issue){rejected[issue]++;continue}
             const item=await P.inspect({...f,tempFilePath:f.tempFilePath||f.path},S.todayStr(),
               source==='chat'?'聊天图片':source==='file'?'聊天文件':'相册或拍照')
             if(!alive())return
@@ -222,6 +222,7 @@ Page({
         wx.hideLoading()
         const reasons=[]
         if(rejected.unsupported)reasons.push(rejected.unsupported+' 个文件未识别为支持的图片。支持 JPEG、PNG、HEIC、HEIF、WebP。')
+        if(rejected.corrupt)reasons.push(rejected.corrupt+' 个文件图片已损坏或不完整，已跳过，请换原图重试。')
         if(rejected.unreadable)reasons.push(rejected.unreadable+' 个文件无法读取，请先在微信聊天里打开文件并下载完整后重试。')
         if(reasons.length)wx.showModal({title:'已跳过部分文件',content:reasons.join('\n'),showCancel:false})
 
@@ -328,34 +329,78 @@ Page({
     this.busy=true
     const gen=(this.importGen=(this.importGen||0)+1) // D-45 保存同样受代次约束
     const alive=()=>gen===this.importGen&&!this.data.family
-    const created=[],db=S.load(),dates=new Set()
+    // R-010-D 照片处理是异步的：处理期间绝不持有旧库整表保存。先逐张处理图片、
+    // 收集按记录 ID 的增量变更，全部处理完再重新读取最新库提交增量，
+    // 保护期间并发新增/修改/删除的数据（旧版在此丢失并发新增的 90mL 喂奶）。
+    // D-42b 逐张隔离：一张失败只留该张草稿，好图照常入库，重试不重复。
+    const changes=[],failed=[],created=[],dates=new Set()
+    const editFields=['ts','photoDate','photoTime','place','gps','family','story']
+    const fingerprint=r=>r?JSON.stringify(editFields.map(k=>r[k]??null)):''
+    const baseDb=S.load() // 仅取编辑对象指纹，不作提交底本
     wx.showLoading({title:'保存到本机',mask:true})
-    try{
-      for(const p of selected){
+    for(const p of selected){
+      let photoPath=''
+      try{
         if(!p.date||p.date>S.todayStr())throw Error('date')
         const ts=new Date(p.date+'T'+(p.time||'00:00')+':00').getTime()
-        let r=db.records.find(r=>r.id===p.id)
-        if(!p.id){
-          const id=S.uid(),photoPath=await P.savePixels(p.path,id)
+        const fields={photoDate:p.date,photoTime:p.time,place:(p.place||'').trim(),
+          gps:p.keep?p.gps:'',family:p.shared,story:(p.story||'').trim()}
+        if(p.id){
+          const base=baseDb.records.find(r=>r.id===p.id)
+          if(!base)throw Error('missing')
+          if(base.type==='photo')fields.ts=ts
+          changes.push({kind:'edit',id:p.id,fields,base:fingerprint(base),draft:p})
+        }else{
+          const id=S.uid();photoPath=await P.savePixels(p.path,id)
           created.push(photoPath)
-          if(!alive())throw Error('stale') // 已切预览/取消/卸载：不提交，清理本次副本
-          r={id,photoPath,photoId:id,type:'photo',photoHash:p.hash};db.records.push(r)
+          if(!alive()){ // 已切预览/取消/卸载：不提交，清理本次全部副本，静默失效
+            created.forEach(x=>S.deletePhotoFile(x))
+            wx.hideLoading();if(gen===this.importGen)this.busy=false
+            return
+          }
+          changes.push({kind:'new',draft:p,record:{id,photoPath,photoId:id,type:'photo',
+            photoHash:p.hash,ts,...fields}})
         }
-        if(r.type==='photo')r.ts=ts
-        Object.assign(r,{photoDate:p.date,photoTime:p.time,place:p.place.trim(),gps:p.keep?p.gps:'',family:p.shared,story:p.story.trim()})
         dates.add(p.date)
+      }catch(e){
+        if(photoPath){created.splice(created.indexOf(photoPath),1);S.deletePhotoFile(photoPath)}
+        failed.push(p)
       }
-      if(!alive())throw Error('stale')
-      S.save(db)
-    }catch(e){
-      created.forEach(S.deletePhotoFile)
-      wx.hideLoading();if(gen===this.importGen)this.busy=false
-      if(e.message==='stale')return // 迟到保存静默失效，不提示、不写草稿
-      return tip(e.message==='date'?'请核对照片日期':'保存失败，请检查空间或改选 JPEG')
     }
-    wx.hideLoading();if(gen===this.importGen)this.busy=false;this.updateDrafts(pending,[])
+    if(!alive()){created.forEach(x=>S.deletePhotoFile(x));wx.hideLoading();if(gen===this.importGen)this.busy=false;return}
+    // 提交：重新读取最新库，按 ID 应用增量；编辑对象被并发删除不复活、
+    // 被并发修改不覆盖（该张留草稿重试），并发新增/删除其他记录原样保留。
+    let saved=0
+    if(changes.length){
+      const db=S.load(),applied=[]
+      for(const c of changes){
+        if(c.kind==='new'){
+          if(!db.records.some(r=>r.id===c.record.id))db.records.push(c.record)
+          applied.push(c)
+        }else{
+          const cur=db.records.find(r=>r.id===c.id)
+          if(!cur||fingerprint(cur)!==c.base){failed.push(c.draft);continue}
+          Object.assign(cur,c.fields);applied.push(c)
+        }
+      }
+      if(applied.length){
+        try{S.save(db);saved=applied.length}
+        catch(e){
+          // 写库失败：本次新写副本全清理，全部草稿保留可重试，不提示成功
+          created.forEach(x=>S.deletePhotoFile(x))
+          wx.hideLoading();if(gen===this.importGen)this.busy=false
+          this.updateDrafts(pending.concat(selected),[])
+          return tip('保存失败，请检查空间后重试')
+        }
+      }
+    }
+    wx.hideLoading();if(gen===this.importGen)this.busy=false
+    const remain=pending.concat(failed)
+    this.updateDrafts(remain,[])
     this.setData({limit:30});this.draw()
-    if(pending.length)wx.pageScrollTo({scrollTop:0,duration:0})
-    tip('已归入 '+dates.size+' 天'+(pending.length?'，还有 '+pending.length+' 张待核对':''))
+    if(remain.length)wx.pageScrollTo({scrollTop:0,duration:0})
+    if(saved&&failed.length)tip('已保存 '+saved+' 张，'+failed.length+' 张保存失败保留草稿，可重试')
+    else if(saved)tip('已归入 '+dates.size+' 天'+(pending.length?'，还有 '+pending.length+' 张待核对':''))
+    else tip('保存失败，请检查空间或改选 JPEG')
   }
 })

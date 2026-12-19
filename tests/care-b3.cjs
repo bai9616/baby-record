@@ -218,7 +218,7 @@ async function main() {
   assert.equal(store.records.length, 1, '79 主数据保留')
   assert.deepEqual(extra['baby-record-pending-cleanup-v1'], [{ path: '/test/photos/a.jpg' }], '79 清理队列保留')
   assert.deepEqual(extra['unknown-key-xyz'], { keep: 1 }, '79 未知键保持原样')
-  assert.ok(toasts.every(t => t.includes('没有可清除的缓存')), '79 白名单为空明确提示无缓存，不误报已清除')
+  assert.ok(toasts.every(t => t.includes('暂无可清除的缓存')), '79 白名单为空明确提示无缓存，不误报已清除')
   assert.equal(relaunches, 0, '79 无缓存不重启')
   assert.equal(sp.clearingCache, false, '79 无缓存后标记释放可再点')
   ok(79)
@@ -395,6 +395,19 @@ async function main() {
   assert.equal(L.applySave(box2, retryItem, false), true, '98 切回今天重试仍按原日期保存')
   assert.equal(L.summarize(box2.items, 'today').ml, 90, '97/98 今日合计不变')
   assert.equal(L.summarize(box2.items, 'history').ml, 90, '98 重试落历史日')
+  // 98 R-029-P 每次独立失败独立重试 ID，同一次重试幂等；跨日期连续失败互不吞
+  const failA = L.makeRetryItem('history'), failB = L.makeRetryItem('today'), failC = L.makeRetryItem('history')
+  assert.notEqual(failA.id, failB.id, '98 独立失败 ID 不同')
+  assert.notEqual(failA.id, failC.id, '98 同日再次独立失败 ID 也不同')
+  const box3 = { items: [], savedIds: new Set() }
+  assert.equal(L.applySave(box3, failA, true), false)
+  assert.equal(L.applySave(box3, failA, false), true, '98 同一次重试成功')
+  assert.equal(L.applySave(box3, failA, false), false, '98 同一次重试幂等不重复')
+  assert.equal(L.applySave(box3, failB, true), false)
+  assert.equal(L.applySave(box3, failB, false), true, '98 跨日期第二次失败可独立保存')
+  assert.equal(L.applySave(box3, failC, false), true, '98 第三次独立失败可保存')
+  assert.equal(L.summarize(box3.items, 'history').ml, 180)
+  assert.equal(L.summarize(box3.items, 'today').ml, 90)
   const detail = [{ type: 'feed', ml: 90, day: 'today' }, { type: 'feed', ml: 120, day: 'today' },
     { type: 'diaper', day: 'today' }, { type: 'sleep', minutes: 60, day: 'today' },
     { type: 'feed', ml: 999, day: 'history' }]

@@ -84,8 +84,10 @@ function elapsedText(lastTs, nowTs) {
   return Math.floor(min / 60) + ' 小时' + (min % 60 ? ' ' + (min % 60) + ' 分钟' : '') + '前';
 }
 function realtimeSleepAllowed(day) { return day === 'today'; } // R-029-P 补录(历史)日禁用实时睡眠开始/结束
-function makeRetryItem(day) { // R-029-P 失败项保留原日期，重试时不随当前所选日漂移
-  return { id: 'retry1', type: 'feed', ml: 90, day: day, ts: Date.now(), label: '奶粉 90 mL（重试）' };
+let retrySeq = 0;
+function makeRetryItem(day) { // R-029-P 失败项保留原日期；每次独立失败生成独立重试 ID，
+  // 同一次失败的重试复用同一 item（同一 ID）保持幂等，不重复计数
+  return { id: 'retry' + (++retrySeq), type: 'feed', ml: 90, day: day, ts: Date.now(), label: '奶粉 90 mL（重试）' };
 }
 function applySave(box, item, shouldFail) {
   if (shouldFail) return false;              // 失败不计数，输入保留待重试

@@ -77,7 +77,7 @@ Page({
       const targets = (info.keys || []).filter(k => list.includes(k));
       if (!targets.length) {
         this.clearingCache = false;
-        wx.showToast({ title: "没有可清除的缓存，记录和照片保留", icon: "none" });
+        wx.showToast({ title: "暂无可清除的缓存，记录和照片保留", icon: "none" });
         return;
       }
       targets.forEach(k => wx.removeStorageSync(k));
@@ -180,19 +180,32 @@ Page({
           (BK.photoRefs(cur).length ? "和 " + BK.photoRefs(cur).length + " 张照片" : "") +
           "，换成备份里的 " + v.db.records.length + " 条记录" +
           (v.photos === null ? "（轻备份不含照片）" : "和 " + v.photoCount + " 张照片") + "。覆盖后不能撤销。";
+        // R-010-D 风险排查：覆盖恢复确认期间数据若被并发改动，范围说明已失效，
+        // 须中止并重新确认；恢复写入期间再变，commit 前同样拦截，绝不静默覆盖新数据。
+        const fingerprint = d => d.records.length + "|" + d.records.map(r => r.id).join(",");
+        const beforeRestore = fingerprint(cur);
         const go = await new Promise(resolve => wx.showModal({
           title: "导入会覆盖现有记录，确定？", content: scope,
           confirmText: "覆盖恢复", cancelText: "取消",
           success: r => resolve(r.confirm), fail: () => resolve(false)
         }));
         if (!go) return; // 取消：原数据原样保留
+        if (fingerprint(S.load()) !== beforeRestore) {
+          wx.showModal({ title: "数据已变化，已取消恢复",
+            content: "确认期间本机记录有新增或删除，为避免覆盖新数据已取消，请重新导入确认。",
+            showCancel: false });
+          return;
+        }
         try {
           const out = await BK.restoreBackup(parsed, {
             uid: S.uid,
             writePhoto: S.writePhotoBase64,
             // R-020-01 临时文件逐张用 wx.getImageInfo 实际解码，失败/超时不提交、保留原库
             decodeImage: BK.wxImageDecoder(wx),
-            commit: db => wx.setStorageSync(S.KEY, db),
+            commit: db => {
+              if (fingerprint(S.load()) !== beforeRestore) throw new Error("恢复期间数据已变化，已取消覆盖");
+              wx.setStorageSync(S.KEY, db);
+            },
             cleanup: p => S.deletePhotoFile(p)
           });
           this.onShow();

@@ -231,6 +231,13 @@ Page({
         try {
           const saved = await S.savePhotoFile(d.tempPhoto);
           r.photoId = saved.photoId; r.photoPath = saved.photoPath;
+          // R-010-D 同类风险：照片保存 await 期间可能有并发写入，
+          // 提交前重读最新库再增量 push，绝不拿 await 前的旧 db 整表覆盖。
+          const fresh = S.load(); fresh.records.push(r);
+          try { S.save(fresh); } catch (e2) {
+            wx.showToast({ title: "保存失败，输入已保留，请重试", icon: "none" }); return;
+          }
+          wx.navigateBack(); return;
         } catch (e) { wx.showToast({ title: "照片保存失败，只存文字", icon: "none" }); }
       }
     }
