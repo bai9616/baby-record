@@ -58,17 +58,18 @@ tl.toggleSleep();assert(data.sleepingStart)
 data.sleepingStart=Date.now()-3600e3;tl.toggleSleep()
 assert.equal(data.sleepingStart,null)
 assert(data.records.some(r=>r.type==='sleep'&&r.startTs&&r.minutes>=59))
+;(async()=>{
 require('../miniprogram/pages/record/record');const rp=page
 rp.onLoad({type:'sleep'})
 Object.assign(rp.data,{startDate:'2026-12-18',startTime:'22:00',endDate:'2026-12-19',endTime:'06:00',note:''})
 rp.sleepDur();assert.equal(rp.data.sleepText,'睡了 8 小时')
 const before=data.records.length
-rp.submit();assert.equal(data.records.length,before+1)
+await rp.submit();assert.equal(data.records.length,before+1)
 Object.assign(rp.data,{editId:'',startDate:'2026-12-19',startTime:'10:00',endDate:'2026-12-19',endTime:'09:00'})
-rp.submit();assert.equal(data.records.length,before+1) // 结束早于开始不保存
+await rp.submit();assert.equal(data.records.length,before+1) // 结束早于开始不保存
 rp.onLoad({type:'sleep',id:'old1'})
 assert.equal(rp.data.startTime,'11:30') // 旧记录以终点往前推
-Object.assign(rp.data,{endTime:'14:00'});rp.submit()
+Object.assign(rp.data,{endTime:'14:00'});await rp.submit()
 const old=data.records.find(r=>r.id==='old1')
 assert.equal(old.minutes,150);assert(old.startTs&&old.endTs)
 
@@ -78,3 +79,4 @@ sp.clearCache();assert(data.records.length>0)
 sp.clearAll();assert.equal(data,undefined)
 assert(modals.some(m=>/条记录/.test(m.content||'')))
 console.log('PASS batch: sleep split/old-compat/timer/edit, todos/suggestions, feedback text, clear cache/all')
+})().catch(e=>{console.error(e);process.exit(1)})

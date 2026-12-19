@@ -40,6 +40,7 @@ Page({
     return this.dateInStation("date", d.date, db);
   },
   onLoad(q) {
+    this.sleepSaving = false;
     const db = S.load();
     const now = new Date();
     const day = q.day || S.todayStr();
@@ -133,6 +134,10 @@ Page({
     } catch(e){ this.feedSaved=false; wx.showToast({title:e.message||'保存失败',icon:'none'}); }
   },
   async submit() {
+    try { return await this.submitInner(); }
+    catch (e) { wx.showToast({title:'保存失败，输入已保留，请重试',icon:'none'}); }
+  },
+  async submitInner() {
     const d0 = this.data;
     // R-029-01 最终保存按浏览站点重算范围硬拦站外日期（含喂奶/胎动/睡眠各分支之前）。
     // 独立记录入口（无 stop）不限站点；未来疫苗预约走疫苗页，不在此处。

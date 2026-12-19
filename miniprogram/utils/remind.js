@@ -29,6 +29,15 @@ function dayOfDate(d) {
 return d.getFullYear() + "-" + S.pad(d.getMonth() + 1) + "-" + S.pad(d.getDate());
 }
 
+// 每月锚点：按出生日原始锚点逐月算，目标月无该日取月末，下月恢复锚点日
+// （1/31 出生：2/28 或 2/29、3/31；跨年同理）。addMonths 本身即月末钳制。
+function monthlyDue(birth, today) {
+if (!birth || !today || today <= birth) return false;
+const b = new Date(birth + "T00:00:00"), t = new Date(today + "T00:00:00");
+const months = (t.getFullYear() - b.getFullYear()) * 12 + (t.getMonth() - b.getMonth());
+if (months < 1) return false;
+return dayOfDate(S.addMonths(birth, months)) === today;
+}
 // 婴儿期月龄建议模板（需求记录附录）：建议不是医嘱，每条可关（db.suggestionOff）。
 // 只在婴儿期（出生后 12 个月内）出现；其他阶段建议后续收集再加。
 function suggestions(db, today) {
@@ -44,7 +53,7 @@ if (days >= 183 && days < 274) add("food", "辅食 1–2 次/天", "");
 if (days >= 274) add("food", "辅食 2–3 次/天", "");
 if (days >= 183) add("teeth", "清洁牙齿（纱布/指套牙刷，早晚）", "");
 add("safe-sleep", "安全睡眠：仰睡、床面无松软物品", "21:00");
-if (today.slice(8) === birth.slice(8)) add("monthly", "每月成长照 + 记身高体重", "");
+if (monthlyDue(birth, today)) add("monthly", "每月成长照 + 记身高体重", "");
 // 儿保：节点在 3 天内（含已到日子未记）
 for (const [id, months, name] of S.CHECKUP_NODES) {
 if (db.checkupsDone[id] && db.checkupsDone[id].date) continue;
@@ -77,4 +86,4 @@ return "" + (text || "").trim()
 + "\n页面：" + pageName + " · 版本 " + S.VERSION + " · " + stamp;
 }
 
-module.exports = { requestSubscribe, suggestions, todayTodos, feedbackText, ageDays};
+module.exports = { requestSubscribe, suggestions, todayTodos, feedbackText, ageDays, monthlyDue};

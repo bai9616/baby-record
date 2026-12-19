@@ -61,10 +61,14 @@ Page({
     finally{this.backupBusy=false;}
   },
   clearCache() {
-    // 只清临时状态：除主数据外的本地存储键全删，记录/照片/阶段保留，相当于重启
+    // 79 只清已知缓存白名单：主数据、待清理队列与未知键一律保留（本机目前无其他缓存键，
+    // 新增临时缓存键时登记到 CACHE_KEYS 才会被清）；80 重复点击不重复启动/提示。
+    if (this.clearingCache) return;
+    this.clearingCache = true;
+    const CACHE_KEYS = [];
     try {
       const info = wx.getStorageInfoSync();
-      (info.keys || []).forEach(k => { if (k !== S.KEY && k !== C.KEY) wx.removeStorageSync(k); }); // 待清理队列保留，清缓存后仍可重试
+      (info.keys || []).forEach(k => { if (CACHE_KEYS.includes(k)) wx.removeStorageSync(k); });
     } catch (e) {}
     wx.showToast({ title: "缓存已清除", icon: "none" });
     wx.reLaunch({ url: "/pages/journey/journey" });

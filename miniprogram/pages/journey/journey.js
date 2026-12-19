@@ -119,7 +119,7 @@ Page({
     // R-029-01（第二次整改）把浏览站点（非持久当前站）传给表单，表单内改日期/保存都按该站重算拦截
     wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+day+'&stop='+this.data.stop})
   },
-  goSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
+  goSettings(){this.keepBrowse=true;wx.navigateTo({url:'/pages/settings/settings'})}, // 78 返回保留回看站/选中日
   toggleDay(e){
     const d=e.currentTarget.dataset.date, openDays={...(this.data.openDays||{})}
     openDays[d]=!openDays[d]; this.setData({openDays}); this.draw()
@@ -131,7 +131,8 @@ Page({
     const text=(this.data.feedbackText||'').trim()
     if(!text)return tip('写一句话再复制')
     wx.setClipboardData({data:M.feedbackText('时光页',text),
-      success:()=>{this.setData({feedback:false});tip('已复制，粘贴发微信就行')}})
+      success:()=>{this.setData({feedback:false});tip('已复制，粘贴发微信就行')},
+      fail:()=>tip('复制失败，请重试')}) // 76 失败不误报，弹窗与文本保留可重试
   },
   switchRole(){
     const family=!this.data.family

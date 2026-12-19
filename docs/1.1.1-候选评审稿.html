@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小陶罐 1.1.1 候选评审稿（虚构数据）</title>
+<style>body{font-family:sans-serif;background:#FFF8EF;color:#4A302B;margin:0;padding:20px;max-width:480px;margin:auto}
+.card{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 8px rgba(74,48,43,.08)}
+button{background:#FF9870;color:#4A302B;border:0;border-radius:999px;padding:12px 18px;font-size:16px;margin:4px}
+button.sub{background:#FFE7DC;color:#A44230}.muted{color:#795E56}input{padding:10px;border:1px solid #e8d5c8;border-radius:10px}</style></head>
+<body><h2>今日汇总（虚构）</h2>
+<div class="card" id="summary">奶量 0 ml · 尿布 0 次 · 睡眠 0 分钟</div>
+<div class="card"><h3>常用奶量快捷登记</h3>
+<button onclick="feed(90)">90ml</button><button onclick="feed(120)">120ml</button><button onclick="feed(150)">150ml</button>
+<button class="sub" onclick="undo()">误触取消</button></div>
+<div class="card"><h3>尿布快捷登记</h3>
+<button onclick="diaper('尿')">尿</button><button onclick="diaper('便')">便</button><button class="sub" onclick="undo()">误触取消</button></div>
+<div class="card"><h3>补录日期</h3><input type="date" id="day"><span class="muted"> 选历史日后快捷登记落到该日（评审演示）</span></div>
+<div class="card" id="empty">无记录状态：今天还没有记录，点上面快捷按钮记第一条。</div>
+<div class="card"><h3>记录（仅本页演示，不写存储）</h3><ul id="list"></ul></div>
+<script>
+let ml=0,diapers=0,log=[];
+function render(){document.getElementById('summary').textContent='奶量 '+ml+' ml · 尿布 '+diapers+' 次 · 睡眠 0 分钟';
+document.getElementById('empty').style.display=log.length?'none':'block';
+document.getElementById('list').innerHTML=log.map(x=>'<li>'+x+'</li>').join('')}
+function day(){return document.getElementById('day').value||'今天'}
+function feed(v){ml+=v;log.push(day()+' 奶粉 '+v+'ml');render()}
+function diaper(k){diapers++;log.push(day()+' 尿布·'+k);render()}
+function undo(){const last=log.pop();if(!last)return;if(last.includes('奶粉'))ml-=parseInt(last.match(/(\d+)ml/)[1]);if(last.includes('尿布'))diapers--;render()}
+render();
+</script></body></html>
