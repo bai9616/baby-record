@@ -208,6 +208,97 @@ async function main() {
     const textPx = 5 * 28 * w / 750
     assert.ok(btnPx >= textPx, w + 'px 导入按钮截字')
   }
-  console.log('v108 ok: R-020 R-021 R-028 R-029 R-030')
+  // ---------- 整改 R-020-01 截断正文（文件头正确）不得提交恢复 ----------
+  const metaJpg = fs.readFileSync(path.join(__dirname, 'metadata.jpg'))
+  const trunc = 'data:image/jpeg;base64,' + metaJpg.subarray(0, 18).toString('base64')
+  assert.equal(BK.isValidDataUrl(trunc), false) // 只剩文件头
+  const half = 'data:image/jpeg;base64,' + metaJpg.subarray(0, Math.floor(metaJpg.length / 2)).toString('base64')
+  assert.equal(BK.isValidDataUrl(half), false) // 正文截断、无 EOI
+  assert.equal(BK.isValidDataUrl('data:image/jpeg;base64,' + metaJpg.toString('base64')), true)
+  const truncBackup = copy(good); truncBackup.photos.p1 = trunc
+  committed = null; written = []; cleaned = []
+  await assert.rejects(BK.restoreBackup(truncBackup, deps()), /缺失或损坏/)
+  assert.equal(committed, null) // commit 未调用
+  assert.equal(written.length, 0)
+
+  // ---------- 整改 R-020-02 无 atob/Buffer 也能解码校验 ----------
+  const savedAtob = global.atob, savedBuffer = global.Buffer
+  global.atob = undefined; global.Buffer = undefined
+  try {
+    assert.equal(BK.isValidDataUrl(JPG), true)
+    assert.equal(BK.isValidDataUrl(trunc), false)
+    assert.ok(BK.decodeBase64('/9j/')[0] === 0xff)
+  } finally { global.atob = savedAtob; global.Buffer = savedBuffer }
+
+  // ---------- 整改 R-029-01 历史范围与今天取交集 ----------
+  const today = S.todayStr()
+  store = { baby: { name: '', birth: '2026-11-01' }, stage: 'born', stop: 3, records: [] }
+  journey.data.drafts = []; journey.data.reports = []
+  journey.onShow() // 婴儿期，截止 2027-11-01 在未来
+  assert.equal(journey.data.rangeTo, today) // 补录上限钳到今天
+  assert.equal(journey.data.canAdd, true)
+  journey.pickDay({ detail: { value: '2999-01-01' } }) // 未来日被拒
+  assert.notEqual(journey.data.selectedDay, '2999-01-01')
+  journey.visit(5) // 学龄前还没到：空区间
+  assert.equal(journey.data.canAdd, false)
+  navUrl = ''
+  journey.add({ currentTarget: { dataset: { k: 'sleep' } } })
+  assert.equal(navUrl, '') // 禁用实际补录
+  journey.add({ currentTarget: { dataset: { k: 'vaccine' } } })
+  assert.ok(navUrl.includes('/pages/vaccine/')) // 未来疫苗计划另行保留
+  journey.visit(1) // 回看孕期：今天不在本站，未选日期直接记被拦
+  journey.setData({ selectedDay: '' })
+  navUrl = ''
+  journey.add({ currentTarget: { dataset: { k: 'kick' } } })
+  assert.equal(navUrl, '')
+  journey.pickDay({ detail: { value: '2026-09-01' } }) // 孕期内合法日期
+  journey.add({ currentTarget: { dataset: { k: 'kick' } } })
+  assert.ok(navUrl.includes('day=2026-09-01'))
+
+  // ---------- 整改 R-029-02 胎动历史日落库、未来睡眠被拦 ----------
+  store = { baby: { name: '', birth: '' }, stage: 'preg', stop: 1, records: [] }
+  delete require.cache[require.resolve('../miniprogram/pages/record/record.js')]
+  require('../miniprogram/pages/record/record.js')
+  const record = pages.current
+  record.onLoad({ type: 'kick', day: '2026-09-01' })
+  record.setData({ kickCount: 7 })
+  await record.submit()
+  assert.equal(store.records.length, 1)
+  assert.equal(R.dayOf(store.records[0].ts), '2026-09-01') // 落所选日
+  assert.ok(!store.records.some(x => R.dayOf(x.ts) === today)) // 今日无新增
+  record.onLoad({ type: 'sleep', day: '2030-12-22' })
+  await record.submit()
+  assert.equal(store.records.length, 1) // 未来睡眠未提交
+
+  // ---------- 整改 R-021-01 unlink 失败提示未清理并可重试 ----------
+  store = { baby: { name: '', birth: '2026-10-12' }, stage: 'born', stop: 3, records: [
+    { id: 'ph9', type: 'photo', ts: ts('2026-12-01', '10:00'), photoId: 'p9', photoPath: '/p/p9.jpg', family: true }
+  ] }
+  let unlinkFail = true
+  const realFSM = global.wx.getFileSystemManager
+  global.wx.getFileSystemManager = () => ({ mkdirSync() {},
+    unlink(o) { if (unlinkFail) o.fail && o.fail({}); else o.success && o.success() } })
+  // store.js 在加载时已绑定 FSM，改走 S.deletePhotoFile 注入验证 journey 逻辑
+  const realDel = S.deletePhotoFile
+  let delCalls = 0
+  S.deletePhotoFile = async () => { delCalls++; return !unlinkFail }
+  journey.data.drafts = [{ id: 'ph9', path: '/p/p9.jpg', date: '2026-12-01', ready: true }]
+  journey.data.reports = []
+  modals = []
+  journey.deletePhoto()
+  await new Promise(r => setTimeout(r, 10))
+  assert.equal(store.records.length, 0) // 记录已删
+  assert.equal(journey.data.pendingCleanup, '/p/p9.jpg') // 保留可重试信息
+  assert.ok(modals.some(m => m.title.includes('副本未清理')))
+  unlinkFail = false
+  await journey.retryCleanup()
+  assert.equal(journey.data.pendingCleanup, '')
+  assert.ok(delCalls >= 2)
+  S.deletePhotoFile = realDel
+  global.wx.getFileSystemManager = realFSM
+  // 家人预览界面隐藏编辑入口（selDetail 与卡片两处都带 !family）
+  assert.ok((jw.match(/wx:if="\{\{!family\}\}"/g) || []).length >= 2)
+
+  console.log('v108 ok: R-020 R-021 R-028 R-029 R-030 + 整改 R-020-01/02 R-029-01/02 R-021-01')
 }
 main().catch(e => { console.error(e); process.exit(1) })

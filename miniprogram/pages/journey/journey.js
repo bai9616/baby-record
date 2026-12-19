@@ -51,10 +51,11 @@ Page({
     const selGroup=sel?groups[sel]:null
     const selDetail=sel?{date:sel,age:R.age(sel,db.baby.birth),
       pics:selGroup?selGroup.pics:[],logs:selGroup?selGroup.logs:[],plans:selGroup?selGroup.plans:[]}:null
-    const [rf,rt]=range(db,stop)
+    // R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（如未来阶段）禁用实际补录
+    const hist=this.histRange(db,stop)
     this.setData({todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,more:dates.length>limit,birth:db.baby.birth,
       empty:!cards.length,stageName:R.labels[stop]||'',selDetail,
-      rangeFrom:rf&&rf>'0000-01-01'?rf:'',rangeTo:rt&&rt<'9999-12-31'?rt:today,
+      rangeFrom:hist?hist[0]:'',rangeTo:hist?hist[1]:today,canAdd:!!hist,
       browsing:stop!==this.data.current})
   },
   station(e){
@@ -83,18 +84,41 @@ Page({
     this.draw();wx.pageScrollTo({scrollTop:0,duration:200})
   },
   makeCurrent(){this.setCurrent(this.data.stop);tip('已设为当前阶段')},
+  // R-029-01 历史范围：阶段起止与今天取交集，空区间返回 null
+  histRange(db,stop){
+    const [from,to]=range(db,stop),today=S.todayStr()
+    const lo=from&&from>'0000-01-01'?from:'0000-01-01'
+    const hi=to&&to<today?to:today
+    return lo<=hi?[lo,hi]:null
+  },
   pickDay(e){
-    // R-029 在所浏览阶段内选任意日期（含无记录日），看当天详情
+    // R-029 在所浏览阶段内选任意日期（含无记录日），看当天详情；R-029-01 选择时校验不跨阶段、不进未来
     const d=e.detail.value
     if(!d)return
+    const hist=this.histRange(S.load(),this.data.stop)
+    if(!hist||d<hist[0]||d>hist[1])return tip('只能选这个阶段内、今天以前的日期')
     this.setData({selectedDay:d});this.draw()
   },
   clearDay(){this.setData({selectedDay:''});this.draw()},
   add(e){
     const k=e.currentTarget.dataset.k
-    const day=this.data.selectedDay||S.todayStr()
+    const today=S.todayStr()
+    // 疫苗是计划，未来日期另行保留，不受历史补录范围限制
+    if(k==='vaccine'){
+      const day=this.data.selectedDay||today
+      this.keepBrowse=true
+      getApp().activeDay=day;wx.navigateTo({url:'/pages/vaccine/vaccine?day='+day});return
+    }
+    // R-029-01 跳转时校验：空区间禁用；今天不在本站时必须先选合法日期
+    const hist=this.histRange(S.load(),this.data.stop)
+    if(!hist)return tip('这个阶段还没到，不能补录')
+    let day=this.data.selectedDay
+    if(!day){
+      if(today<hist[0]||today>hist[1])return tip('请先选一个日期再补录')
+      day=today
+    }
+    if(day<hist[0]||day>hist[1])return tip('只能补录这个阶段内、今天以前的日期')
     this.keepBrowse=true
-    if(k==='vaccine'){getApp().activeDay=day;wx.navigateTo({url:'/pages/vaccine/vaccine?day='+day});return}
     wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+day})
   },
   goSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
@@ -214,7 +238,7 @@ Page({
         if(!r.confirm)return // 取消：无变化
         wx.showModal({title:'真的删除？',content:'删完不能恢复（相册原件还在）。',
           confirmText:'删除',confirmColor:'#d93a2b',
-          success:r2=>{
+          success:async r2=>{
             if(!r2.confirm)return
             const db=S.load()
             const plan=R.planPhotoDelete(db,d.id)
@@ -222,10 +246,25 @@ Page({
             try{
               db.records=plan.records;S.save(db)
             }catch(e){return tip('删除失败，请重试')} // 保存失败可重试，草稿保留
-            if(plan.fileToDelete)S.deletePhotoFile(plan.fileToDelete)
-            this.updateDrafts([],[]);this.draw();tip('已删除')
+            this.updateDrafts([],[]);this.draw()
+            // R-021-01 等文件删除结果：失败不提示已删除，保留路径可重试（共用文件 plan 已排除）
+            if(plan.fileToDelete&&!(await S.deletePhotoFile(plan.fileToDelete))){
+              this.setData({pendingCleanup:plan.fileToDelete})
+              wx.showModal({title:'记录已删，副本未清理',content:'照片文件没删掉，点重试再清理一次。',
+                confirmText:'重试清理',cancelText:'稍后',
+                success:r3=>{if(r3.confirm)this.retryCleanup()}})
+              return
+            }
+            tip('已删除')
           }})
       }})
+  },
+  // R-021-01 清理失败的副本重试入口
+  async retryCleanup(){
+    const p=this.data.pendingCleanup
+    if(!p)return
+    if(await S.deletePhotoFile(p)){this.setData({pendingCleanup:''});tip('副本已清理')}
+    else tip('副本仍未清理，可稍后再试')
   },
   async save(){
     if(this.busy||this.data.family)return

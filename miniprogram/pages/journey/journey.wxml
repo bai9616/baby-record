@@ -88,12 +88,14 @@
       <view wx:for="{{selDetail.pics}}" wx:key="id" class="frame">
         <image class="picture" lazy-load mode="widthFix" src="{{item.path}}" bindtap="preview" data-path="{{item.path}}"/>
         <view class="story" wx:if="{{item.story}}">{{item.story}}</view>
-        <view class="row sub"><text>{{item.time}} {{item.place}} · {{item.shared?'家人可见':'仅自己'}}</text>
+        <view class="row sub" wx:if="{{!family}}"><text>{{item.time}} {{item.place}} · {{item.shared?'家人可见':'仅自己'}}</text>
           <text class="link" data-id="{{item.id}}" bindtap="edit">编辑</text></view>
       </view>
       <view wx:for="{{selDetail.logs}}" wx:key="index" class="log">{{item}}</view>
       <view class="sub" wx:if="{{!selDetail.pics.length && !selDetail.logs.length && !selDetail.plans.length}}">这一天还没有记录，用上面的按钮补录，默认记到这一天。</view>
     </view>
+    <view wx:if="{{!family && !canAdd}}" class="sub">这个阶段还没到，暂时不能补录（疫苗计划可看未来安排）。</view>
+    <view wx:if="{{!family && pendingCleanup}}" class="sub">有一张照片副本未清理。<text class="link" bindtap="retryCleanup">重试清理</text></view>
     <view wx:if="{{!family && actions.length}}" class="actions">
       <view wx:for="{{actions}}" wx:key="k" bindtap="add" data-k="{{item.k}}">{{item.title}}</view>
     </view>

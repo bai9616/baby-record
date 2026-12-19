@@ -33,22 +33,91 @@ async function buildFullBackup(db, readPhoto) {
   return { payload, expected, ok, failed };
 }
 
+// R-020-02 纯 JS base64 解码，不依赖 atob/Buffer（微信小程序环境不保证有）。
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+function decodeBase64(b64) {
+  if (typeof b64 !== "string" || b64.length % 4 === 1) return null;
+  const clean = b64.replace(/=+$/, "");
+  const out = new Uint8Array(Math.floor(clean.length * 3 / 4));
+  let acc = 0, bits = 0, n = 0;
+  for (let i = 0; i < clean.length; i++) {
+    const v = B64.indexOf(clean[i]);
+    if (v < 0) return null;
+    acc = (acc << 6) | v; bits += 6;
+    if (bits >= 8) { bits -= 8; out[n++] = (acc >> bits) & 0xff; }
+  }
+  return out.subarray(0, n);
+}
+
+// R-020-01 全部实际解码校验：走完整文件结构，截断正文（哪怕文件头正确）也判损坏。
+function isCompleteJpeg(b) {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return false;
+  let i = 2, sawSof = false, sawSos = false;
+  while (i < b.length) {
+    if (b[i] !== 0xff) return false;
+    let marker = b[i + 1];
+    while (marker === 0xff) { i++; marker = b[i + 1]; } // 填充字节
+    if (marker === 0xd9) return sawSof && sawSos && i + 2 === b.length; // EOI 必须在文件末尾
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue; } // 无长度段
+    if (i + 4 > b.length) return false;
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (len < 2 || i + 2 + len > b.length) return false; // 段被截断
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) sawSof = true;
+    i += 2 + len;
+    if (marker === 0xda) { // SOS 后是熵编码数据，扫到 EOI，FF00 为转义、FFD0-D7 为重启标记
+      sawSos = true;
+      while (i < b.length) {
+        if (b[i] !== 0xff) { i++; continue; }
+        const m2 = b[i + 1];
+        if (m2 === 0x00 || (m2 >= 0xd0 && m2 <= 0xd7)) { i += 2; continue; }
+        break;
+      }
+    }
+  }
+  return false; // 没走到 EOI：截断
+}
+function isCompletePng(b) {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (b.length < 8 || sig.some((v, i) => b[i] !== v)) return false;
+  let i = 8, sawIhdr = false, sawIdat = false;
+  while (i + 8 <= b.length) {
+    const len = (b[i] * 16777216) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
+    const type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+    if (i + 12 + len > b.length) return false; // 块被截断
+    if (!sawIhdr && type !== "IHDR") return false;
+    if (type === "IHDR") sawIhdr = true;
+    if (type === "IDAT") sawIdat = true;
+    i += 12 + len;
+    if (type === "IEND") return sawIhdr && sawIdat && i === b.length;
+  }
+  return false;
+}
+function isCompleteWebp(b) {
+  if (b.length < 20) return false;
+  const tag = (o, n) => String.fromCharCode(...b.subarray(o, o + n));
+  if (tag(0, 4) !== "RIFF" || tag(8, 4) !== "WEBP") return false;
+  const riffSize = b[4] | (b[5] << 8) | (b[6] << 16) | (b[7] * 16777216);
+  if (riffSize !== b.length - 8) return false; // 声明长度与实际不符：截断/损坏
+  let i = 12, sawImage = false;
+  while (i + 8 <= b.length) {
+    const type = tag(i, 4);
+    const len = b[i + 4] | (b[i + 5] << 8) | (b[i + 6] << 16) | (b[i + 7] * 16777216);
+    if (i + 8 + len > b.length) return false;
+    if (type === "VP8 " || type === "VP8L" || type === "VP8X") sawImage = true;
+    i += 8 + len + (len % 2);
+  }
+  return sawImage && i >= b.length;
+}
+
 function isValidDataUrl(s) {
   if (typeof s !== "string") return false;
   const m = s.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
   if (!m) return false;
-  const b64 = m[2];
-  if (b64.length < 16 || b64.length % 4 === 1) return false;
-  // 解码头部魔数，挡住截断/损坏内容
-  let head = "";
-  try {
-    const bin = typeof atob === "function" ? atob(b64.slice(0, 24)) : Buffer.from(b64.slice(0, 24), "base64").toString("binary");
-    head = bin;
-  } catch (e) { return false; }
-  const c = i => head.charCodeAt(i);
-  if (m[1] === "png") return c(0) === 0x89 && c(1) === 0x50 && c(2) === 0x4e && c(3) === 0x47;
-  if (m[1] === "webp") return head.slice(0, 4) === "RIFF" && head.slice(8, 12) === "WEBP";
-  return c(0) === 0xff && c(1) === 0xd8; // jpeg
+  const bytes = decodeBase64(m[2]);
+  if (!bytes || bytes.length < 16) return false;
+  if (m[1] === "png") return isCompletePng(bytes);
+  if (m[1] === "webp") return isCompleteWebp(bytes);
+  return isCompleteJpeg(bytes);
 }
 
 // 校验备份结构。返回 {db, photos|null, photoCount, missing:[recordId], warnings:[]}
@@ -95,6 +164,8 @@ async function restoreBackup(parsed, deps) {
       if (!r.photoId && !r.photoPath) continue;
       if (v.photos === null) { delete r.photoId; delete r.photoPath; delete r.photoHash; continue; }
       if (!idMap[r.photoId]) {
+        // R-020-01 写入前再对新文件做全部实际解码校验，损坏不写、不切换
+        if (!isValidDataUrl(v.photos[r.photoId])) throw new Error("备份照片损坏，已取消恢复，原数据未动");
         const newId = deps.uid();
         const path = await deps.writePhoto(newId, v.photos[r.photoId]);
         if (!path) throw new Error("照片写入失败");
@@ -113,4 +184,4 @@ async function restoreBackup(parsed, deps) {
   return { records: db.records.length, photos: written.length, warnings: v.warnings };
 }
 
-module.exports = { photoRefs, buildFullBackup, validateBackup, restoreBackup, isValidDataUrl };
+module.exports = { photoRefs, buildFullBackup, validateBackup, restoreBackup, isValidDataUrl, decodeBase64 };

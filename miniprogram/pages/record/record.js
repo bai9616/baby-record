@@ -82,6 +82,12 @@ Page({
     } catch(e){ this.feedSaved=false; wx.showToast({title:e.message||'保存失败',icon:'none'}); }
   },
   async submit() {
+    const d0 = this.data;
+    // R-029-02 保存时校验：不能记未来日期（睡眠起止同样）
+    if (d0.date && d0.date > S.todayStr()) { wx.showToast({title:'不能记未来日期',icon:'none'}); return; }
+    if (d0.type === 'sleep' && ((d0.startDate && d0.startDate > S.todayStr()) || (d0.endDate && d0.endDate > S.todayStr()))) {
+      wx.showToast({title:'睡眠不能记到未来',icon:'none'}); return;
+    }
     if(this.data.type==='feed'){this.saveFeed();return;}
     const db = S.load(); const d = this.data;
     const ts = new Date(d.date + "T" + d.time + ":00").getTime();
@@ -91,8 +97,11 @@ Page({
       S.save(db); wx.navigateBack(); return;
     }
     if (d.type === "kick") {
+      // R-029-02 历史补录用所选日期和录入时间落库，不写今天；今天实时数才记用时
+      const historical = d.date !== S.todayStr();
       const mins = Math.max(1, Math.round((Date.now() - this.kickStart) / 6e4));
-      db.records.push({ id: S.uid(), type: "kick", ts: Date.now(), count: d.kickCount, note: "用时约 " + mins + " 分钟" });
+      db.records.push({ id: S.uid(), type: "kick", ts, count: d.kickCount,
+        note: historical ? "补录" : "用时约 " + mins + " 分钟" });
       S.save(db); wx.navigateBack(); return;
     }
     const r = { id: S.uid(), type: d.type, ts, note: d.note || "" };

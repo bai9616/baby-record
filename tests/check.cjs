@@ -30,7 +30,8 @@ async function check(){
  assert.equal(page.data.stop,2)
  page.makeCurrent();assert.equal(data.stop,2) // 明确设为当前才持久化
  page.station(tap({i:3}));page.makeCurrent();assert.equal(data.stop,3)
- page.add(tap({k:'feed'}));assert(clicked.includes('type=feed&day='))
+ page.pickDay({detail:{value:'2026-10-01'}}) // R-029-01 今天不在婴儿期本站，先选合法日期
+ page.add(tap({k:'feed'}));assert(clicked.includes('type=feed&day=2026-10-01'))
  page.chat()
  await new Promise(ok=>setImmediate(ok))
  assert.equal(page.data.drafts[0].path,'chat.jpg')
