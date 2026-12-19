@@ -250,7 +250,7 @@ function scan(buffer,today,out,more) {
           out.raws[key]=String.fromCharCode(...bytes.subarray(base+u32(e[tag]),base+u32(e[tag])+19)).replace(/\0.*$/,'')
           if(out.pending)delete out.pending[key]
         }
-      }catch(_){if(more&&dirCross(u32(d[0x8769])))out.pendingExif=true;else if(!more){delete out.pendingExif;out.invalid=true}}
+      }catch(_){if(dirCross(u32(d[0x8769]))){out.pendingExif=true;if(!more)out.invalid=true}else delete out.pendingExif}
       if(d[0x8825])try {
         const g=dir(u32(d[0x8825]))
         const coord=k=>{
@@ -262,7 +262,21 @@ function scan(buffer,today,out,more) {
         const lat=coord(2),lng=coord(4)
         if(Math.abs(lat)<=90 && Math.abs(lng)<=180)out.gps=lat.toFixed(5)+', '+lng.toFixed(5)
       } catch (_) {}
-    } catch (_) {try{const le2=sig===0x49492a00,off=v.getUint32(base+4,le2);let cross;try{const c=v.getUint16(base+off,le2);cross=c<=512&&off+2+12*c>end-base}catch(__){cross=true}if(more&&cross)out.pendingTiff=true;else if(!more)delete out.pendingTiff}catch(__){}}
+    } catch (_) {try{const le2=sig===0x49492a00,off=v.getUint32(base+4,le2);let cross;try{const c=v.getUint16(base+off,le2);cross=c<=512&&off+2+12*c>end-base}catch(__){cross=true}if(cross)out.pendingTiff=true;else delete out.pendingTiff}catch(__){}}
+  }
+  // R-039-I：TIFF 签名贴在块尾、8 字节头部未完整时上面的循环（base+8<=end）
+  // 会整体漏掉该签名，EXIF 时区未知却按默认北京时间自动归档。可识别签名
+  // （含 3 字节签名头 II*/MM\0）但头部不全时记 pendingTiff：重叠扫描补全
+  // 后由目录解析成功（或确定非目录跨块）解除；读失败/到上限未补全时
+  // finalize 禁止 Z 时间默认时区自动归档。明确偏移/墙钟不受影响，
+  // 无签名普通照片不触发。
+  for(let remain=7;remain>=3;remain--){
+    const base=end-remain
+    if(base<0)continue
+    const head=String.fromCharCode(...bytes.subarray(base,base+Math.min(4,remain)))
+    if(head==='II*\0'||head==='MM\0*'||head==='II*'||head==='MM\0'){
+      out.tiff=true;out.pendingTiff=true;break
+    }
   }
 }
 // 第六轮 R-039-F：原始元数据采集（scan）与时区解析/最终日期校验（finalize）分离。
