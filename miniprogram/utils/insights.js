@@ -1,0 +1,157 @@
+// 十模块纯逻辑层（R-035~R-044）：不依赖 wx，页面只渲染与点击，
+// 便于 tests/modules.cjs 用虚构数据直接验证。全部只读传入数据，不写存储。
+function pad(n) { return String(n).padStart(2, "0"); }
+function dayStr(ts) { const d = new Date(ts); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function dayStart(day) { return new Date(day + "T00:00:00").getTime(); }
+function addDays(day, n) { const d = new Date(day + "T00:00:00"); d.setDate(d.getDate() + n); return dayStr(d.getTime()); }
+function inDay(ts, day) { const s = dayStart(day); return ts >= s && ts < s + 864e5; }
+const DEFAULT_FEED_PRESETS = [60, 90, 120, 150];
+function feedPresets(db) {
+  const raw = db && Array.isArray(db.feedPresets) ? db.feedPresets : DEFAULT_FEED_PRESETS;
+  const out = [];
+  for (const v of raw) { const n = Math.round(+v); if (n > 0 && n <= 2000 && !out.includes(n)) out.push(n); }
+  return out.length ? out.slice(0, 8) : DEFAULT_FEED_PRESETS.slice();
+}
+function sleepOverlapMin(r, from, to) {
+  if (r.startTs && r.endTs) { const o = Math.min(r.endTs, to) - Math.max(r.startTs, from); return o > 0 ? o / 6e4 : 0; }
+  return r.ts >= from && r.ts < to ? (+r.minutes || 0) : 0; // 旧分钟记录计入记录时刻所在段
+}
+function sleepMinutes(records, day) {
+  const s = dayStart(day);
+  return Math.round((records || []).filter(r => r.type === "sleep")
+    .reduce((sum, r) => sum + sleepOverlapMin(r, s, s + 864e5), 0));
+}
+// 昼夜划分：白天 07:00–19:00，其余为夜间；跨午夜/跨界按实际重叠拆分。
+function sleepDayNight(records, day) {
+  const s = dayStart(day), dayFrom = s + 7 * 36e5, dayTo = s + 19 * 36e5;
+  let dayMin = 0, total = 0;
+  for (const r of records || []) {
+    if (r.type !== "sleep") continue;
+    total += sleepOverlapMin(r, s, s + 864e5);
+    if (r.startTs && r.endTs) dayMin += sleepOverlapMin(r, dayFrom, dayTo);
+    else if (inDay(r.ts, day)) { const h = new Date(r.ts).getHours(); if (h >= 7 && h < 19) dayMin += +r.minutes || 0; }
+  }
+  dayMin = Math.round(dayMin); total = Math.round(total);
+  return { dayMin, nightMin: Math.max(0, total - dayMin), totalMin: total };
+}
+function sleepTrend(records, endDay, days) {
+  const out = [];
+  for (let i = (days || 7) - 1; i >= 0; i--) {
+    const day = addDays(endDay, -i), dn = sleepDayNight(records, day);
+    out.push({ day, label: day.slice(5), totalMin: dn.totalMin, dayMin: dn.dayMin, nightMin: dn.nightMin });
+  }
+  const max = Math.max(1, ...out.map(x => x.totalMin));
+  out.forEach(x => { x.pct = Math.round(x.totalMin / max * 100); });
+  return out;
+}
+function daySummary(records, day, now) {
+  const list = (records || []).filter(r => inDay(r.ts, day));
+  const feeds = list.filter(r => r.type === "feed");
+  const diapers = list.filter(r => r.type === "diaper");
+  const counts = { "尿": 0, "便": 0, "混合": 0 };
+  diapers.forEach(r => { if (counts[r.kind] !== undefined) counts[r.kind]++; });
+  const allFeeds = (records || []).filter(r => r.type === "feed").sort((a, b) => b.ts - a.ts);
+  const lastFeed = allFeeds[0] || null, prevFeed = allFeeds[1] || null;
+  return {
+    day, feedCount: feeds.length,
+    feedMl: feeds.reduce((s, r) => s + (+r.ml || 0), 0),
+    breastMin: feeds.reduce((s, r) => s + (r.kind === "母乳" ? +r.minutes || 0 : 0), 0),
+    diaperCounts: counts, diaperTotal: diapers.length,
+    sleepMin: sleepMinutes(records, day),
+    lastFeed, lastFeedAgoMin: lastFeed ? Math.max(0, Math.round(((now || Date.now()) - lastFeed.ts) / 6e4)) : null,
+    feedIntervalMin: lastFeed && prevFeed ? Math.round((lastFeed.ts - prevFeed.ts) / 6e4) : null,
+    lastDiaper: (records || []).filter(r => r.type === "diaper").sort((a, b) => b.ts - a.ts)[0] || null,
+    recordCount: list.length
+  };
+}
+function growthSeries(records) {
+  const rows = (records || []).filter(r => r.type === "growth").slice().sort((a, b) => a.ts - b.ts);
+  let lastH = null, lastW = null;
+  return rows.map(r => {
+    const h = +r.height || null, w = +r.weight || null; // 空值不作零
+    const row = { id: r.id, ts: r.ts, day: dayStr(r.ts), height: h, weight: w,
+      heightDelta: h !== null && lastH !== null ? +(h - lastH).toFixed(1) : null,
+      weightDelta: w !== null && lastW !== null ? +(w - lastW).toFixed(2) : null, note: r.note || "" };
+    if (h !== null) lastH = h;
+    if (w !== null) lastW = w;
+    return row;
+  });
+}
+function monthGroups(records, opts) {
+  const sharedOnly = !!(opts && opts.sharedOnly), milestoneOnly = !!(opts && opts.milestoneOnly);
+  const map = {};
+  for (const r of records || []) {
+    const isPhoto = r.type === "photo" || !!r.photoPath;
+    const isMilestone = r.type === "note" || r.type === "birth";
+    if (milestoneOnly ? !isMilestone : !isPhoto && !isMilestone) continue;
+    if (sharedOnly && r.family !== true) continue; // 私密项不进共享视图
+    const month = dayStr(r.ts).slice(0, 7);
+    (map[month] = map[month] || []).push(r);
+  }
+  return Object.keys(map).sort().reverse().map(month => {
+    const items = map[month].slice().sort((a, b) => b.ts - a.ts);
+    return { month, items, photos: items.filter(r => r.photoPath),
+      milestones: items.filter(r => r.type === "note" || r.type === "birth") };
+  });
+}
+function handover(db, now, todos) {
+  const today = dayStr(now || Date.now());
+  const s = daySummary(db.records || [], today, now);
+  const sleeping = db.sleepingStart ? { since: db.sleepingStart,
+    durMin: Math.max(0, Math.round(((now || Date.now()) - db.sleepingStart) / 6e4)) } : null;
+  return { updatedAt: now || Date.now(), today, summary: s, sleeping,
+    todos: (todos || []).filter(t => !t.done) };
+}
+// 提醒中心：items [{key,title,date,done}]，按今天/即将到期(7天内)/逾期分桶并去重
+function reminderBuckets(items, today) {
+  const seen = new Set(), buckets = { overdue: [], today: [], upcoming: [] };
+  for (const it of items || []) {
+    const k = it.key + "|" + it.date;
+    if (seen.has(k) || it.done) continue;
+    seen.add(k);
+    if (it.date < today) buckets.overdue.push(it);
+    else if (it.date === today) buckets.today.push(it);
+    else if (it.date <= addDays(today, 7)) buckets.upcoming.push(it);
+  }
+  Object.values(buckets).forEach(a => a.sort((x, y) => x.date.localeCompare(y.date)));
+  return buckets;
+}
+function report(records, startDay, endDay) {
+  const from = dayStart(startDay), to = dayStart(endDay) + 864e5;
+  const list = (records || []).filter(r => r.ts >= from && r.ts < to);
+  const feeds = list.filter(r => r.type === "feed"), diapers = list.filter(r => r.type === "diaper");
+  let sleepMin = 0;
+  for (let d = startDay; d <= endDay; d = addDays(d, 1)) sleepMin += sleepMinutes(records, d);
+  const growth = growthSeries(list);
+  const first = growth[0], last = growth[growth.length - 1];
+  return { startDay, endDay, hasFeed: feeds.length > 0, feedCount: feeds.length,
+    feedMl: feeds.reduce((s, r) => s + (+r.ml || 0), 0),
+    hasDiaper: diapers.length > 0, diaperTotal: diapers.length,
+    hasSleep: (records || []).some(r => r.type === "sleep" && sleepOverlapMin(r, from, to) > 0),
+    sleepMin, growthCount: growth.length,
+    heightChange: first && last && first.height !== null && last.height !== null ? +(last.height - first.height).toFixed(1) : null,
+    weightChange: first && last && first.weight !== null && last.weight !== null ? +(last.weight - first.weight).toFixed(2) : null,
+    sources: list.slice().sort((a, b) => b.ts - a.ts) };
+}
+function reportRange(kind, today) {
+  if (kind === "week") { const d = new Date(today + "T00:00:00"); const back = (d.getDay() + 6) % 7;
+    return [addDays(today, -back), addDays(today, 6 - back)]; }
+  if (kind === "month") { const [y, m] = today.split("-").map(Number);
+    const last = new Date(y, m, 0).getDate(); return [today.slice(0, 8) + "01", today.slice(0, 8) + pad(last)]; }
+  return [today, today];
+}
+// 纪念卡默认只允许已标家人可见的照片，且卡面数据不带地点/坐标/故事/原图元数据
+function keepsakePhotos(records) {
+  return (records || []).filter(r => r.photoPath && r.family === true)
+    .map(r => ({ id: r.id, photoPath: r.photoPath, day: dayStr(r.ts) }));
+}
+function ageMonths(birth, day) {
+  if (!birth) return null;
+  const b = new Date(birth + "T00:00:00"), t = new Date(day + "T00:00:00");
+  let m = (t.getFullYear() - b.getFullYear()) * 12 + t.getMonth() - b.getMonth();
+  if (t.getDate() < b.getDate()) m--;
+  return Math.max(0, m);
+}
+module.exports = { pad, dayStr, addDays, inDay, DEFAULT_FEED_PRESETS, feedPresets,
+  sleepMinutes, sleepDayNight, sleepTrend, daySummary, growthSeries, monthGroups,
+  handover, reminderBuckets, report, reportRange, keepsakePhotos, ageMonths };

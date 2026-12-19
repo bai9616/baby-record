@@ -6,7 +6,9 @@
     "pages/growth/growth",
     "pages/vaccine/vaccine",
     "pages/settings/settings",
-    "pages/record/record"
+    "pages/record/record",
+    "pages/moments/moments",
+    "pages/care/care"
   ],
   "sitemapLocation": "sitemap.json",
   "style": "v2",
