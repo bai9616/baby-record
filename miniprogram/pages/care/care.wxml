@@ -1,0 +1,61 @@
+<view class="wrap">
+  <view class="seg" style="margin-bottom:28rpx;">
+    <view class="seg-btn {{tab === 'handover' ? 'on' : ''}}" bindtap="switchTab" data-tab="handover">照护交接</view>
+    <view class="seg-btn {{tab === 'reminders' ? 'on' : ''}}" bindtap="switchTab" data-tab="reminders">提醒中心</view>
+    <view class="seg-btn {{tab === 'report' ? 'on' : ''}}" bindtap="switchTab" data-tab="report">成长报告</view>
+  </view>
+
+  <block wx:if="{{tab === 'handover'}}">
+    <view class="card">
+      <view class="card-title">家庭照护交接 · 更新于 {{updatedText}}（本机视图，不对外发送）</view>
+      <view class="check-row"><text>🍼 最近喂养：{{handover.feedText}}</text></view>
+      <view class="check-row"><text>🧷 最近尿布：{{handover.diaperText}}</text></view>
+      <view class="check-row"><text>😴 睡眠状态：{{handover.sleepText}}</text></view>
+      <view class="check-row"><text>📋 {{handover.summaryText}}</text></view>
+      <view class="card-title" style="margin-top:24rpx;">待办</view>
+      <view wx:for="{{handover.todos}}" wx:key="*this" class="check-row"><text>· {{item}}</text></view>
+      <view wx:if="{{!handover.todos.length}}" class="hint">今天待办都完成了。</view>
+      <view class="hint" style="margin-top:16rpx;">与家人照片预览隔离；不新增云同步或账号权限，换手机不会自动同步。</view>
+    </view>
+  </block>
+
+  <block wx:if="{{tab === 'reminders'}}">
+    <view class="hint" style="margin-bottom:20rpx;">仅应用内提醒，不开通推送。疫苗/体检来自接种计划，自定义提醒可完成或改到明天。</view>
+    <view class="card"><view class="card-title">逾期</view>
+      <view wx:for="{{buckets.overdue}}" wx:key="key" class="check-row">
+        <text style="flex:1;">{{item.date}} · {{item.title}}</text>
+        <text class="link" bindtap="completeReminder" data-key="{{item.key}}">完成</text>
+        <text class="link" bindtap="snoozeReminder" data-id="{{item.id || ''}}">改期</text></view>
+      <view wx:if="{{!buckets.overdue.length}}" class="hint">没有逾期的。</view></view>
+    <view class="card"><view class="card-title">今天</view>
+      <view wx:for="{{buckets.today}}" wx:key="key" class="check-row">
+        <text style="flex:1;">{{item.title}}</text>
+        <text class="link" bindtap="completeReminder" data-key="{{item.key}}">完成</text>
+        <text class="link" bindtap="snoozeReminder" data-id="{{item.id || ''}}">改期</text></view>
+      <view wx:if="{{!buckets.today.length}}" class="hint">今天没有提醒。</view></view>
+    <view class="card"><view class="card-title">即将到期（7 天内）</view>
+      <view wx:for="{{buckets.upcoming}}" wx:key="key" class="check-row">
+        <text style="flex:1;">{{item.date}} · {{item.title}}</text></view>
+      <view wx:if="{{!buckets.upcoming.length}}" class="hint">近 7 天没有到期的。</view></view>
+  </block>
+
+  <block wx:if="{{tab === 'report'}}">
+    <view class="seg" style="margin-bottom:28rpx;">
+      <view class="seg-btn {{reportKind === 'day' ? 'on' : ''}}" bindtap="switchReport" data-kind="day">日</view>
+      <view class="seg-btn {{reportKind === 'week' ? 'on' : ''}}" bindtap="switchReport" data-kind="week">周</view>
+      <view class="seg-btn {{reportKind === 'month' ? 'on' : ''}}" bindtap="switchReport" data-kind="month">月</view>
+    </view>
+    <view class="card">
+      <view class="card-title">{{report.startDay}} 至 {{report.endDay}}</view>
+      <view class="check-row"><text>🍼 奶量：{{report.hasFeed ? report.feedMl + ' ml · ' + report.feedCount + ' 次' : '无记录'}}</text></view>
+      <view class="check-row"><text>😴 睡眠：{{report.hasSleep ? report.sleepText : '无记录'}}</text></view>
+      <view class="check-row"><text>🧷 尿布：{{report.hasDiaper ? report.diaperTotal + ' 次' : '无记录'}}</text></view>
+      <view class="check-row"><text>📏 成长：{{report.growthCount ? '测了 ' + report.growthCount + ' 次' + (report.heightChange !== null ? ' · 身高变化 ' + report.heightChange + ' cm' : '') + (report.weightChange !== null ? ' · 体重变化 ' + report.weightChange + ' kg' : '') : '无记录'}}</text></view>
+      <view class="hint" style="margin-top:16rpx;">无记录与 0 分开显示；只汇总已记数据，不给医疗判断。</view>
+    </view>
+    <view class="card"><view class="card-title">来源记录</view>
+      <view wx:for="{{report.sources}}" wx:key="id" class="check-row"><text>{{item.day}} {{item.time}} · {{item.title}}</text></view>
+      <view wx:if="{{!report.sources.length}}" class="hint">这个区间还没有记录。</view>
+    </view>
+  </block>
+</view>

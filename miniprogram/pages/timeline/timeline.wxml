@@ -16,6 +16,61 @@
     <view class="primary-btn sleepbtn" bindtap="toggleSleep" data-action="{{sleeping ? 'end' : 'start'}}">{{sleeping ? '醒了' : '开始睡'}}</view>
   </view>
 
+
+  <view class="card">
+    <view class="row"><view class="card-title" style="margin:0;">{{isToday ? '今日汇总' : '补录 · ' + selectedDay}}</view>
+      <picker mode="date" value="{{selectedDay}}" bindchange="pickDay"><text class="link">选日期</text></picker></view>
+    <view wx:if="{{!isToday}}" class="hint" style="margin-top:12rpx;">正在补录 {{selectedDay}}，新增记录会写回这一天。<text class="link" bindtap="backToday"> 回今天</text></view>
+    <view class="today" style="margin-top:24rpx;">
+      <view><view class="today-num">{{summary.feedMl}} ml</view><view class="today-lbl">奶量 · {{summary.feedCount}} 次</view></view>
+      <view><view class="today-num">{{summary.diaperTotal}}</view><view class="today-lbl">尿布 尿{{summary.diaperCounts['尿']}} 便{{summary.diaperCounts['便']}} 混合{{summary.diaperCounts['混合']}}</view></view>
+      <view><view class="today-num">{{summary.recordCount}}</view><view class="today-lbl">当天记录</view></view>
+    </view>
+    <view class="hint" style="margin-top:16rpx;">最近喂养：{{summary.lastFeed ? summary.lastFeedAgoMin + ' 分钟前' : '还没记过'}}{{summary.feedIntervalMin !== null ? ' · 与上一次间隔 ' + summary.feedIntervalMin + ' 分钟' : ''}}</view>
+    <view class="card-title" style="margin-top:28rpx;">快速喂奶（选奶量后确认）</view>
+    <view class="seg"><view wx:for="{{feedPresets}}" wx:key="*this" class="seg-btn {{pendingFeed === item ? 'on' : ''}}" bindtap="chooseFeed" data-ml="{{item}}">{{item}} ml</view></view>
+    <view class="row" style="margin-top:16rpx;gap:16rpx;">
+      <input class="field" type="number" placeholder="自定义 ml" value="{{customFeed}}" data-k="customFeed" bindinput="onInput" style="flex:1;" />
+      <text class="link" bindtap="chooseCustomFeed">选自定义</text><text class="link" bindtap="editPresets">改预设</text>
+    </view>
+    <block wx:if="{{editingPresets}}">
+      <input class="field" placeholder="如 60,90,120,150" value="{{presetText}}" data-k="presetText" bindinput="onInput" style="margin-top:16rpx;" />
+      <view class="row" style="margin-top:16rpx;"><text class="link" bindtap="resetPresets">恢复默认</text>
+        <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="savePresets">保存预设</view></view>
+      <view class="hint">改预设不改变已记的旧记录。</view>
+    </block>
+    <view wx:if="{{pendingFeed}}" class="row" style="margin-top:20rpx;">
+      <text class="link" bindtap="cancelFeed">取消</text>
+      <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="confirmFeed">确认记 {{pendingFeed}} ml</view>
+    </view>
+    <view class="card-title" style="margin-top:28rpx;">快速尿布（先选，确认才记）</view>
+    <view class="seg">
+      <view class="seg-btn {{pendingDiaper === '尿' ? 'on' : ''}}" bindtap="chooseDiaper" data-kind="尿">尿</view>
+      <view class="seg-btn {{pendingDiaper === '便' ? 'on' : ''}}" bindtap="chooseDiaper" data-kind="便">便</view>
+      <view class="seg-btn {{pendingDiaper === '混合' ? 'on' : ''}}" bindtap="chooseDiaper" data-kind="混合">混合</view>
+    </view>
+    <view wx:if="{{pendingDiaper}}" class="row" style="margin-top:20rpx;">
+      <text class="link" bindtap="cancelDiaper">撤回选择</text>
+      <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="confirmDiaper">确认记尿布 · {{pendingDiaper}}</view>
+    </view>
+    <view class="hint" style="margin-top:20rpx;">睡眠昼夜（白天 07:00–19:00，其余夜间，跨午夜按天拆）：白天 {{sleepDN.dayText}} · 夜间 {{sleepDN.nightText}}</view>
+    <view class="card-title" style="margin-top:20rpx;">近 7 天睡眠</view>
+    <view wx:for="{{sleepTrend}}" wx:key="day" class="row" style="margin-top:8rpx;">
+      <text class="hint" style="width:110rpx;">{{item.label}}</text>
+      <view style="flex:1;background:#FFE7DC;border-radius:12rpx;height:24rpx;"><view style="width:{{item.pct}}%;background:#FF9870;border-radius:12rpx;height:24rpx;"></view></view>
+      <text class="hint" style="width:170rpx;text-align:right;">{{item.text}}</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">成长与家庭</view>
+    <view class="row-btn" bindtap="goModule" data-url="/pages/growth/growth">📏 成长数据中心</view>
+    <view class="row-btn" bindtap="goModule" data-url="/pages/moments/moments">🖼 成长时光 · 纪念卡</view>
+    <view class="row-btn" bindtap="goModule" data-url="/pages/care/care?tab=handover">🤝 家庭照护交接</view>
+    <view class="row-btn" bindtap="goModule" data-url="/pages/care/care?tab=reminders">⏰ 提醒中心</view>
+    <view class="row-btn" bindtap="goModule" data-url="/pages/care/care?tab=report">📊 成长报告</view>
+  </view>
+
   <view class="card">
     <view class="row"><view class="card-title" style="margin:0;">今日待办</view>
       <text class="link" bindtap="addReminder">＋ 自定义提醒</text></view>
@@ -55,6 +110,7 @@
         </view>
         <button wx:if="{{item.type === 'feed'}}" size="mini" catchtap="editFeed" data-id="{{item.id}}">编辑</button>
         <button wx:if="{{item.type === 'sleep'}}" size="mini" catchtap="editSleep" data-id="{{item.id}}">编辑</button>
+        <button wx:if="{{item.type === 'diaper' || item.type === 'growth' || item.type === 'note'}}" size="mini" catchtap="editGeneric" data-id="{{item.id}}" data-type="{{item.type}}">编辑</button>
         <view class="item-time">{{item.time}}</view>
       </view>
     </block>

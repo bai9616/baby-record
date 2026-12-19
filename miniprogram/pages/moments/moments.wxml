@@ -1,0 +1,46 @@
+<view class="wrap">
+  <view class="brand" style="font-size:40rpx;font-weight:800;">成长时光</view>
+  <view class="seg" style="margin:24rpx 0;">
+    <view class="seg-btn {{!sharedOnly ? 'on' : ''}}" bindtap="toggleShared">全部</view>
+    <view class="seg-btn {{sharedOnly ? 'on' : ''}}" bindtap="toggleShared">家人可见</view>
+    <view class="seg-btn {{milestoneOnly ? 'on' : ''}}" bindtap="toggleMilestone">只看里程碑</view>
+  </view>
+  <view class="hint">家人可见视图只显示已标记家人可见的照片与里程碑，私密项不出现。</view>
+  <block wx:if="{{groups.length}}">
+    <view class="card" wx:for="{{groups}}" wx:key="month">
+      <view class="card-title">{{item.month}} 回忆 · 照片 {{item.totalPhotos}} 张</view>
+      <view wx:if="{{item.photos.length}}" style="display:flex;flex-wrap:wrap;gap:12rpx;">
+        <view wx:for="{{item.photos}}" wx:key="id" wx:for-item="p" bindtap="preview" data-path="{{p.path}}">
+          <image wx:if="{{p.path}}" src="{{p.path}}" mode="aspectFill" style="width:150rpx;height:150rpx;border-radius:20rpx;" />
+          <view wx:else class="empty" style="width:150rpx;height:150rpx;">缺图</view>
+          <view class="hint">{{p.day}}</view>
+        </view>
+      </view>
+      <view wx:for="{{item.milestones}}" wx:key="id" wx:for-item="m" class="check-row" bindtap="openMilestone" data-day="{{m.day}}" data-title="{{m.title}}">
+        <text>⭐ {{m.day}} {{m.title}}</text>
+      </view>
+    </view>
+    <view class="row-btn" bindtap="loadMore">加载更多照片</view>
+  </block>
+  <view class="card" wx:else><view class="empty">还没有照片或里程碑，先去时光页导入照片吧</view></view>
+
+  <view class="card">
+    <view class="card-title">成长纪念 · {{monthAge}} 月龄纪念卡</view>
+    <view class="hint">只可选手选已标记家人可见的照片；卡面不含地点、私密照片、照护信息和原图元数据，不自动外发。</view>
+    <block wx:if="{{keepsake.length}}">
+      <view style="display:flex;flex-wrap:wrap;gap:12rpx;margin-top:20rpx;">
+        <image wx:for="{{keepsake}}" wx:key="id" src="{{item.photoPath}}" mode="aspectFill"
+          bindtap="selectPhoto" data-path="{{item.photoPath}}"
+          style="width:150rpx;height:150rpx;border-radius:20rpx;border:{{selectedPhoto === item.photoPath ? '6rpx solid #A44230' : '6rpx solid transparent'}};" />
+      </view>
+      <view wx:if="{{cardReady}}" style="text-align:center;margin-top:28rpx;background:#FFF8EF;border-radius:28rpx;padding:32rpx;">
+        <view style="font-size:40rpx;font-weight:800;">{{babyName}} · {{monthAge}} 月龄</view>
+        <image src="{{selectedPhoto}}" mode="aspectFill" style="width:420rpx;height:420rpx;border-radius:24rpx;margin-top:20rpx;" />
+        <view class="hint" style="margin-top:16rpx;">装下小时光，慢慢长大</view>
+      </view>
+      <view class="primary-btn" bindtap="savePoster">保存纪念海报到相册</view>
+    </block>
+    <view class="empty" wx:else>暂无家人可见照片。先在时光页把照片标为家人可见，再回来做纪念卡。</view>
+  </view>
+  <canvas canvas-id="poster" style="width:600px;height:800px;position:absolute;left:-9999px;top:0;"></canvas>
+</view>

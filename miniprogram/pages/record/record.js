@@ -92,6 +92,14 @@ Page({
       }
       this.sleepDur();
     }
+    if(q.id && ['diaper','growth','note'].includes(q.type)){
+      const r=db.records.find(r=>r.id===q.id&&r.type===q.type);
+      if(!r){ wx.showToast({title:'记录不存在',icon:'none'}); return; }
+      const dt=new Date(r.ts);
+      this.setData({editId:r.id,diaperKind:r.kind||'尿',height:r.height||'',weight:r.weight||'',
+        text:r.text||'',note:r.note||'',
+        date:dt.getFullYear()+'-'+S.pad(dt.getMonth()+1)+'-'+S.pad(dt.getDate()),time:S.fmtTime(r.ts)});
+    }
     if(q.id && q.type==='feed'){
       const r=db.records.find(r=>r.id===q.id&&r.type==='feed');
       if(!r){ wx.showToast({title:'记录不存在',icon:'none'}); return; }
@@ -291,6 +299,15 @@ Page({
       db.stage = "born";
       const w = +d.weight || 0, h = +d.height || 0;
       if (w || h) db.records.push({ id: S.uid(), type: "growth", ts, height: h, weight: w, note: "出生时" });
+    }
+    if (d.editId && ['diaper','growth','note'].includes(d.type)) {
+      let okEdit = true;
+      try { S.commitLatest(fresh => { const old = fresh.records.find(x => x.id === d.editId && x.type === d.type);
+        if (!old) { okEdit = false; return false; }
+        Object.assign(old, { ts: r.ts, kind: r.kind, height: r.height, weight: r.weight, text: r.text, note: r.note }); }); }
+      catch (e) { wx.showToast({title:'保存失败，输入已保留，请重试',icon:'none'}); return; }
+      if (!okEdit) { wx.showToast({title:'记录已被删除',icon:'none'}); return; }
+      this.goBack(); return true;
     }
     db.records.push(r);
     S.save(db);

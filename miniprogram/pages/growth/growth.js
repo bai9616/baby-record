@@ -1,11 +1,19 @@
 const S = require("../../utils/store.js");
+const I = require("../../utils/insights.js");
 
 function addMonths(d, m) { const x = new Date(d); x.setMonth(x.getMonth() + m); return x; }
 
 Page({
-  data: { months: [], born: false },
+  data: { months: [], born: false, series: [], latest: null },
   onShow() {
     const db = S.load();
+    const series = I.growthSeries(db.records);
+    const maxH = Math.max(1, ...series.map(x => x.height || 0));
+    const maxW = Math.max(1, ...series.map(x => x.weight || 0));
+    this.setData({ series: series.slice().reverse().map(x => Object.assign({}, x, {
+      hPct: x.height ? Math.round(x.height / maxH * 100) : 0,
+      wPct: x.weight ? Math.round(x.weight / maxW * 100) : 0 })),
+      latest: series[series.length - 1] || null });
     if (db.stage !== "born" || !db.baby.birth) {
       this.setData({ born: false, months: [] });
       return;
@@ -47,5 +55,6 @@ Page({
     const months = this.data.months.map(x => x.m === m ? Object.assign({}, x, { open: !x.open }) : x);
     this.setData({ months });
   },
-  goGrowth() { wx.navigateTo({ url: "/pages/record/record?type=growth" }); }
+  goGrowth() { wx.navigateTo({ url: "/pages/record/record?type=growth" }); },
+  editGrowth(e) { wx.navigateTo({ url: "/pages/record/record?type=growth&id=" + encodeURIComponent(e.currentTarget.dataset.id) }); }
 });

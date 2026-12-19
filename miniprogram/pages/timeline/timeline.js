@@ -1,9 +1,12 @@
 const S = require("../../utils/store.js");
 const M = require("../../utils/remind.js");
 const C = require("../../utils/cleanup.js");
+const I = require("../../utils/insights.js");
 
 Page({
-  data: { groups: [], todos: [], quick: [
+  data: { groups: [], todos: [], selectedDay: "", isToday: true, summary: null,
+    feedPresets: I.DEFAULT_FEED_PRESETS, pendingFeed: 0, customFeed: "", editingPresets: false,
+    presetText: "", pendingDiaper: "", sleepDN: null, sleepTrend: [], quick: [
     { k: "feed", ico: "🍼", label: "喂奶" }, { k: "diaper", ico: "🧷", label: "尿布" },
     { k: "sleep", ico: "😴", label: "睡眠" }, { k: "growth", ico: "📏", label: "身高体重" },
     { k: "note", ico: "⭐", label: "里程碑" }, { k: "vaccine", ico: "💉", label: "疫苗体检" }
@@ -11,6 +14,9 @@ Page({
   onShow() {
     this.refreshSleepTimer();
     const db = S.load(), today = S.todayStr();
+    const app = typeof getApp === "function" ? getApp() : null; const selectedDay = (app && app.recordDay) || this.data.selectedDay || today;
+    const summary = I.daySummary(db.records, selectedDay, Date.now());
+    const dn = I.sleepDayNight(db.records, selectedDay);
     const sorted = db.records.filter(r => r.type !== 'photo').slice().sort((a, b) => b.ts - a.ts).map(S.decorate);
     const groups = [];
     for (const r of sorted) {
@@ -20,6 +26,10 @@ Page({
     }
     const lastFeed = db.records.filter(r => r.type === 'feed').sort((a, b) => b.ts - a.ts)[0];
     this.setData({
+      selectedDay, isToday: selectedDay === today, summary,
+      feedPresets: I.feedPresets(db),
+      sleepDN: { dayText: S.fmtDuration(dn.dayMin), nightText: S.fmtDuration(dn.nightMin) },
+      sleepTrend: I.sleepTrend(db.records, today, 7).map(x => Object.assign({}, x, { text: S.fmtDuration(x.totalMin) })),
       groups,
       todos: M.todayTodos(db, today),
       sleepToday: S.fmtDuration(S.sleepMinutesOnDay(db.records, today)),
@@ -44,6 +54,8 @@ Page({
   onHide() { this.clearSleepTimer(); },
   onUnload() { this.clearSleepTimer(); },
   toggleSleep(e) {
+    if (this.data.selectedDay && this.data.selectedDay !== S.todayStr()) {
+      wx.showToast({ title: "补录日不能实时计时，回今天再操作", icon: "none" }); return; }
     // R-010-B 按动作和预期状态防重复：按钮带 data-action（用户点时看到的动作），
     // 与当前状态不符的连点直接忽略；无动作参数时用 3 秒内反向连点窗口兜底，
     // 空闲连调两次不生成假记录、已睡连调两次不重入计时。
@@ -111,6 +123,47 @@ Page({
     }
     this.setData({ adding: false }); this.onShow();
   },
+
+  pickDay(e) { const day = e.detail.value; if (day > S.todayStr()) { wx.showToast({ title: "不能选未来日期", icon: "none" }); return; }
+    const app = typeof getApp === "function" ? getApp() : null; if (app) app.recordDay = day; this.setData({ selectedDay: day, pendingFeed: 0, pendingDiaper: "" }); this.onShow(); },
+  backToday() { const app = typeof getApp === "function" ? getApp() : null; if (app) app.recordDay = S.todayStr(); this.setData({ selectedDay: S.todayStr() }); this.onShow(); },
+  // 喂养预设：选择后确认只记一次；保存失败保留选择可重试；切日后仍写回所选日
+  chooseFeed(e) { this.setData({ pendingFeed: +e.currentTarget.dataset.ml, customFeed: "" }); },
+  chooseCustomFeed() { const ml = Math.round(+this.data.customFeed); if (!(ml > 0)) { wx.showToast({ title: "填一下奶量 ml", icon: "none" }); return; } this.setData({ pendingFeed: ml }); },
+  cancelFeed() { this.setData({ pendingFeed: 0, customFeed: "" }); },
+  confirmFeed() {
+    if (this.feedSaving || !this.data.pendingFeed) return;
+    this.feedSaving = true;
+    const day = this.data.selectedDay || S.todayStr(), ml = this.data.pendingFeed;
+    const ts = day === S.todayStr() ? Date.now() : new Date(day + "T12:00:00").getTime();
+    try { S.commitLatest(db => { db.records.push({ id: S.uid(), type: "feed", ts, kind: "奶粉", ml, minutes: 0, food: "", note: "" }); }); }
+    catch (e) { this.feedSaving = false; wx.showToast({ title: "保存失败，选择已保留，请重试", icon: "none" }); return; }
+    this.feedSaving = false; this.setData({ pendingFeed: 0, customFeed: "" });
+    wx.showToast({ title: "已记 " + ml + " ml", icon: "none" }); this.onShow();
+  },
+  editPresets() { this.setData({ editingPresets: true, presetText: this.data.feedPresets.join(",") }); },
+  savePresets() {
+    const list = I.feedPresets({ feedPresets: String(this.data.presetText || "").split(/[,，\s]+/).filter(Boolean) });
+    try { S.commitLatest(db => { db.feedPresets = list; }); }
+    catch (e) { wx.showToast({ title: "保存失败，请重试", icon: "none" }); return; }
+    this.setData({ editingPresets: false }); this.onShow();
+  },
+  resetPresets() { try { S.commitLatest(db => { db.feedPresets = I.DEFAULT_FEED_PRESETS.slice(); }); } catch (e) { wx.showToast({ title: "保存失败，请重试", icon: "none" }); return; }
+    this.setData({ editingPresets: false }); this.onShow(); },
+  // 尿布快捷：先选可撤回，确认才落库；混合只计一条
+  chooseDiaper(e) { this.setData({ pendingDiaper: e.currentTarget.dataset.kind }); },
+  cancelDiaper() { this.setData({ pendingDiaper: "" }); },
+  confirmDiaper() {
+    if (this.diaperSaving || !this.data.pendingDiaper) return;
+    this.diaperSaving = true;
+    const day = this.data.selectedDay || S.todayStr(), kind = this.data.pendingDiaper;
+    const ts = day === S.todayStr() ? Date.now() : new Date(day + "T12:00:00").getTime();
+    try { S.commitLatest(db => { db.records.push({ id: S.uid(), type: "diaper", ts, kind, note: "" }); }); }
+    catch (e) { this.diaperSaving = false; wx.showToast({ title: "保存失败，选择已保留，请重试", icon: "none" }); return; }
+    this.diaperSaving = false; this.setData({ pendingDiaper: "" });
+    wx.showToast({ title: "已记尿布 · " + kind, icon: "none" }); this.onShow();
+  },
+  goModule(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
   goSettings() { wx.navigateTo({ url: "/pages/settings/settings" }); },
   openFeedback() { this.setData({ feedback: true, feedbackText: "" }); },
   closeFeedback() { this.setData({ feedback: false }); },
@@ -125,7 +178,7 @@ Page({
   add(e) {
     const k = e.currentTarget.dataset.k;
     if (k === "vaccine") { getApp().activeDay = S.todayStr(); wx.navigateTo({ url: "/pages/vaccine/vaccine" }); return; }
-    wx.navigateTo({ url: "/pages/record/record?type=" + k + "&day=" + S.todayStr() });
+    wx.navigateTo({ url: "/pages/record/record?type=" + k + "&day=" + (this.data.selectedDay || S.todayStr()) });
   },
   editFeed(e) {
     const id = e.currentTarget.dataset.id;
@@ -135,6 +188,8 @@ Page({
     const id = e.currentTarget.dataset.id;
     if (id) wx.navigateTo({ url: '/pages/record/record?type=sleep&id=' + encodeURIComponent(id) });
   },
+  editGeneric(e) { const { id, type } = e.currentTarget.dataset;
+    if (id) wx.navigateTo({ url: '/pages/record/record?type=' + type + '&id=' + encodeURIComponent(id) }); },
   preview(e) {
     const path = e.currentTarget.dataset.path;
     if (path) wx.previewImage({ urls: [path] });
