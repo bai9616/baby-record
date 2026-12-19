@@ -96,6 +96,7 @@ Page({
       const r=db.records.find(r=>r.id===q.id&&r.type===q.type);
       if(!r){ wx.showToast({title:'记录不存在',icon:'none'}); return; }
       const dt=new Date(r.ts);
+      this.captureBase(r);
       this.setData({editId:r.id,diaperKind:r.kind||'尿',height:r.height||'',weight:r.weight||'',
         text:r.text||'',note:r.note||'',
         date:dt.getFullYear()+'-'+S.pad(dt.getMonth()+1)+'-'+S.pad(dt.getDate()),time:S.fmtTime(r.ts)});
@@ -108,6 +109,11 @@ Page({
         date:dt.getFullYear()+'-'+S.pad(dt.getMonth()+1)+'-'+S.pad(dt.getDate()),time:S.fmtTime(r.ts)});
     }
   },
+  // 第十轮2：编辑基线——进入编辑时锁定原记录指纹，保存时最新库已变则冲突中止，
+  // 绝不拿旧表单覆盖外部最新数据（如身高60→62后改体重保存把身高覆盖回60）。
+  editFingerprint(r) { return r ? S.stableStringify(r) : ""; },
+  captureBase(r) { this.editBase = this.editFingerprint(r); },
+  baseConflict(cur) { return this.editBase !== undefined && this.editFingerprint(cur) !== this.editBase; },
   onUnload() { this.unloaded = true; },
   // 第六轮保存锁审计：页面已退出时迟到异步回调只落库、不再 navigateBack
   // （否则会误弹上一页）；返回失败提示手动返回且保持锁定，防重复保存。
@@ -188,6 +194,7 @@ Page({
     if (d0.type === 'sleep' && ((d0.startDate && d0.startDate > S.todayStr()) || (d0.endDate && d0.endDate > S.todayStr()))) {
       wx.showToast({title:'睡眠不能记到未来',icon:'none'}); return;
     }
+    // 第十轮11 核查：出生前限制由浏览站点范围硬拦（stationOk）；独立入口既有规格不限站点，保留兼容。
     if(this.data.type==='feed'){return this.saveFeed();}
     const db = S.load(); const d = this.data;
     const ts = new Date(d.date + "T" + d.time + ":00").getTime();
@@ -282,13 +289,31 @@ Page({
           if (timedOut) photoPromise.then(s2 => this.cleanupOrphanPhoto(s2 && s2.photoPath)).catch(() => {});
         }
         if (saved) { r.photoId = saved.photoId; r.photoPath = saved.photoPath; }
+        // 第十轮4：编辑已有日记加/换照片更新原记录，禁止新增重复；
+        // 基线冲突中止（新副本清理），换照片成功后旧引用无人用才清理。
+        let editState = "ok", oldPhotoPath = "";
         try {
-          S.commitLatest(fresh => { fresh.records.push(r); });
+          S.commitLatest(fresh => {
+            if (d.editId) {
+              const old = fresh.records.find(x => x.id === d.editId && x.type === 'note');
+              if (!old) { editState = "gone"; return false; }
+              if (this.baseConflict(old)) { editState = "conflict"; return false; }
+              oldPhotoPath = old.photoPath || "";
+              old.ts = r.ts; old.text = r.text; old.note = r.note;
+              if (saved) { old.photoId = saved.photoId; old.photoPath = saved.photoPath; }
+            } else fresh.records.push(r);
+          });
         } catch (e2) {
           // 文件已创建但写库失败：清理新建副本（已被引用则不删），失败入队
           if (saved) await this.cleanupOrphanPhoto(saved.photoPath);
           wx.showToast({ title: "保存失败，输入已保留，请重试", icon: "none" }); return;
         }
+        if (editState !== "ok") {
+          if (saved) await this.cleanupOrphanPhoto(saved.photoPath);
+          wx.showToast({ title: editState === "gone" ? "记录已被删除" : "记录已被修改（冲突），请重新打开再编辑", icon: "none" });
+          return false;
+        }
+        if (saved && oldPhotoPath && oldPhotoPath !== saved.photoPath) await this.cleanupOrphanPhoto(oldPhotoPath);
         this.goBack(); return true;
       }
     }
@@ -301,12 +326,16 @@ Page({
       if (w || h) db.records.push({ id: S.uid(), type: "growth", ts, height: h, weight: w, note: "出生时" });
     }
     if (d.editId && ['diaper','growth','note'].includes(d.type)) {
-      let okEdit = true;
+      let editState = "ok";
       try { S.commitLatest(fresh => { const old = fresh.records.find(x => x.id === d.editId && x.type === d.type);
-        if (!old) { okEdit = false; return false; }
-        Object.assign(old, { ts: r.ts, kind: r.kind, height: r.height, weight: r.weight, text: r.text, note: r.note }); }); }
+        if (!old) { editState = "gone"; return false; }
+        if (this.baseConflict(old)) { editState = "conflict"; return false; } // 第十轮2 基线校验
+        old.ts = r.ts; old.note = r.note;
+        if (d.type === 'diaper') old.kind = r.kind;
+        if (d.type === 'growth') { old.height = r.height; old.weight = r.weight; }
+        if (d.type === 'note') old.text = r.text; }); }
       catch (e) { wx.showToast({title:'保存失败，输入已保留，请重试',icon:'none'}); return; }
-      if (!okEdit) { wx.showToast({title:'记录已被删除',icon:'none'}); return; }
+      if (editState !== "ok") { wx.showToast({title: editState === "gone" ? '记录已被删除' : '记录已被修改（冲突），请重新打开再编辑',icon:'none'}); return false; }
       this.goBack(); return true;
     }
     db.records.push(r);

@@ -10,6 +10,9 @@ Page({
     const series = I.growthSeries(db.records);
     const maxH = Math.max(1, ...series.map(x => x.height || 0));
     const maxW = Math.max(1, ...series.map(x => x.weight || 0));
+    const chart = I.growthChart(db.records);
+    this.setData({ chartH: chart.height, chartW: chart.weight });
+    this.drawChart(chart);
     this.setData({ series: series.slice().reverse().map(x => Object.assign({}, x, {
       hPct: x.height ? Math.round(x.height / maxH * 100) : 0,
       wPct: x.weight ? Math.round(x.weight / maxW * 100) : 0 })),
@@ -49,6 +52,25 @@ Page({
       });
     }
     this.setData({ born: true, months });
+  },
+  // 第十轮7：真正趋势曲线（canvas 折线+点，身高橙/体重红，空值跳过）
+  drawChart(chart) {
+    if (typeof wx === "undefined" || !wx.createCanvasContext) return;
+    const ctx = wx.createCanvasContext("growthChart", this);
+    const W = 640, H = 300, pad = 36;
+    ctx.setFillStyle("#FFF8EF"); ctx.fillRect(0, 0, W, H);
+    ctx.setStrokeStyle("#f3e2d8"); ctx.setLineWidth(1);
+    for (let i = 0; i <= 4; i++) { const y = pad + (H - 2 * pad) * i / 4;
+      ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke(); }
+    const line = (pts, color) => { if (!pts.length) return;
+      ctx.setStrokeStyle(color); ctx.setLineWidth(4); ctx.beginPath();
+      pts.forEach((pt, i) => { const x = pad + pt.x / 100 * (W - 2 * pad), y = pad + pt.y / 100 * (H - 2 * pad);
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke(); ctx.setFillStyle(color);
+      pts.forEach(pt => { const x = pad + pt.x / 100 * (W - 2 * pad), y = pad + pt.y / 100 * (H - 2 * pad);
+        ctx.beginPath(); ctx.arc(x, y, 7, 0, 6.3); ctx.fill(); }); };
+    line(chart.height, "#FF9870"); line(chart.weight, "#A44230");
+    ctx.draw();
   },
   toggle(e) {
     const m = e.currentTarget.dataset.m;

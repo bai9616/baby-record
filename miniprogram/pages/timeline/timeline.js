@@ -6,7 +6,7 @@ const I = require("../../utils/insights.js");
 Page({
   data: { groups: [], todos: [], selectedDay: "", isToday: true, summary: null,
     feedPresets: I.DEFAULT_FEED_PRESETS, pendingFeed: 0, customFeed: "", editingPresets: false,
-    presetText: "", pendingDiaper: "", sleepDN: null, sleepTrend: [], quick: [
+    presetText: "", pendingDiaper: "", pendingFeedDay: "", pendingDiaperDay: "", sleepDN: null, sleepTrend: [], quick: [
     { k: "feed", ico: "🍼", label: "喂奶" }, { k: "diaper", ico: "🧷", label: "尿布" },
     { k: "sleep", ico: "😴", label: "睡眠" }, { k: "growth", ico: "📏", label: "身高体重" },
     { k: "note", ico: "⭐", label: "里程碑" }, { k: "vaccine", ico: "💉", label: "疫苗体检" }
@@ -125,20 +125,20 @@ Page({
   },
 
   pickDay(e) { const day = e.detail.value; if (day > S.todayStr()) { wx.showToast({ title: "不能选未来日期", icon: "none" }); return; }
-    const app = typeof getApp === "function" ? getApp() : null; if (app) app.recordDay = day; this.setData({ selectedDay: day, pendingFeed: 0, pendingDiaper: "" }); this.onShow(); },
+    const app = typeof getApp === "function" ? getApp() : null; if (app) app.recordDay = day; this.setData({ selectedDay: day }); this.onShow(); }, // 第十轮1：切日不清除待确认选择，原始日期保留
   backToday() { const app = typeof getApp === "function" ? getApp() : null; if (app) app.recordDay = S.todayStr(); this.setData({ selectedDay: S.todayStr() }); this.onShow(); },
   // 喂养预设：选择后确认只记一次；保存失败保留选择可重试；切日后仍写回所选日
-  chooseFeed(e) { this.setData({ pendingFeed: +e.currentTarget.dataset.ml, customFeed: "" }); },
-  chooseCustomFeed() { const ml = Math.round(+this.data.customFeed); if (!(ml > 0)) { wx.showToast({ title: "填一下奶量 ml", icon: "none" }); return; } this.setData({ pendingFeed: ml }); },
-  cancelFeed() { this.setData({ pendingFeed: 0, customFeed: "" }); },
+  chooseFeed(e) { this.setData({ pendingFeed: +e.currentTarget.dataset.ml, customFeed: "", pendingFeedDay: this.data.selectedDay || S.todayStr() }); },
+  chooseCustomFeed() { const ml = Math.round(+this.data.customFeed); if (!(ml > 0)) { wx.showToast({ title: "填一下奶量 ml", icon: "none" }); return; } this.setData({ pendingFeed: ml, pendingFeedDay: this.data.selectedDay || S.todayStr() }); },
+  cancelFeed() { this.setData({ pendingFeed: 0, customFeed: "", pendingFeedDay: "" }); },
   confirmFeed() {
     if (this.feedSaving || !this.data.pendingFeed) return;
     this.feedSaving = true;
-    const day = this.data.selectedDay || S.todayStr(), ml = this.data.pendingFeed;
+    const day = this.data.pendingFeedDay || this.data.selectedDay || S.todayStr(), ml = this.data.pendingFeed; // 失败切日重试仍写原始日
     const ts = day === S.todayStr() ? Date.now() : new Date(day + "T12:00:00").getTime();
     try { S.commitLatest(db => { db.records.push({ id: S.uid(), type: "feed", ts, kind: "奶粉", ml, minutes: 0, food: "", note: "" }); }); }
     catch (e) { this.feedSaving = false; wx.showToast({ title: "保存失败，选择已保留，请重试", icon: "none" }); return; }
-    this.feedSaving = false; this.setData({ pendingFeed: 0, customFeed: "" });
+    this.feedSaving = false; this.setData({ pendingFeed: 0, customFeed: "", pendingFeedDay: "" });
     wx.showToast({ title: "已记 " + ml + " ml", icon: "none" }); this.onShow();
   },
   editPresets() { this.setData({ editingPresets: true, presetText: this.data.feedPresets.join(",") }); },
@@ -151,16 +151,16 @@ Page({
   resetPresets() { try { S.commitLatest(db => { db.feedPresets = I.DEFAULT_FEED_PRESETS.slice(); }); } catch (e) { wx.showToast({ title: "保存失败，请重试", icon: "none" }); return; }
     this.setData({ editingPresets: false }); this.onShow(); },
   // 尿布快捷：先选可撤回，确认才落库；混合只计一条
-  chooseDiaper(e) { this.setData({ pendingDiaper: e.currentTarget.dataset.kind }); },
-  cancelDiaper() { this.setData({ pendingDiaper: "" }); },
+  chooseDiaper(e) { this.setData({ pendingDiaper: e.currentTarget.dataset.kind, pendingDiaperDay: this.data.selectedDay || S.todayStr() }); },
+  cancelDiaper() { this.setData({ pendingDiaper: "", pendingDiaperDay: "" }); },
   confirmDiaper() {
     if (this.diaperSaving || !this.data.pendingDiaper) return;
     this.diaperSaving = true;
-    const day = this.data.selectedDay || S.todayStr(), kind = this.data.pendingDiaper;
+    const day = this.data.pendingDiaperDay || this.data.selectedDay || S.todayStr(), kind = this.data.pendingDiaper;
     const ts = day === S.todayStr() ? Date.now() : new Date(day + "T12:00:00").getTime();
     try { S.commitLatest(db => { db.records.push({ id: S.uid(), type: "diaper", ts, kind, note: "" }); }); }
     catch (e) { this.diaperSaving = false; wx.showToast({ title: "保存失败，选择已保留，请重试", icon: "none" }); return; }
-    this.diaperSaving = false; this.setData({ pendingDiaper: "" });
+    this.diaperSaving = false; this.setData({ pendingDiaper: "", pendingDiaperDay: "" });
     wx.showToast({ title: "已记尿布 · " + kind, icon: "none" }); this.onShow();
   },
   goModule(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
