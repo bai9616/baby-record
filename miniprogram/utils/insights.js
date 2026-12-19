@@ -131,7 +131,11 @@ function report(records, startDay, endDay) {
     sleepMin, growthCount: growth.length,
     heightChange: first && last && first.height !== null && last.height !== null ? +(last.height - first.height).toFixed(1) : null,
     weightChange: first && last && first.weight !== null && last.weight !== null ? +(last.weight - first.weight).toFixed(2) : null,
-    sources: list.slice().sort((a, b) => b.ts - a.ts) };
+    // 第十轮6：来源按实际重叠，跨日睡眠 ts 在区间外也要出现并标重叠分钟
+    sources: (records || []).filter(r => (r.ts >= from && r.ts < to) ||
+        (r.type === "sleep" && sleepOverlapMin(r, from, to) > 0))
+      .map(r => r.type === "sleep" ? Object.assign({}, r, { overlapMin: Math.round(sleepOverlapMin(r, from, to)) }) : r)
+      .sort((a, b) => b.ts - a.ts) };
 }
 function reportRange(kind, today) {
   if (kind === "week") { const d = new Date(today + "T00:00:00"); const back = (d.getDay() + 6) % 7;
@@ -152,6 +156,44 @@ function ageMonths(birth, day) {
   if (t.getDate() < b.getDate()) m--;
   return Math.max(0, m);
 }
+// 第十轮7：身高/体重趋势曲线点（百分比坐标，空值跳过不作零，y 越小越高）
+function growthChart(records) {
+  const rows = growthSeries(records);
+  const mk = key => {
+    const pts = rows.filter(r => r[key] !== null);
+    if (!pts.length) return [];
+    const vals = pts.map(r => r[key]), min = Math.min(...vals), max = Math.max(...vals);
+    const t0 = pts[0].ts, t1 = pts[pts.length - 1].ts;
+    return pts.map(r => ({ id: r.id, day: r.day, value: r[key],
+      x: t1 > t0 ? Math.round((r.ts - t0) / (t1 - t0) * 100) : 50,
+      y: max > min ? Math.round((1 - (r[key] - min) / (max - min)) * 100) : 50 }));
+  };
+  return { height: mk("height"), weight: mk("weight") };
+}
+// 第十轮8：报告历史周期锚点平移（月末钳制，跨年准确）
+function shiftAnchor(kind, anchor, dir) {
+  if (kind === "week") return addDays(anchor, 7 * dir);
+  if (kind === "month") {
+    const [y, m, d] = anchor.split("-").map(Number);
+    const t = new Date(y, m - 1 + dir, 1);
+    const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    return t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(Math.min(d, last));
+  }
+  return addDays(anchor, dir);
+}
+// 第十轮3：纪念卡照片复验——必须仍存在且仍家人可见，否则失效
+function validKeepsake(records, id) {
+  const r = (records || []).find(x => x.id === id);
+  return r && r.photoPath && r.family === true ? { id: r.id, photoPath: r.photoPath, day: dayStr(r.ts) } : null;
+}
+// 第十轮9：成长足迹（出生+里程碑，按日期倒序，标月龄）
+function footprints(records, birth) {
+  return (records || []).filter(r => r.type === "note" || r.type === "birth")
+    .slice().sort((a, b) => b.ts - a.ts)
+    .map(r => ({ id: r.id, day: dayStr(r.ts), title: r.text || (r.type === "birth" ? "宝宝出生了" : "里程碑"),
+      monthAge: birth ? ageMonths(birth, dayStr(r.ts)) : null }));
+}
 module.exports = { pad, dayStr, addDays, inDay, DEFAULT_FEED_PRESETS, feedPresets,
-  sleepMinutes, sleepDayNight, sleepTrend, daySummary, growthSeries, monthGroups,
-  handover, reminderBuckets, report, reportRange, keepsakePhotos, ageMonths };
+  sleepMinutes, sleepDayNight, sleepTrend, daySummary, growthSeries, growthChart, monthGroups,
+  handover, reminderBuckets, report, reportRange, shiftAnchor, keepsakePhotos, validKeepsake,
+  footprints, ageMonths };

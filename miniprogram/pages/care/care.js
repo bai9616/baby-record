@@ -2,7 +2,7 @@ const S = require("../../utils/store.js");
 const M = require("../../utils/remind.js");
 const I = require("../../utils/insights.js");
 Page({
-  data: { tab: "handover", handover: null, buckets: null, reportKind: "day", report: null },
+  data: { tab: "handover", handover: null, buckets: null, reportKind: "day", report: null, reportAnchor: "" },
   onLoad(q) { if (q.tab) this.setData({ tab: q.tab }); },
   onShow() { this.refresh(); },
   switchTab(e) { this.setData({ tab: e.currentTarget.dataset.tab }); this.refresh(); },
@@ -10,17 +10,13 @@ Page({
     const db = S.load(), today = S.todayStr(), now = Date.now();
     const todos = M.todayTodos(db, today);
     const h = I.handover(db, now, todos);
-    // 提醒中心条目：自定义（每日，含改期 snoozeUntil）+ 疫苗/体检待办映射日期
-    const items = [];
-    (db.reminders || []).forEach(r => items.push({ key: "custom-" + r.id, id: r.id, kind: "custom",
-      title: r.title + (r.time ? " " + r.time : ""), date: r.snoozeUntil && r.snoozeUntil > today ? r.snoozeUntil : today,
-      done: !!db.reminderDone[today + "|custom-" + r.id] }));
-    todos.filter(t => t.vaccine).forEach(t => items.push({ key: t.key, kind: "vaccine",
-      title: t.title, date: t.date, done: t.done }));
-    todos.filter(t => !t.vaccine && !t.custom).forEach(t => items.push({ key: t.key, kind: "suggest",
-      title: t.title, date: today, done: t.done }));
+    // 第十轮5：统一待办来源（与记录首页/交接共用），改期后今天不再出现
+    const items = M.reminderItems(db, today).map(t => ({ key: t.key, id: t.id || "",
+      kind: t.custom ? "custom" : t.vaccine ? "vaccine" : "suggest",
+      title: t.title + (t.custom && t.time ? " " + t.time : ""), date: t.date || today, done: t.done }));
     const lastFeed = h.summary.lastFeed;
-    const range = I.reportRange(this.data.reportKind, today);
+    const anchor = this.data.reportAnchor || today;
+    const range = I.reportRange(this.data.reportKind, anchor);
     const rep = I.report(db.records, range[0], range[1]);
     this.setData({
       updatedText: S.fmtTime(h.updatedAt),
@@ -38,8 +34,9 @@ Page({
       buckets: I.reminderBuckets(items, today),
       report: Object.assign({}, rep, {
         sleepText: S.fmtDuration(rep.sleepMin),
-        sources: rep.sources.slice(0, 30).map(r => ({ id: r.id, day: I.dayStr(r.ts),
-          time: S.fmtTime(r.ts), title: S.recordTitle(r) }))
+        sources: rep.sources.slice(0, 30).map(r => ({ id: r.id, type: r.type, day: I.dayStr(r.ts),
+          time: S.fmtTime(r.ts), title: S.recordTitle(r) +
+            (r.overlapMin ? "（本期 " + r.overlapMin + " 分钟）" : "") }))
       })
     });
   },
@@ -57,5 +54,15 @@ Page({
     catch (err) { wx.showToast({ title: "保存失败，请重试", icon: "none" }); return; }
     wx.showToast({ title: "已改到明天", icon: "none" }); this.refresh();
   },
-  switchReport(e) { this.setData({ reportKind: e.currentTarget.dataset.kind }); this.refresh(); }
+  switchReport(e) { this.setData({ reportKind: e.currentTarget.dataset.kind, reportAnchor: S.todayStr() }); this.refresh(); },
+  // 第十轮8：历史周期前后翻（不越过今天所在周期）
+  shiftPeriod(e) { const dir = +e.currentTarget.dataset.dir;
+    const anchor = I.shiftAnchor(this.data.reportKind, this.data.reportAnchor || S.todayStr(), dir);
+    if (dir > 0 && I.reportRange(this.data.reportKind, anchor)[0] > S.todayStr()) {
+      wx.showToast({ title: "已经是当前周期", icon: "none" }); return; }
+    this.setData({ reportAnchor: anchor }); this.refresh(); },
+  openSource(e) { const { id, type } = e.currentTarget.dataset;
+    if (["feed","sleep","diaper","growth","note"].includes(type))
+      wx.navigateTo({ url: "/pages/record/record?type=" + type + "&id=" + encodeURIComponent(id) });
+    else wx.showToast({ title: "这类记录在时光页查看", icon: "none" }); }
 });

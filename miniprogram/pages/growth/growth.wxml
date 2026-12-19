@@ -4,6 +4,8 @@
   <view class="card">
     <view class="card-title">成长数据中心（按实测日期，空值不作零）</view>
     <block wx:if="{{series.length}}">
+      <canvas canvas-id="growthChart" style="width:640rpx;height:300rpx;width:100%;"></canvas>
+      <view class="hint">趋势曲线：橙线身高 cm、红线体重 kg（各自按实测范围缩放，空值跳过不作零）</view>
       <view class="hint">最近一次 {{latest.day}}：{{latest.height ? latest.height + ' cm' : '身高未测'}} · {{latest.weight ? latest.weight + ' kg' : '体重未测'}}</view>
       <view wx:for="{{series}}" wx:key="id" class="check-row" bindtap="editGrowth" data-id="{{item.id}}">
         <view style="flex:1;">

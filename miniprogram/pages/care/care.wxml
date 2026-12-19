@@ -45,6 +45,10 @@
       <view class="seg-btn {{reportKind === 'week' ? 'on' : ''}}" bindtap="switchReport" data-kind="week">周</view>
       <view class="seg-btn {{reportKind === 'month' ? 'on' : ''}}" bindtap="switchReport" data-kind="month">月</view>
     </view>
+    <view class="row" style="margin-bottom:20rpx;">
+      <text class="link" bindtap="shiftPeriod" data-dir="-1">‹ 上一周期</text>
+      <text class="hint">{{report.startDay}} 至 {{report.endDay}}</text>
+      <text class="link" bindtap="shiftPeriod" data-dir="1">下一周期 ›</text></view>
     <view class="card">
       <view class="card-title">{{report.startDay}} 至 {{report.endDay}}</view>
       <view class="check-row"><text>🍼 奶量：{{report.hasFeed ? report.feedMl + ' ml · ' + report.feedCount + ' 次' : '无记录'}}</text></view>
@@ -54,7 +58,7 @@
       <view class="hint" style="margin-top:16rpx;">无记录与 0 分开显示；只汇总已记数据，不给医疗判断。</view>
     </view>
     <view class="card"><view class="card-title">来源记录</view>
-      <view wx:for="{{report.sources}}" wx:key="id" class="check-row"><text>{{item.day}} {{item.time}} · {{item.title}}</text></view>
+      <view wx:for="{{report.sources}}" wx:key="id" class="check-row" bindtap="openSource" data-id="{{item.id}}" data-type="{{item.type}}"><text style="flex:1;">{{item.day}} {{item.time}} · {{item.title}}</text><text class="link">详情 ›</text></view>
       <view wx:if="{{!report.sources.length}}" class="hint">这个区间还没有记录。</view>
     </view>
   </block>

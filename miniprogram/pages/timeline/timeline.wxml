@@ -41,7 +41,7 @@
     </block>
     <view wx:if="{{pendingFeed}}" class="row" style="margin-top:20rpx;">
       <text class="link" bindtap="cancelFeed">取消</text>
-      <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="confirmFeed">确认记 {{pendingFeed}} ml</view>
+      <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="confirmFeed">确认记 {{pendingFeed}} ml{{pendingFeedDay && pendingFeedDay !== selectedDay ? "（记到 " + pendingFeedDay + "）" : ""}}</view>
     </view>
     <view class="card-title" style="margin-top:28rpx;">快速尿布（先选，确认才记）</view>
     <view class="seg">
@@ -51,7 +51,7 @@
     </view>
     <view wx:if="{{pendingDiaper}}" class="row" style="margin-top:20rpx;">
       <text class="link" bindtap="cancelDiaper">撤回选择</text>
-      <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="confirmDiaper">确认记尿布 · {{pendingDiaper}}</view>
+      <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="confirmDiaper">确认记尿布 · {{pendingDiaper}}{{pendingDiaperDay && pendingDiaperDay !== selectedDay ? "（记到 " + pendingDiaperDay + "）" : ""}}</view>
     </view>
     <view class="hint" style="margin-top:20rpx;">睡眠昼夜（白天 07:00–19:00，其余夜间，跨午夜按天拆）：白天 {{sleepDN.dayText}} · 夜间 {{sleepDN.nightText}}</view>
     <view class="card-title" style="margin-top:20rpx;">近 7 天睡眠</view>

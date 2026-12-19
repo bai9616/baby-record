@@ -30,17 +30,22 @@
     <block wx:if="{{keepsake.length}}">
       <view style="display:flex;flex-wrap:wrap;gap:12rpx;margin-top:20rpx;">
         <image wx:for="{{keepsake}}" wx:key="id" src="{{item.photoPath}}" mode="aspectFill"
-          bindtap="selectPhoto" data-path="{{item.photoPath}}"
+          bindtap="selectPhoto" data-id="{{item.id}}" data-path="{{item.photoPath}}"
           style="width:150rpx;height:150rpx;border-radius:20rpx;border:{{selectedPhoto === item.photoPath ? '6rpx solid #A44230' : '6rpx solid transparent'}};" />
       </view>
       <view wx:if="{{cardReady}}" style="text-align:center;margin-top:28rpx;background:#FFF8EF;border-radius:28rpx;padding:32rpx;">
         <view style="font-size:40rpx;font-weight:800;">{{babyName}} · {{monthAge}} 月龄</view>
-        <image src="{{selectedPhoto}}" mode="aspectFill" style="width:420rpx;height:420rpx;border-radius:24rpx;margin-top:20rpx;" />
+        <image src="{{selectedPhoto}}" bindtap="previewSelected" mode="aspectFill" style="width:420rpx;height:420rpx;border-radius:24rpx;margin-top:20rpx;" />
         <view class="hint" style="margin-top:16rpx;">装下小时光，慢慢长大</view>
       </view>
       <view class="primary-btn" bindtap="savePoster">保存纪念海报到相册</view>
     </block>
     <view class="empty" wx:else>暂无家人可见照片。先在时光页把照片标为家人可见，再回来做纪念卡。</view>
+  </view>
+  <view class="card" wx:if="{{footprints.length}}">
+    <view class="card-title">成长足迹</view>
+    <view wx:for="{{footprints}}" wx:key="id" class="check-row">
+      <text>👣 {{item.day}}{{item.monthAge !== null ? ' · ' + item.monthAge + ' 月龄' : ''}} · {{item.title}}</text></view>
   </view>
   <canvas canvas-id="poster" style="width:600px;height:800px;position:absolute;left:-9999px;top:0;"></canvas>
 </view>

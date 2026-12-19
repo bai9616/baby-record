@@ -73,3 +73,7 @@ page {
 
 /* R-034 禁用主按钮：浅杏底 + 辅助字，不用白字 */
 .primary-btn[disabled]{background:#FFE7DC;color:#795E56}
+/* 第十轮10：十模块小屏/大字号——分段可换行、行内文字可收缩、画布不溢出 */
+.seg{flex-wrap:wrap}.seg-btn{min-width:150rpx}
+.check-row>text,.check-row>view{min-width:0}
+canvas{max-width:100%}
