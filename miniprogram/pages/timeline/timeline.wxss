@@ -21,3 +21,4 @@
 .offbtn{color:#c4a99e;font-size:24rpx;flex:none;padding:8rpx}
 .shade{position:fixed;inset:0;z-index:10;background:rgba(61,44,41,.45);display:flex;align-items:center;justify-content:center}
 .fbcard{width:82%;margin:0}
+.todotitle{min-width:0;overflow-wrap:anywhere}

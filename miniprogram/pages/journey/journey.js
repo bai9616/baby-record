@@ -32,6 +32,7 @@ Page({
     this.setData({current,stop,today,first,scrollTo:'st'+Math.max(stop,0)})
     this.draw()
   },
+  goTodos(){wx.switchTab({url:'/pages/timeline/timeline'})},
   draw(){
     const db=S.load(),{stop,family,limit}=this.data
     const groups=R.group(db,family)
@@ -39,6 +40,9 @@ Page({
     let dates=Object.keys(groups).filter(d=>!from||(d>=from&&d<=to)).sort().reverse()
     if(family)dates=Object.keys(groups).sort().reverse()
     const birth=db.baby.birth, monthDay=birth?R.dayOf(S.addMonths(birth,1)):''
+    const today=S.todayStr()
+    // Keep distant future appointments below today's records.
+    dates=dates.filter(d=>d===today).concat(dates.filter(d=>d>today).reverse(),dates.filter(d=>d<today))
     const cards=dates.slice(0,limit).map(d=>{
       const c=groups[d]
       // 大事节点放大：出生当天、满月、打疫苗/体检那天
@@ -47,7 +51,9 @@ Page({
       return {...c,big,open:!!(this.data.openDays||{})[d]}
     })
     const actions=(types[stop]||[]).map(k=>({k,title:titles[k]||S.TYPES[k].label}))
-    this.setData({actions,cards,more:dates.length>limit,birth:db.baby.birth,
+    const pending=family?[]:M.todayTodos(db,S.todayStr()).filter(t=>!t.done)
+    const focus=pending.find(t=>t.vaccine) || pending[0]
+    this.setData({todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,more:dates.length>limit,birth:db.baby.birth,
       empty:!cards.length,stageName:R.labels[stop]||''})
   },
   station(e){

@@ -1,8 +1,77 @@
 const S = require("../../utils/store.js");
 
+const V=require('../../utils/vaccinePlan')
+const R=require('../../utils/route')
 Page({
+  choose() {
+    const db=S.load(), plan=db.vaccinePlan
+    const options=V.catalog.map(([id,m,name])=>({
+      id,name,paid:m==null,locked:!!db.vaccines[id],
+      checked:!!db.vaccines[id] || (plan?plan.ids.includes(id):m!=null),
+      date:db.vaccines[id]?.date || plan?.dates[id] || V.due(db.baby.birth,m)
+    }))
+    this.setData({choosing:true,options,initial:!plan})
+  },
+  toggleOption(e) {
+    const i=+e.currentTarget.dataset.i, o=this.data.options[i]
+    if(!o.locked)this.setData({['options['+i+'].checked']:!o.checked})
+  },
+  selectFree(e) {
+    const all=e.currentTarget.dataset.mode==='all'
+    this.setData({options:this.data.options.map(o=>o.paid||o.locked?o:{...o,checked:all})})
+  },
+  pickPlan(e) {
+    this.setData({['options['+e.currentTarget.dataset.i+'].date']:e.detail.value})
+  },
+  cancelPlan(){this.setData({choosing:false})},
+  savePlan() {
+    const db=S.load(), ids=[], dates={}
+    for(const o of this.data.options){
+      if(!o.checked)continue
+      ids.push(o.id)
+      if(o.locked) {
+        if(db.vaccinePlan?.dates[o.id])dates[o.id]=db.vaccinePlan.dates[o.id]
+        continue
+      }
+      if(o.date && o.date<db.baby.birth)return wx.showToast({title:'计划早于出生日期',icon:'none'})
+      if(o.date && o.date!==V.due(db.baby.birth,V.catalog.find(v=>v[0]===o.id)[1]))dates[o.id]=o.date
+    }
+    const commit=()=>{
+      db.vaccinePlan={ids,dates}
+      S.save(db)
+      this.setData({choosing:false,ym:"",selected:""})
+      this.refresh()
+    }
+    if(ids.some(id=>['opt_five','opt_four','opt_ipv','opt_hav','opt_men'].includes(id))){
+      wx.showModal({title:'请核对接种证',content:'联合疫苗、自选单苗可能与免费剂次重叠。请按门诊方案取消重复项目，系统不会自动替换。',confirmText:'已核对',cancelText:'返回调整',success:r=>{if(r.confirm)commit()}})
+    }else commit()
+  },
+  changeMonth(e){
+    const [y,m]=this.data.ym.split('-').map(Number)
+    const t=new Date(y,m-1+Number(e.currentTarget.dataset.step),1)
+    this.calendar(t.getFullYear()+'-'+S.pad(t.getMonth()+1),'')
+  },
+  pickMonth(e){this.calendar(e.detail.value.slice(0,7),'')},
+  pickDay(e){this.calendar(this.data.ym,e.currentTarget.dataset.day)},
+  calendar(ym,selected){
+    const marks={}
+    for(const e of this.events){
+      const mark=marks[e.date] || (marks[e.date]={plans:[],logs:[],pics:[]})
+      mark[e.done?'logs':'plans'].push(e.name)
+    }
+    const month=this.events.filter(e=>e.date.startsWith(ym))
+    this.setData({ym,selected,cells:R.calendar(ym,marks),entries:selected?month.filter(e=>e.date===selected):month})
+  },
+  openEntry(e){
+    if(e.currentTarget.dataset.kind==='custom')this.tapCustom(e)
+    else this.tapVaccine(e)
+  },
+
   data: { born: false, groups: [], customs: [], checkups: [], editing: null },
-  onShow() { this.refresh(); },
+  onLoad(query){
+    if(/^\d{4}-\d{2}-\d{2}$/.test(query.day))this.setData({ym:query.day.slice(0,7),selected:query.day})
+  },
+  onShow() { if(!this.data.choosing && !this.data.editing)this.refresh(); },
   refresh() {
     const db = S.load();
     this.activeDay=getApp().activeDay||S.todayStr();getApp().activeDay=null;
@@ -10,24 +79,23 @@ Page({
     const birth = new Date(db.baby.birth + "T00:00:00");
     const now = new Date(); now.setHours(0, 0, 0, 0);
     const groups = [];
-    for (const [id, months, name, note] of S.VACCINES) {
-      const due = S.addMonths(birth, months);
-      const rec = db.vaccines[id];
-      let status, color;
-      if (rec) { status = "已打"; color = "#4caf7d"; }
-      else if (now >= due) { status = "未登记"; color = "#e0a83c"; }
-      else if (due - now <= 14 * 864e5) { status = "临近"; color = "#e8836b"; }
-      else { status = "未到时间"; color = "#9a7f78"; }
-      const label = (months === 0 ? "出生时" : months < 12 ? months + " 月龄" : (months / 12) + " 岁")
-        + " · " + S.fmtDate(due);
-      const item = {
-        id, name, status, color, done: !!rec,
-        sub: rec ? rec.date + (rec.place ? " · " + rec.place : "") + (rec.note ? " · " + rec.note : "") : note
-      };
-      const g = groups[groups.length - 1];
-      if (g && g.label === label) g.items.push(item);
-      else groups.push({ label, items: [item] });
+    const today=S.todayStr()
+    this.events=V.events(db)
+    const next=this.events.find(e=>!e.done && e.date>=today)
+    const ym=this.data.ym || (next?.date || today).slice(0,7)
+    this.calendar(ym,this.data.selected || '')
+    const rows=V.rows(db).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'))
+    for(const {id,name,date,done,paid,note} of rows){
+      const rec=db.vaccines[id]
+      const label=date || '待定日期'
+      const item={id,name,done,status:done?'已打':!date?'待定':date<today?'未登记':'计划',
+        color:done?'#14755e':'#a55532',sub:(paid?'自选':'免费')+' · '+(done?[rec.date,rec.place,rec.note].filter(Boolean).join(' · '):note||'参考日期')}
+      const g=groups[groups.length-1]
+      if(g && g.label===label)g.items.push(item)
+      else groups.push({label,items:[item]})
     }
+    this.setData({today,birth:db.baby.birth})
+    if(!db.vaccinePlan)this.choose()
     const customs = db.customVaccines.map(c => ({
       id: c.id, name: c.name, done: !!c.date,
       sub: (c.date ? "已打 " + c.date : (c.plan ? "计划 " + c.plan : "")) + (c.note ? " · " + c.note : "")
@@ -46,11 +114,11 @@ Page({
   },
   tapVaccine(e) {
     const db = S.load(); const id = e.currentTarget.dataset.id;
-    const v = S.VACCINES.find(x => x[0] === id);
+    const v = V.catalog.find(x => x[0] === id);
     const rec = db.vaccines[id] || {};
     this.setData({ editing: {
       kind: "vaccine", id, title: "💉 " + v[2],
-      date: rec.date || this.activeDay, place: rec.place || "", note: rec.note || "",
+      plan:V.rows(db).find(o=>o.id===id).date || '', date: rec.date || '', place: rec.place || "", note: rec.note || "",
       marked: !!db.vaccines[id]
     }});
   },
@@ -80,7 +148,12 @@ Page({
   cancelEdit() { this.setData({ editing: null }); },
   saveEdit() {
     const db = S.load(); const ed = this.data.editing;
-    if (ed.kind === "vaccine") {
+    if(ed.date && (ed.date> S.todayStr() || ed.date<db.baby.birth))return wx.showToast({title:'实际日期超出范围',icon:'none'})
+    if(ed.plan && ed.plan<db.baby.birth)return wx.showToast({title:'计划早于出生日期',icon:'none'})
+    if(ed.kind==='vaccine' && !ed.date){
+      if(!ed.plan)return wx.showToast({title:'请选择计划日期',icon:'none'})
+      db.vaccinePlan.dates[ed.id]=ed.plan
+    } else if (ed.kind === "vaccine") {
       db.vaccines[ed.id] = { date: ed.date || S.todayStr(), place: ed.place, note: ed.note };
     } else if (ed.kind === "checkup") {
       db.checkupsDone[ed.id] = { date: ed.date || S.todayStr(), note: ed.note };
@@ -90,13 +163,13 @@ Page({
       if (ed.id) Object.assign(db.customVaccines.find(x => x.id === ed.id), data);
       else db.customVaccines.push(Object.assign({ id: S.uid() }, data));
     }
-    S.save(db); this.refresh();
+    S.save(db); this.setData({ym:(ed.date||ed.plan||S.todayStr()).slice(0,7),selected:""}); this.refresh();
   },
   unmark() {
     const db = S.load(); const ed = this.data.editing;
     if (ed.kind === "vaccine") delete db.vaccines[ed.id];
     else if (ed.kind === "checkup") delete db.checkupsDone[ed.id];
     else db.customVaccines = db.customVaccines.filter(x => x.id !== ed.id);
-    S.save(db); this.refresh();
+    S.save(db); this.setData({ym:(ed.date||ed.plan||S.todayStr()).slice(0,7),selected:""}); this.refresh();
   }
 });

@@ -40,6 +40,9 @@ Page({
     }
     S.save(db); this.onShow();
   },
+  openVaccine(e) {
+    wx.navigateTo({url:'/pages/vaccine/vaccine?day='+e.currentTarget.dataset.day})
+  },
   toggleTodo(e) {
     const db = S.load(), key = S.todayStr() + "|" + e.currentTarget.dataset.key;
     if (db.reminderDone[key]) delete db.reminderDone[key];

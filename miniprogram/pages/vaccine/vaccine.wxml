@@ -1,8 +1,41 @@
 <view class="wrap">
   <block wx:if="{{born}}">
+    <block wx:if="{{choosing}}">
+      <view class="card">
+        <view class="hero-big">选择接种计划</view>
+        <view class="hint">按接种证勾选。日期仅供参考，可点日期调整。取消选择只移除计划，保留已接种记录和手填预约。</view>
+        <view class="day-title">免费 · 0–6 岁常用方案参考</view>
+        <view class="tools"><text bindtap="selectFree" data-mode="all">全选免费</text><text bindtap="selectFree" data-mode="none">清空未打项</text></view>
+        <block wx:for="{{options}}" wx:key="id">
+          <block wx:if="{{item.id === 'opt_five'}}">
+            <view class="day-title">常见自费 · 自愿选择</view>
+            <view class="hint">各地免费政策不同。每项先列一剂，按门诊安排选日期，后续剂次用「添加自定义疫苗」。未定日期不进日历。五联等可能与单苗重复，请核对。</view>
+          </block>
+          <view class="option">
+            <view class="choice" bindtap="toggleOption" data-i="{{index}}"><text class="{{item.checked?'yes':''}}">{{item.checked?'☑':'☐'}} </text>{{item.name}}</view>
+            <text wx:if="{{item.locked}}">已接种</text>
+            <picker wx:elif="{{item.checked}}" mode="date" start="{{birth}}" value="{{item.date || today}}" data-i="{{index}}" bindchange="pickPlan"><view class="date">{{item.date || '选日期'}} ›</view></picker>
+          </view>
+        </block>
+      </view>
+      <view class="foot"><view class="primary-btn" bindtap="savePlan">保存方案，更新日历</view>
+      <view wx:if="{{!initial}}" class="row-btn" bindtap="cancelPlan">取消调整</view></view>
+    </block>
+    <block wx:else>
     <view class="card">
-      <view class="card-title">免费疫苗（国家免疫规划 0–6 岁）</view>
-      <view class="hint">以下为原型中的参考项目，请以接种证和门诊安排为准。需要日历提醒时，在下方添加自定义疫苗并选择计划日期。</view>
+      <view class="tools"><text>接种日历</text><text bindtap="choose">调整方案 ›</text></view>
+      <view class="tools"><text data-step="-1" bindtap="changeMonth">上月</text><picker mode="date" fields="month" value="{{ym}}-01" bindchange="pickMonth">{{ym}} ▾</picker><text data-step="1" bindtap="changeMonth">下月</text></view>
+      <view class="grid">
+        <view wx:for="{{['一','二','三','四','五','六','日']}}" wx:key="*this">{{item}}</view>
+        <block wx:for="{{cells}}" wx:key="key">
+          <view wx:if="{{item.n}}" class="cell {{selected===item.date?'sel':''}}" data-day="{{item.date}}" bindtap="pickDay">{{item.n}}<view class="marks"><text wx:if="{{item.plan}}">●</text><text class="yes" wx:if="{{item.log}}">●</text></view></view>
+          <view wx:else></view>
+        </block>
+      </view>
+      <view class="tools"><text>● 计划　<text class="yes">● 已接种</text></text><text bindtap="pickDay" data-day="">看全月</text></view>
+      <view class="hint" wx:if="{{!entries.length}}">{{selected?'当天':'本月'}}没有接种安排</view>
+      <view class="option" wx:for="{{entries}}" wx:key="id" bindtap="openEntry" data-kind="{{item.kind}}" data-id="{{item.id}}">{{item.date}}　{{item.name}} · {{item.done?'已打':'计划'}} ›</view>
+      <view class="hint">计划仅作提醒，以接种证和门诊安排为准。点项目可改期或登记接种。</view>
     </view>
     <block wx:for="{{groups}}" wx:key="label" wx:for-item="g">
       <view class="day-title">{{g.label}}</view>
@@ -36,6 +69,7 @@
       </view>
       <view class="item-time" style="color:{{item.color}}">{{item.status}}</view>
     </view>
+    </block>
   </block>
   <view class="card" wx:else>
     <view class="empty">宝宝出生后填上出生日期，\n这里会按月龄生成疫苗与体检表</view>
@@ -44,7 +78,7 @@
   <!-- 编辑弹层 -->
   <view wx:if="{{editing}}" style="position:fixed;inset:0;background:rgba(61,44,41,.45);z-index:10;" bindtap="cancelEdit"></view>
   <view wx:if="{{editing}}"
-    style="position:fixed;left:0;right:0;bottom:0;background:#fff;z-index:11;border-radius:40rpx 40rpx 0 0;padding:40rpx;">
+    style="position:fixed;left:0;right:0;bottom:0;background:#fff;z-index:11;border-radius:40rpx 40rpx 0 0;padding:40rpx 40rpx calc(40rpx + env(safe-area-inset-bottom));max-height:85vh;overflow-y:auto;">
     <view style="font-size:34rpx;font-weight:700;">{{editing.title}}</view>
     <block wx:if="{{editing.kind === 'custom'}}">
       <view class="field-label">疫苗名称</view>
@@ -54,23 +88,27 @@
         <view class="field">{{editing.plan || '点选日期'}}</view>
       </picker>
       <view class="field-label">已打日期（打完再填）</view>
-      <picker mode="date" value="{{editing.date}}" bindchange="onInput" data-k="date">
+      <picker mode="date" start="{{birth}}" end="{{today}}" value="{{editing.date || today}}" bindchange="onInput" data-k="date">
         <view class="field">{{editing.date || '点选日期'}}</view>
       </picker>
     </block>
     <block wx:else>
+      <block wx:if="{{editing.kind==='vaccine' && !editing.marked}}">
+        <view class="field-label">计划日期（未接种只填这一项）</view>
+        <picker mode="date" start="{{birth}}" value="{{editing.plan || today}}" bindchange="onInput" data-k="plan"><view class="field">{{editing.plan || '选择日期'}}</view></picker>
+      </block>
       <view class="field-label">{{editing.kind === 'vaccine' ? '接种日期' : '体检日期'}}</view>
-      <picker mode="date" value="{{editing.date}}" bindchange="onInput" data-k="date">
-        <view class="field">{{editing.date}}</view>
+      <picker mode="date" start="{{birth}}" end="{{today}}" value="{{editing.date || today}}" bindchange="onInput" data-k="date">
+        <view class="field">{{editing.date || "打完后选择实际日期"}}</view>
       </picker>
-      <block wx:if="{{editing.kind === 'vaccine'}}">
+      <block wx:if="{{editing.kind === 'vaccine' && editing.date}}">
         <view class="field-label">接种地点（可选）</view>
         <input class="field" value="{{editing.place}}" placeholder="比如：社区卫生服务中心" bindinput="onInput" data-k="place" />
       </block>
     </block>
-    <view class="field-label">备注（可选）</view>
-    <input class="field" value="{{editing.note}}" placeholder="比如：当晚低烧 37.8" bindinput="onInput" data-k="note" />
-    <view class="primary-btn" bindtap="saveEdit">{{editing.kind === 'custom' ? '保存' : '标记完成'}}</view>
+    <block wx:if="{{editing.kind!=='vaccine' || editing.date}}"><view class="field-label">备注（可选）</view>
+    <input class="field" value="{{editing.note}}" placeholder="比如：当晚低烧 37.8" bindinput="onInput" data-k="note" /></block>
+    <view class="primary-btn" bindtap="saveEdit">{{editing.kind === 'custom' ? '保存' : editing.date ? '标记完成' : '保存计划'}}</view>
     <view wx:if="{{editing.marked}}" bindtap="unmark"
       style="text-align:center;color:#9a7f78;padding:24rpx 0 4rpx;">
       {{editing.kind === 'custom' ? '删除这条' : '取消标记'}}</view>

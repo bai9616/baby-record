@@ -1,3 +1,4 @@
+const V = require("./vaccinePlan")
 const S=require('./store')
 const labels=['备孕','孕期','出生','婴儿期','幼儿期','学龄前']
 const stage=i=>i===0?'prep':i===1?'preg':'born'
@@ -29,11 +30,10 @@ function group(db,family){
     if(!family && r.type!=='photo')day.logs.push(S.fmtTime(r.ts)+'  '+S.recordTitle(r))
   }
   if(!family){
-    for(const c of db.customVaccines){
-      if(c.date)get(c.date).logs.push('已接种 · '+c.name)
-      else if(c.plan)get(c.plan).plans.push(c.name)
+    for(const e of V.events(db)){
+      if(e.done)get(e.date).logs.push("已接种 · "+e.name)
+      else if(db.vaccinePlan || e.kind==="custom")get(e.date).plans.push(e.name)
     }
-    for(const [id,,name] of S.VACCINES)if(db.vaccines[id]?.date)get(db.vaccines[id].date).logs.push('已接种 · '+name)
     for(const [id,,name] of S.CHECKUP_NODES)if(db.checkupsDone[id]?.date)get(db.checkupsDone[id].date).logs.push('体检 · '+name)
   }
   return groups

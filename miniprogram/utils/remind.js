@@ -45,12 +45,6 @@ if (days >= 274) add("food", "辅食 2–3 次/天", "");
 if (days >= 183) add("teeth", "清洁牙齿（纱布/指套牙刷，早晚）", "");
 add("safe-sleep", "安全睡眠：仰睡、床面无松软物品", "21:00");
 if (today.slice(8) === birth.slice(8)) add("monthly", "每月成长照 + 记身高体重", "");
-// 疫苗：下一针在 7 天内（含已到日子未打）
-for (const [id, months, name] of S.VACCINES) {
-if (db.vaccines[id] && db.vaccines[id].date) continue;
-const due = dayOfDate(S.addMonths(birth, months));
-if (due <= addDays(today, 7)) { add("vaccine-" + id, "疫苗：" + name + "（预计 " + due + "，发热生病先问门诊）", ""); break;}
-}
 // 儿保：节点在 3 天内（含已到日子未记）
 for (const [id, months, name] of S.CHECKUP_NODES) {
 if (db.checkupsDone[id] && db.checkupsDone[id].date) continue;
@@ -64,7 +58,13 @@ return out;
 function todayTodos(db, today) {
 const done = db.reminderDone || {};
 const custom = (db.reminders || []).map(r => ({ key: "custom-" + r.id, id: r.id, title: r.title, time: r.time || "", custom: true}));
-return custom.concat(suggestions(db, today))
+const vaccines = require('./vaccinePlan').events(db).filter(e=>!e.done &&
+  e.date>=addDays(today,-7) && e.date<=addDays(today,7) &&
+  (db.vaccinePlan || e.kind==='custom' || ageDays(db.baby.birth,today)<366))
+  .map(e=>({key:'vaccine-'+e.id+'-'+e.date,vaccine:true,date:e.date,
+    title:(e.date<today?'待核对':e.date===today?'今日计划':'临近')+' · '+e.name+' '+e.date}))
+  .filter(e=>!db.suggestionOff[e.key] && !db.suggestionOff[e.key.slice(0,-11)])
+return vaccines.concat(custom,suggestions(db, today))
 .map(t => Object.assign({}, t, { done:!!done[today + "|" + t.key]}))
 .sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
 }

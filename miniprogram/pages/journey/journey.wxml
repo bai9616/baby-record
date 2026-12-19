@@ -75,6 +75,10 @@
       <view wx:for="{{actions}}" wx:key="k" bindtap="add" data-k="{{item.k}}">{{item.title}}</view>
     </view>
 
+    <view wx:if="{{!family && todoCount}}" class="pending" bindtap="goTodos">
+      <view>今日待办 · {{todoCount}} 项未完成　›</view>
+      <view class="hint">{{focus}}</view>
+    </view>
     <view class="card welcome" wx:if="{{empty}}">{{family?'还没有选给家人看的照片':'还没有记录，导入照片或记一笔吧'}}</view>
 
     <view class="tl">
@@ -83,7 +87,7 @@
         <text class="title">{{card.date}}</text>
         <text class="age">{{card.age}}{{card.logs.length?' · '+(card.open?'收起':'展开 '+card.logs.length+' 条'):''}}</text>
       </view>
-      <view class="remind" wx:for="{{card.plans}}" wx:key="*this">💉 疫苗预约 · {{item}}</view>
+      <view class="remind" wx:for="{{card.plans}}" wx:key="*this">💉 接种计划 · {{item}}</view>
       <view wx:for="{{card.pics}}" wx:key="id" class="frame">
         <image class="picture" lazy-load mode="widthFix" src="{{item.path}}" bindtap="preview" data-path="{{item.path}}"/>
         <view class="story" wx:if="{{item.story}}">{{item.story}}</view>

@@ -30,12 +30,13 @@
       </view>
     </block>
     <view wx:for="{{todos}}" wx:key="key" class="check-row {{item.done ? 'done' : ''}}">
-      <view class="checkbox" bindtap="toggleTodo" data-key="{{item.key}}">{{item.done ? '✓' : ''}}</view>
-      <text class="todotitle" bindtap="toggleTodo" data-key="{{item.key}}">{{item.time ? item.time + ' ' : ''}}{{item.title}}</text>
-      <text class="offbtn" bindtap="offTodo" data-key="{{item.key}}" data-id="{{item.id || ''}}">{{item.custom ? '删除' : '关闭'}}</text>
+      <text wx:if="{{item.vaccine}}" class="todotitle" bindtap="openVaccine" data-day="{{item.date}}">{{item.title}} ›</text>
+      <block wx:else><view class="checkbox" bindtap="toggleTodo" data-key="{{item.key}}">{{item.done ? '✓' : ''}}</view>
+      <text class="todotitle" bindtap="toggleTodo" data-key="{{item.key}}">{{item.time ? item.time + ' ' : ''}}{{item.title}}</text></block>
+      <text class="offbtn" bindtap="offTodo" data-key="{{item.key}}" data-id="{{item.id || ''}}">{{item.custom ? '删除' : item.vaccine ? '忽略' : '关闭'}}</text>
     </view>
     <view wx:if="{{!todos.length}}" class="hint" style="margin-top:16rpx;">今天没有待办。点「自定义提醒」加一条，比如每天吃 AD。</view>
-    <view class="hint" style="margin-top:16rpx;">月龄建议只是模板、不是医嘱，可关；微信弹通知提醒要正式发布后开通。</view>
+    <view class="hint" style="margin-top:16rpx;">接种计划提前 7 天显示，过期后保留 7 天供核对。点项目登记，忽略仅隐藏该次提醒。待办仅在小程序内显示。</view>
   </view>
 
   <view class="quick">
