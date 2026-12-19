@@ -129,10 +129,15 @@ Page({
     this.busy=true
     const callbacks={
       success:async res=>{
+        const rejected={unsupported:0,unreadable:0}
         wx.showLoading({title:'读取拍摄日期',mask:true})
         try{
           const seen=new Set(S.load().records.map(r=>r.photoHash).filter(Boolean)),drafts=[],reports=[]
           for(const f of res.tempFiles){
+            if(source==='file'){
+              const issue=await P.checkFile(f)
+              if(issue){rejected[issue]++;continue}
+            }
             const item=await P.inspect({...f,tempFilePath:f.tempFilePath||f.path},S.todayStr(),
               source==='chat'?'聊天图片':source==='file'?'聊天文件':'相册或拍照')
             if(item.hash&&seen.has(item.hash)){reports.push({report:item.report});continue}
@@ -141,11 +146,19 @@ Page({
           }
           this.updateDrafts(drafts,reports)
           wx.pageScrollTo({scrollTop:0,duration:0})
-        }catch(_){tip('读取异常，请单独选择一张照片重试')}finally{this.busy=false;wx.hideLoading()}
+        }catch(_){
+          wx.hideLoading();this.busy=false
+          return tip('读取异常，请单独选择一张照片重试')
+        }
+        this.busy=false;wx.hideLoading()
+        const reasons=[]
+        if(rejected.unsupported)reasons.push(rejected.unsupported+' 个文件未识别为支持的图片。支持 JPEG、PNG、HEIC、HEIF、WebP。')
+        if(rejected.unreadable)reasons.push(rejected.unreadable+' 个文件无法读取，请先在微信聊天里打开文件并下载完整后重试。')
+        if(reasons.length)wx.showModal({title:'已跳过部分文件',content:reasons.join('\n'),showCancel:false})
 
       },fail:e=>{this.busy=false;if(!/cancel/.test(e.errMsg))tip('未能选择照片，请检查授权')}}
     if(source==='chat')wx.chooseMessageFile({count:9,type:'image',...callbacks})
-    else if(source==='file')wx.chooseMessageFile({count:9,type:'file',extension:['jpg','jpeg','heic','heif','png'],...callbacks})
+    else if(source==='file')wx.chooseMessageFile({count:9,type:'all',...callbacks})
     else wx.chooseMedia({count:9,mediaType:['image'],sourceType:['album','camera'],sizeType:['original'],...callbacks})
   },
   change(e){

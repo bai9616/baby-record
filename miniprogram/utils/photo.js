@@ -6,14 +6,37 @@ function stamp(raw,today) {
   if(date<'1900-01-01'||date>today||new Date(Date.UTC(+m[1],m[2]-1,+m[3])).toISOString().slice(0,10)!==date)return null
   return {date,time:m[4]?m[4]+':'+m[5]:''}
 }
+// File picker names and suffixes can be rewritten by WeChat. Inspect magic bytes first.
 function format(buf){
-  const b=new Uint8Array(buf,0,Math.min(buf.byteLength,16))
-  if(b[0]===255&&b[1]===216)return 'JPEG'
+  const b=new Uint8Array(buf,0,Math.min(buf.byteLength,128))
+  if(b[0]===255&&b[1]===216&&b[2]===255)return 'JPEG'
   const s=String.fromCharCode(...b)
-  if(s.slice(1,4)==='PNG')return 'PNG'
-  if(s.slice(4,8)==='ftyp')return /heic|heix|hevc|hevx/.test(s)?'HEIC':/mif1|msf1/.test(s)?'HEIF':'ISO '+s.slice(8,12).replace(/[^a-z0-9]/gi,'')
-  if(s.slice(8,12)==='WEBP')return 'WebP'
+  if(s.startsWith('\x89PNG\r\n\x1a\n')&&s.slice(12,16)==='IHDR')return 'PNG'
+  if(s.startsWith('RIFF')&&s.slice(8,12)==='WEBP'&&/^VP8[ LX]$/.test(s.slice(12,16)))return 'WebP'
+  if(b.length>=16&&s.slice(4,8)==='ftyp'){
+    // MP4/MOV share this box with HEIF, so only accept image brands.
+    const end=Math.min(b.length,new DataView(buf).getUint32(0))
+    const brand=s.slice(8,12)
+    if(end>=16&&/^(heic|heix|hevc|hevx|heim|heis|hevm|hevs)$/.test(brand))return 'HEIC'
+    if(end>=16&&/^(mif1|msf1|heif)$/.test(brand)){
+      for(let i=16;i+4<=end;i+=4){
+        if(/^(heic|heix|hevc|hevx)$/.test(s.slice(i,i+4)))return 'HEIC'
+      }
+      return 'HEIF'
+    }
+  }
   return '未知格式'
+}
+async function checkFile(f){
+  const path=f.tempFilePath||f.path
+  if(!path)return 'unreadable'
+  try{
+    const size=Number(f.size)||Number((await fileCall('stat',{path})).stats.size)
+    if(!(size>0))return 'unreadable'
+    const {data}=await fileCall('readFile',{filePath:path,position:0,length:Math.min(size,128)})
+    if(!data||!data.byteLength)return 'unreadable'
+    return format(data)==='未知格式'?'unsupported':''
+  } catch(_){return 'unreadable'}
 }
 function scan(buffer,today,out) {
   const v=new DataView(buffer), end=v.byteLength, bytes=new Uint8Array(buffer)
@@ -156,4 +179,4 @@ async function savePixels(path,id) {
   await fileCall('copyFile',{srcPath:file.tempFilePath,destPath:dest})
   return dest
 }
-module.exports={readMeta,inspect,savePixels}
+module.exports={readMeta,inspect,savePixels,checkFile}
