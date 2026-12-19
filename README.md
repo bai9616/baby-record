@@ -27,7 +27,7 @@ A tiny, private web app that follows the whole journey: trying to conceive, preg
 
 ## 使用
 
-直接用浏览器打开 `web/index.html`，或部署到任意静态托管（GitHub Pages、Vercel、Netlify 等）。
+本地预览请在仓库根目录运行 `python3 -m http.server 4178 --bind 127.0.0.1`，打开 `http://127.0.0.1:4178/web/` 或 `http://127.0.0.1:4178/web/journey/`。静态部署时保留 `web/` 与 `assets/icons/` 的相对位置。
 
 在 iPhone Safari 打开后，点「分享 → 添加到主屏幕」，即可全屏使用。
 
@@ -61,5 +61,5 @@ A tiny, private web app that follows the whole journey: trying to conceive, preg
 
 - 网页：用 HTTPS 或 localhost 打开 `web/index.html` 所在目录。首次加载需要联网；离线缓存就绪后，可断网重新打开。需要测试时请使用测试资料，不用家庭数据。
 - 微信：导入现有 `miniprogram` 目录，设置页可手动复制或粘贴加密备份，不自动上传。真机首次加载、退出后离线重新打开、长文本和存储容量仍需 iOS/Android 验证。
-- 测试：`node tests/p0-mini.cjs` 使用合成记录和微信接口模拟；`tests/p0-web.cjs` 使用 Playwright Chromium 手机视口，测试地址默认为 `http://127.0.0.1:4178`，依赖可在独立测试环境安装。它们都不接触生产数据。
-- 备份加密使用 PBKDF2-SHA256 和 AES-256-GCM，依赖许可证在 `vendor`。以 esbuild 0.25.12、`@noble/ciphers` 1.3.0、`@noble/hashes` 1.8.0 从 `scripts/feeding-backup.ts` 生成两个入口：浏览器 IIFE（全局 `FeedingBackup`）与微信 CommonJS；浏览器端目标 ES2020。
+- 测试：`node tests/p0-mini.cjs` 使用合成记录和微信接口模拟；`tests/p0-web.cjs` 使用 Playwright Chromium 手机视口，测试地址默认为 `http://127.0.0.1:4178/web/`，依赖可在独立测试环境安装。它们都不接触生产数据。
+- 备份加密使用 PBKDF2-SHA256 和 AES-256-GCM，依赖许可证在 `web/vendor`。以 esbuild 0.25.12、`@noble/ciphers` 1.3.0、`@noble/hashes` 1.8.0 从 `scripts/feeding-backup.ts` 生成两个入口：浏览器 IIFE（全局 `FeedingBackup`）与微信 CommonJS；浏览器端目标 ES2020。
