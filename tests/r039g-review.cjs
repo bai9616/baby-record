@@ -5,12 +5,15 @@
 // B 16:30Z+EXIF-05 归档 6月1日16:30、rawTime 丢 Z。
 // 修复后 A 当地 6月2日00:30 未来不自动归档，B 6月1日11:30 自动归档，
 // readMeta 与 inspect 判定一致，原始时间与偏移完整保留。
+// R-039-H：EXIF OffsetTimeOriginal 跨块未补全（第二次读失败/超 32MiB 上限）
+// 时禁止默认北京时间自动归档，auto/ready 均为 false 并提示手动确认。
 const assert=require('node:assert/strict')
-let files={}
+let files={},failSecondRead=false,readCount=0
 global.wx={getFileSystemManager:()=>({
  getFileInfo(o){const f=files[o.filePath];f?o.success({size:f.length,digest:'h'}):o.fail({errMsg:'no'})},
  stat(o){const f=files[o.path];f?o.success({stats:{size:f.length}}):o.fail({errMsg:'no'})},
  readFile(o){const f=files[o.filePath];if(!f)return o.fail({errMsg:'no'})
+   readCount++;if(failSecondRead&&readCount>1)return o.fail({errMsg:'read fail'})
    const s=f.subarray(o.position||0,(o.position||0)+(o.length||f.length))
    o.success({data:s.buffer.slice(s.byteOffset,s.byteOffset+s.length)})}})}
 const P=require('../miniprogram/utils/photo.js')
@@ -28,8 +31,8 @@ function xmpAtCut(raw,off,boundary,cut){
  if(off)tiffOffset(off).copy(big,boundary+4096)
  return big
 }
-async function inspectBuf(buf){
- files={'/tmp/p.jpg':buf}
+async function inspectBuf(buf,opts){
+ files={'/tmp/p.jpg':buf};failSecondRead=!!(opts&&opts.failSecondRead);readCount=0
  return P.inspect({tempFilePath:'/tmp/p.jpg',name:'p.jpg',size:buf.length},TODAY,'文件导入')
 }
 const metaOf=buf=>P.readMeta(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.length),TODAY)
@@ -103,6 +106,49 @@ async function main(){
   const d=await inspectBuf(big)
   assert.deepEqual([d.date,d.auto,d.rawTime,d.tzOffset],
     ['',false,'2026-06-01T15:30:00Z','+09:00'],'EXIF 偏移跨块 A 不自动归档')
+ }
+ // ===== R-039-H：EXIF 偏移跨块未补全（读失败/超上限）禁止默认时区自动归档 =====
+ // XMP Z 在前，tiffOffset 放在 boundary-47，偏移串（base+44）跨界。
+ // 旧版两场景均错误返回 2026-06-01 23:30、+08:00、auto/ready=true；
+ // 完整 readMeta（+09:00）判定当地 6月2日00:30 未来，不应自动归档。
+ function offsetCross(raw,off,boundary){
+  const big=Buffer.alloc(boundary+8192,0x20)
+  Buffer.from(' xmp:DateTimeOriginal="'+raw+'" ').copy(big,0)
+  tiffOffset(off).copy(big,boundary-47)
+  return big
+ }
+ { // 场景1：boundary=4MiB，第二次 readFile 失败，偏移未补全
+  const buf=offsetCross('2026-06-01T15:30:00Z','+09:00',CHUNK)
+  const d=await inspectBuf(buf,{failSecondRead:true})
+  assert.deepEqual([d.date,d.time,d.tzOffset,d.auto,d.ready,d.rawTime],
+    ['','','',false,false,'2026-06-01T15:30:00Z'],'R-039-H 读失败偏移未补全不自动归档')
+  assert.ok(/拍摄时区信息不完整，请手选日期确认/.test(d.report),'R-039-H 读失败提示手动确认')
+  assert.ok(/文件读取失败或中断/.test(d.report),'R-039-H 读失败有读取提示')
+  assert.equal(metaOf(buf).date,undefined,'R-039-H 完整 readMeta 一致不归档')
+ }
+ { // 场景2：boundary=32MiB，文件实际长度超过上限，偏移未补全
+  const buf=offsetCross('2026-06-01T15:30:00Z','+09:00',32*1024*1024)
+  const d=await inspectBuf(buf)
+  assert.deepEqual([d.date,d.time,d.tzOffset,d.auto,d.ready,d.rawTime],
+    ['','','',false,false,'2026-06-01T15:30:00Z'],'R-039-H 超上限偏移未补全不自动归档')
+  assert.ok(/拍摄时区信息不完整，请手选日期确认/.test(d.report),'R-039-H 超上限提示手动确认')
+  assert.ok(/只检查了部分文件/.test(d.report),'R-039-H 超上限有部分检查提示')
+ }
+ { // 正常跨块成功对照：偏移补全后解除 pending，按真实时区判定
+  const bufA=offsetCross('2026-06-01T15:30:00Z','+09:00',CHUNK)
+  const a=await inspectBuf(bufA)
+  assert.deepEqual([a.date,a.time,a.tzOffset,a.auto,a.ready,a.rawTime],
+    ['','','+09:00',false,false,'2026-06-01T15:30:00Z'],'R-039-H 正常补全 A 未来不自动归档')
+  const bufB=offsetCross('2026-06-01T16:30:00Z','-05:00',CHUNK)
+  const b=await inspectBuf(bufB)
+  assert.deepEqual([b.date,b.time,b.tzOffset,b.auto,b.ready,b.rawTime],
+    ['2026-06-01','11:30','-05:00',true,true,'2026-06-01T16:30:00Z'],'R-039-H 正常补全 B 自动归档')
+ }
+ { // 明确偏移不依赖 EXIF 偏移：未补全也不误拦（非默认时区判定）
+  const buf=offsetCross('2026-06-01T10:00:00+09:00','+09:00',CHUNK)
+  const d=await inspectBuf(buf,{failSecondRead:true})
+  assert.deepEqual([d.date,d.time,d.tzOffset,d.auto,d.ready],
+    ['2026-06-01','10:00','+09:00',true,true],'R-039-H 明确偏移不受 EXIF 偏移未补全影响')
  }
  // ===== 读取上限保留：32MiB 上限处截断不自动归档、不读整个大文件 =====
  {

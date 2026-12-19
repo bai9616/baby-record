@@ -229,12 +229,20 @@ function scan(buffer,today,out,more) {
         for(let j=0;j<count;j++){const k=i+2+12*j;out[u16(k)]=k+8}
         return out
       }
-      const d=dir(u32(4))
+      // 目录本身跨块（条目数合理但读不全）才记 pending，随机签名不误拦
+      const dirCross=i=>{try{const c=u16(i);return c<=512&&i+2+12*c>end-base}catch(_){return true}}
+      const d=dir(u32(4));delete out.pendingTiff
       if(d[0x8769]||d[0x8825])out.exif=true
       if(d[0x8769])try{
-        const e=dir(u32(d[0x8769]))
-        // EXIF 字符串跨块时同样不得采集半截值抢占重叠扫描的完整值
-        if(e[0x9011]&&!out.offset&&!(more&&base+u32(e[0x9011])+6>end))out.offset=String.fromCharCode(...bytes.subarray(base+u32(e[0x9011]),base+u32(e[0x9011])+6)).replace(/\0.*$/,'')
+        const e=dir(u32(d[0x8769]));delete out.pendingExif
+        // EXIF 字符串跨块时同样不得采集半截值抢占重叠扫描的完整值。
+        // 偏移跨块未补全（读失败/到上限）必须记 pending（R-039-H）：否则
+        // finalize 会拿默认北京时间判定 Z 时间并错误自动归档。完整读到后解除。
+        if(e[0x9011]&&!out.offset){
+          const start=base+u32(e[0x9011])
+          if(start+6>end)out.pendingOffset=String.fromCharCode(...bytes.subarray(Math.min(start,end),end)).replace(/\0.*$/,'')
+          else{out.offset=String.fromCharCode(...bytes.subarray(start,start+6)).replace(/\0.*$/,'');delete out.pendingOffset}
+        }
         for(const [tag,key] of [[0x9003,'original'],[0x9004,'digitized']]){
           out.raws=out.raws||{}
           if(!e[tag]||out.raws[key])continue
@@ -242,7 +250,7 @@ function scan(buffer,today,out,more) {
           out.raws[key]=String.fromCharCode(...bytes.subarray(base+u32(e[tag]),base+u32(e[tag])+19)).replace(/\0.*$/,'')
           if(out.pending)delete out.pending[key]
         }
-      }catch(_){if(!more)out.invalid=true}
+      }catch(_){if(more&&dirCross(u32(d[0x8769])))out.pendingExif=true;else if(!more){delete out.pendingExif;out.invalid=true}}
       if(d[0x8825])try {
         const g=dir(u32(d[0x8825]))
         const coord=k=>{
@@ -254,7 +262,7 @@ function scan(buffer,today,out,more) {
         const lat=coord(2),lng=coord(4)
         if(Math.abs(lat)<=90 && Math.abs(lng)<=180)out.gps=lat.toFixed(5)+', '+lng.toFixed(5)
       } catch (_) {}
-    } catch (_) {}
+    } catch (_) {try{const le2=sig===0x49492a00,off=v.getUint32(base+4,le2);let cross;try{const c=v.getUint16(base+off,le2);cross=c<=512&&off+2+12*c>end-base}catch(__){cross=true}if(more&&cross)out.pendingTiff=true;else if(!more)delete out.pendingTiff}catch(__){}}
   }
 }
 // 第六轮 R-039-F：原始元数据采集（scan）与时区解析/最终日期校验（finalize）分离。
@@ -265,8 +273,18 @@ function finalize(fields,today){
   // 块边界截断后始终未补全（读到上限/读失败）：半截值不参与判定，
   // 标 invalid 转手动确认，pending 原始片段仅供展示核对。
   for(const key of Object.keys(fields.pending||{}))if(!raws[key])fields.invalid=true
+  // R-039-H：EXIF 偏移（或含偏移的目录）跨块未补全时，拍摄时区未知，
+  // Z 时间禁止按默认北京时间判定/自动归档，保留原始值转手动确认；
+  // 明确偏移与墙钟时间不依赖 EXIF 偏移，不受影响。
+  const tzPending=!fields.offset&&(fields.pendingOffset!==undefined||fields.pendingExif||fields.pendingTiff)
   for(const key of ['original','xmp','digitized','created','modified']){
     if(!raws[key])continue
+    if(tzPending&&/Z$/i.test(String(raws[key]).trim())){
+      delete fields[key];fields.invalid=true
+      fields.tzBlockedKeys=fields.tzBlockedKeys||[];fields.tzBlockedKeys.push(key)
+      if(!fields.tzBlocked)fields.tzBlocked=raws[key]
+      continue
+    }
     const value=stamp(raws[key],today,fields.offset)
     if(value&&((key!=='original'&&key!=='digitized')||value.time))fields[key]=value
     else{delete fields[key];fields.invalid=true}
@@ -326,8 +344,13 @@ async function inspect(f,today,source) {
     ['数字化时间',fields.digitized],['创建日期',fields.created],['文件名日期',named]]
   const idx=candidates.findIndex(pair=>pair[1])
   const [label,picked]=candidates[idx]||['未识别日期',{}]
-  const auto=idx===0||idx===1
+  let auto=idx===0||idx===1
+  // 未补全的更高优先级原始值/时区（R-039-H）不得仅提示异常却仍自动归档：
+  // 降为手动确认，候选日期仅作参考展示。
+  const order=['original','xmp','digitized','created']
+  if(auto&&order.slice(0,idx).some(k=>(fields.pending&&fields.pending[k]&&!(fields.raws&&fields.raws[k]))||(fields.tzBlockedKeys||[]).includes(k)))auto=false
   const notes=[]
+  if(fields.tzBlocked&&!auto)notes.push('拍摄时区信息不完整，请手选日期确认')
   if(!auto)notes.push(idx<0?'未读到拍摄日期，请手选日期':'只有参考日期，请核对后确认')
   if(fields.modified)notes.push('已忽略修改时间')
   if(fields.invalid)notes.push('部分日期无效、超出今天或字段不完整')
@@ -342,7 +365,7 @@ async function inspect(f,today,source) {
     '数字化时间 '+show(fields.digitized),'创建日期 '+show(fields.created),
     '文件名日期 '+show(named),'判定结果 '+label,...notes
   ].join('\n')
-  return {path,hash,date:picked.date||'',time:auto?picked.time:'',rawTime:picked.raw||(fields.raws&&(fields.raws.original||fields.raws.xmp))||(fields.pending&&(fields.pending.original||fields.pending.xmp))||'',tzOffset:picked.offset||fields.offset||'',auto,ready:auto,label,report,
+  return {path,hash,date:picked.date||'',time:auto?picked.time:'',rawTime:(!auto&&fields.tzBlocked)||picked.raw||(fields.raws&&(fields.raws.original||fields.raws.xmp))||(fields.pending&&(fields.pending.original||fields.pending.xmp))||'',tzOffset:(!auto&&fields.tzBlocked)?'':picked.offset||fields.offset||'',auto,ready:auto,label,report,
     gps:fields.gps||'',keep:false,place:'',story:'',shared:false}
 }
 // A new JPEG contains pixels only, never the original GPS/EXIF block.

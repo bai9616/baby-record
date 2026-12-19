@@ -1,4 +1,12 @@
 const assert=require('node:assert/strict')
+// 确定性测试：冻结时钟到夹具日期 2026-12-19 中午，页面「今天」与
+// 计时逻辑不随运行日期漂移（旧版硬编码夹具日期、跨零点即失败）。
+// 带参数的 Date 构造与 Date.UTC/parse 保持原行为，断言不降低。
+const RealDate=Date,FIXED_NOW=new RealDate('2026-12-19T12:00:00').getTime()
+global.Date=class extends RealDate{
+ constructor(...args){super(...(args.length?args:[FIXED_NOW]))}
+ static now(){return FIXED_NOW}
+}
 let data,clipboard='',modals=[]
 const copy=x=>x&&JSON.parse(JSON.stringify(x))
 global.wx={
