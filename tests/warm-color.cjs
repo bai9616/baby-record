@@ -71,3 +71,27 @@ for (const [label, hex] of [['未到', '#795E56'], ['待做', '#A44230'], ['已�
   assert.ok(contrastOnWhite(hex) >= 4.5, label + ' ' + hex + ' 白底对比度须 ≥4.5:1，实际 ' + contrastOnWhite(hex).toFixed(2))
 }
 console.log('warm-color R-034-02 ok')
+
+// R-034-01 底部导航选中态：两项实心/描边两态图标，去色靠形状区分
+assert.strictEqual(app.tabBar.list.length, 2, 'tabBar 保留两项')
+assert.deepStrictEqual(app.tabBar.list.map(i => i.text), ['时光', '记录'], 'tabBar 顺序不变')
+for (const item of app.tabBar.list) {
+  assert.ok(item.iconPath, item.text + ' 须有 iconPath（未选中描边）')
+  assert.ok(item.selectedIconPath, item.text + ' 须有 selectedIconPath（选中实心）')
+  assert.notStrictEqual(item.iconPath, item.selectedIconPath, item.text + ' 选中/未选中图标文件须不同')
+  for (const rel of [item.iconPath, item.selectedIconPath]) {
+    const file = path.join(root, 'miniprogram', rel)
+    assert.ok(fs.existsSync(file), '图标文件须存在：miniprogram/' + rel)
+    const buf = fs.readFileSync(file)
+    assert.ok(buf.length > 0 && buf.length <= 40 * 1024, rel + ' 须 ≤40KB')
+    // PNG 签名 + IHDR 宽高 81×81
+    assert.strictEqual(buf.toString('hex', 0, 8), '89504e470d0a1a0a', rel + ' 须为 PNG')
+    assert.strictEqual(buf.readUInt32BE(16), 81, rel + ' 宽须 81px')
+    assert.strictEqual(buf.readUInt32BE(20), 81, rel + ' 高须 81px')
+  }
+  // 两态内容须不同（实心 vs 描边），不得同图冒充
+  const a = fs.readFileSync(path.join(root, 'miniprogram', item.iconPath))
+  const b = fs.readFileSync(path.join(root, 'miniprogram', item.selectedIconPath))
+  assert.ok(!a.equals(b), item.text + ' 两态图标内容须不同')
+}
+console.log('warm-color R-034-01 ok')

@@ -17,11 +17,15 @@
     "list": [
       {
         "pagePath": "pages/journey/journey",
-        "text": "时光"
+        "text": "时光",
+        "iconPath": "images/tab-journey.png",
+        "selectedIconPath": "images/tab-journey-active.png"
       },
       {
         "pagePath": "pages/timeline/timeline",
-        "text": "记录"
+        "text": "记录",
+        "iconPath": "images/tab-record.png",
+        "selectedIconPath": "images/tab-record-active.png"
       }
     ],
     "selectedColor": "#A44230"
