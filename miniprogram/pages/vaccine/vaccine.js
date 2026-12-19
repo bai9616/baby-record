@@ -89,7 +89,7 @@ Page({
       const rec=db.vaccines[id]
       const label=date || '待定日期'
       const item={id,name,done,status:done?'已打':!date?'待定':date<today?'未登记':'计划',
-        color:done?'#14755e':'#a55532',sub:(paid?'自选':'免费')+' · '+(done?[rec.date,rec.place,rec.note].filter(Boolean).join(' · '):note||'参考日期')}
+        color:done?'#14755e':'#A44230',sub:(paid?'自选':'免费')+' · '+(done?[rec.date,rec.place,rec.note].filter(Boolean).join(' · '):note||'参考日期')}
       const g=groups[groups.length-1]
       if(g && g.label===label)g.items.push(item)
       else groups.push({label,items:[item]})
@@ -107,7 +107,7 @@ Page({
         id, name, done: !!rec,
         sub: rec ? rec.date + (rec.note ? " · " + rec.note : "") : S.fmtDate(due),
         status: rec ? "已做" : (now >= due ? "待做" : "未到"),
-        color: rec ? "#4caf7d" : (now >= due ? "#e0a83c" : "#9a7f78")
+        color: rec ? "#4caf7d" : (now >= due ? "#e0a83c" : "#795E56")
       };
     });
     this.setData({ born: true, groups, customs, checkups, editing: null });

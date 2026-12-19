@@ -11,9 +11,9 @@
   "sitemapLocation": "sitemap.json",
   "style": "v2",
   "tabBar": {
-    "backgroundColor": "#ffffff",
+    "backgroundColor": "#FFF8EF",
     "borderStyle": "white",
-    "color": "#9a7f78",
+    "color": "#795E56",
     "list": [
       {
         "pagePath": "pages/journey/journey",
@@ -24,11 +24,11 @@
         "text": "记录"
       }
     ],
-    "selectedColor": "#167361"
+    "selectedColor": "#A44230"
   },
   "window": {
-    "backgroundColor": "#fdf6f0",
-    "navigationBarBackgroundColor": "#fdf6f0",
+    "backgroundColor": "#FFF8EF",
+    "navigationBarBackgroundColor": "#FFF8EF",
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "小陶罐"
   }

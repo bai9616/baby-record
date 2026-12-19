@@ -24,9 +24,9 @@
         <text class="sub" wx:else>{{item.ready?'可导入':'待选日期'}}</text>
       </view>
       <input maxlength="80" value="{{item.place}}" placeholder="地点（仅自己可见）" data-i="{{index}}" data-k="place" bindinput="change"/>
-      <view wx:if="{{item.gps}}" class="row sub"><text>保存坐标 {{item.gps}}</text><switch checked="{{item.keep}}" data-k="keep" data-i="{{index}}" color="#ff7a59" bindchange="change"/></view>
+      <view wx:if="{{item.gps}}" class="row sub"><text>保存坐标 {{item.gps}}</text><switch checked="{{item.keep}}" data-k="keep" data-i="{{index}}" color="#FF9870" bindchange="change"/></view>
       <input maxlength="180" value="{{item.story}}" placeholder="给这张照片写一句话" data-i="{{index}}" data-k="story" bindinput="change"/>
-      <view class="row">家人预览展示照片和故事<switch checked="{{item.shared}}" data-i="{{index}}" data-k="shared" color="#ff7a59" bindchange="change"/></view>
+      <view class="row">家人预览展示照片和故事<switch checked="{{item.shared}}" data-i="{{index}}" data-k="shared" color="#FF9870" bindchange="change"/></view>
       <text wx:if="{{!item.id}}" class="link" bindtap="remove" data-i="{{index}}">移除此张</text>
       <text wx:if="{{item.id}}" class="link danger" bindtap="deletePhoto">删除这张照片</text>
     </view>
@@ -98,7 +98,7 @@
     <view wx:if="{{!family && pendingCleanups.length}}" class="sub">有 {{pendingCleanups.length}} 张照片副本未清理。<text class="link" bindtap="retryCleanup">重试清理</text></view>
     <view wx:if="{{!family && cleanupSaveFailed && pendingCleanups.length}}" class="sub">待清理任务保存失败（可能空间不足），先别关闭小程序，点上方重试清理。</view>
     <view wx:if="{{!family && actions.length}}" class="actions">
-      <view wx:for="{{actions}}" wx:key="k" bindtap="add" data-k="{{item.k}}">{{item.title}}</view>
+      <view wx:for="{{actions}}" wx:key="k" class="act-{{item.k}}" bindtap="add" data-k="{{item.k}}">{{item.title}}</view>
     </view>
 
     <view wx:if="{{!family && todoCount}}" class="pending" bindtap="goTodos">
@@ -133,7 +133,7 @@
       <view class="title">反馈问题</view>
       <textarea placeholder="写一句话，比如：照片日期还是不对" value="{{feedbackText}}"
         bindinput="fbInput" maxlength="200"
-        style="background:#fff7f0;padding:22rpx 16rpx;border-radius:18rpx;margin:18rpx 0;width:100%;box-sizing:border-box;"/>
+        style="background:#FFF8EF;padding:22rpx 16rpx;border-radius:18rpx;margin:18rpx 0;width:100%;box-sizing:border-box;"/>
       <view class="sub">复制时自动带上页面和版本号，不带宝宝记录，粘贴发微信就行。</view>
       <view class="row"><text class="link" bindtap="closeFeedback">取消</text>
         <button class="orange" bindtap="copyFeedback">复制反馈</button></view>

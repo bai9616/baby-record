@@ -40,7 +40,7 @@
   </view>
 
   <view class="quick">
-    <view wx:for="{{quick}}" wx:key="k" class="qbtn" bindtap="add" data-k="{{item.k}}">
+    <view wx:for="{{quick}}" wx:key="k" class="qbtn act-{{item.k}}" bindtap="add" data-k="{{item.k}}">
       <text class="qico">{{item.ico}}</text><text>{{item.label}}</text>
     </view>
   </view>

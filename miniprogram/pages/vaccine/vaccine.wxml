@@ -56,7 +56,7 @@
         <view class="item-title">{{item.name}}</view>
         <view class="item-note" wx:if="{{item.sub}}">{{item.sub}}</view>
       </view>
-      <view class="item-time" style="color:{{item.done ? '#4caf7d' : '#9a7f78'}}">{{item.done ? '已打' : '待打'}}</view>
+      <view class="item-time" style="color:{{item.done ? '#4caf7d' : '#795E56'}}">{{item.done ? '已打' : '待打'}}</view>
     </view>
     <view class="row-btn" bindtap="tapCustom">＋ 添加自定义疫苗</view>
 
@@ -110,7 +110,7 @@
     <input class="field" value="{{editing.note}}" placeholder="比如：当晚低烧 37.8" bindinput="onInput" data-k="note" /></block>
     <view class="primary-btn" bindtap="saveEdit">{{editing.kind === 'custom' ? '保存' : editing.date ? '标记完成' : '保存计划'}}</view>
     <view wx:if="{{editing.marked}}" bindtap="unmark"
-      style="text-align:center;color:#9a7f78;padding:24rpx 0 4rpx;">
+      style="text-align:center;color:#795E56;padding:24rpx 0 4rpx;">
       {{editing.kind === 'custom' ? '删除这条' : '取消标记'}}</view>
   </view>
 </view>

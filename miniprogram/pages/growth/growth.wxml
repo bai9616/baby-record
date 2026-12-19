@@ -6,9 +6,9 @@
       <view bindtap="toggle" data-m="{{item.m}}" style="display:flex;justify-content:space-between;align-items:center;">
         <view>
           <text style="font-weight:700;font-size:32rpx;">{{item.title}}</text>
-          <text style="color:#9a7f78;font-size:26rpx;">  {{item.range}}</text>
+          <text style="color:#795E56;font-size:26rpx;">  {{item.range}}</text>
         </view>
-        <text style="color:#9a7f78;">{{item.open ? '▾' : '▸'}}</text>
+        <text style="color:#795E56;">{{item.open ? '▾' : '▸'}}</text>
       </view>
       <block wx:if="{{item.open}}">
         <view class="today" style="margin-top:28rpx;">

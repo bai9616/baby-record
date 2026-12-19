@@ -53,7 +53,7 @@ function cycleInfo(db) {
   return { last, next, ovu, fertileStart };
 }
 const TYPES = {
-  photo:{ico:"📷",label:"照片",color:"#16876d"},
+  photo:{ico:"📷",label:"照片",color:"#A44230"},
   feed: { ico: "🍼", label: "喂奶", color: "#e8836b" },
   sleep: { ico: "😴", label: "睡眠", color: "#7b8cde" },
   diaper: { ico: "🧷", label: "尿布", color: "#e0a83c" },

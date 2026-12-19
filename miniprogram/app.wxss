@@ -1,6 +1,9 @@
+/* R-034 奶油杏桃暖色（共享色值，JSON 固定色须同步核对）
+   底 #FFF8EF · 主按钮 #FF9870 配 #4A302B 字 · 次按钮/待办 #FFE7DC 配 #A44230 字
+   标题正文关键数字 #4A302B · 链接/当前站/选中 #A44230 · 辅助说明 #795E56 */
 page {
-  background: #fdf6f0;
-  color: #3d2c29;
+  background: #FFF8EF;
+  color: #4A302B;
   font-family: -apple-system, "PingFang SC", sans-serif;
   font-size: 30rpx;
 }
@@ -9,20 +12,20 @@ page {
   background: #fff; border: 1rpx solid #f3e2d8; border-radius: 32rpx;
   padding: 32rpx; margin-bottom: 28rpx;
 }
-.card-title { font-size: 28rpx; color: #9a7f78; font-weight: 600; margin-bottom: 24rpx; }
+.card-title { font-size: 28rpx; color: #795E56; font-weight: 600; margin-bottom: 24rpx; }
 .hero { text-align: center; padding: 44rpx 32rpx; }
-.hero-big { font-size: 64rpx; font-weight: 800; color: #e8836b; }
-.hero-sub { color: #9a7f78; font-size: 28rpx; margin-top: 12rpx; line-height: 1.8; }
+.hero-big { font-size: 64rpx; font-weight: 800; color: #4A302B; }
+.hero-sub { color: #795E56; font-size: 28rpx; margin-top: 12rpx; line-height: 1.8; }
 .quick { display: flex; gap: 20rpx; }
 .quick-btn {
-  flex: 1; background: #fdeee8; border-radius: 28rpx; text-align: center;
+  flex: 1; background: #FFE7DC; border-radius: 28rpx; text-align: center;
   padding: 28rpx 0 20rpx; font-size: 28rpx; line-height: 1.6;
 }
 .quick-ico { font-size: 48rpx; display: block; }
 .today { display: flex; text-align: center; }
 .today > view { flex: 1; }
 .today-num { font-size: 44rpx; font-weight: 700; }
-.today-lbl { font-size: 24rpx; color: #9a7f78; margin-top: 4rpx; }
+.today-lbl { font-size: 24rpx; color: #795E56; margin-top: 4rpx; }
 .item {
   display: flex; align-items: center; gap: 24rpx; background: #fff;
   border: 1rpx solid #f3e2d8; border-radius: 28rpx; padding: 24rpx 28rpx; margin-bottom: 16rpx;
@@ -33,37 +36,40 @@ page {
 }
 .item-body { flex: 1; min-width: 0; }
 .item-title { font-weight: 600; font-size: 30rpx; }
-.item-note { color: #9a7f78; font-size: 26rpx; margin-top: 4rpx; }
-.item-time { color: #9a7f78; font-size: 26rpx; flex: none; }
-.day-title { font-size: 26rpx; color: #9a7f78; margin: 32rpx 4rpx 16rpx; font-weight: 600; }
-.empty { text-align: center; color: #9a7f78; padding: 56rpx 0; font-size: 28rpx; line-height: 1.8; }
-.hint { font-size: 24rpx; color: #9a7f78; line-height: 1.8; }
+.item-note { color: #795E56; font-size: 26rpx; margin-top: 4rpx; }
+.item-time { color: #795E56; font-size: 26rpx; flex: none; }
+.day-title { font-size: 26rpx; color: #795E56; margin: 32rpx 4rpx 16rpx; font-weight: 600; }
+.empty { text-align: center; color: #795E56; padding: 56rpx 0; font-size: 28rpx; line-height: 1.8; }
+.hint { font-size: 24rpx; color: #795E56; line-height: 1.8; }
 .row-btn {
   background: #fff; border: 1rpx solid #f3e2d8; border-radius: 28rpx;
   padding: 28rpx 32rpx; font-size: 30rpx; margin-bottom: 20rpx;
 }
 .primary-btn {
-  background: #e8836b; color: #fff; font-weight: 700; text-align: center;
+  background: #FF9870; color: #4A302B; font-weight: 700; text-align: center;
   border-radius: 24rpx; padding: 28rpx 0; font-size: 32rpx; margin-top: 40rpx;
 }
-.field-label { font-size: 26rpx; color: #9a7f78; margin: 28rpx 0 12rpx; }
+.field-label { font-size: 26rpx; color: #795E56; margin: 28rpx 0 12rpx; }
 .field {
-  background: #fffaf7; border: 1rpx solid #f3e2d8; border-radius: 20rpx;
+  background: #FFF8EF; border: 1rpx solid #f3e2d8; border-radius: 20rpx;
   padding: 24rpx; font-size: 32rpx; width: 100%; box-sizing: border-box;
 }
 .seg { display: flex; gap: 16rpx; }
 .seg-btn {
   flex: 1; text-align: center; padding: 20rpx 0; border: 1rpx solid #f3e2d8;
-  border-radius: 20rpx; background: #fffaf7; font-size: 30rpx;
+  border-radius: 20rpx; background: #FFF8EF; font-size: 30rpx;
 }
-.seg-btn.on { background: #e8836b; color: #fff; border-color: #e8836b; font-weight: 700; }
+.seg-btn.on { background: #FF9870; color: #4A302B; border-color: #A44230; font-weight: 700; }
 .check-row {
   display: flex; align-items: center; gap: 20rpx; padding: 20rpx 4rpx;
   border-bottom: 1rpx solid #f3e2d8; font-size: 30rpx;
 }
-.check-row.done text { color: #9a7f78; text-decoration: line-through; }
+.check-row.done text { color: #795E56; text-decoration: line-through; }
 /* R-030 全局排版：长文案可换行、底部安全区、窄屏不截字 */
 .wrap{padding-bottom:calc(40rpx + env(safe-area-inset-bottom));box-sizing:border-box}
 .item-title,.item-note,.row-btn,.hint,.check-row{overflow-wrap:anywhere;line-height:1.6}
 .quick-btn,.seg-btn{box-sizing:border-box;overflow-wrap:anywhere}
 .today>view{min-width:0}
+
+/* R-034 禁用主按钮：浅杏底 + 辅助字，不用白字 */
+.primary-btn[disabled]{background:#FFE7DC;color:#795E56}

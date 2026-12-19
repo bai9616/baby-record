@@ -1,24 +1,24 @@
 
 .quick{display:flex;flex-wrap:wrap;gap:16rpx;margin-bottom:28rpx}
-.qbtn{width:calc((100% - 32rpx) / 3);background:#fff;border-radius:28rpx;padding:28rpx 0;text-align:center;font-size:29rpx;font-weight:700;color:#3d2c29;box-shadow:0 2rpx 10rpx rgba(120,70,40,.05);display:flex;flex-direction:column;gap:8rpx}
+.qbtn{width:calc((100% - 32rpx) / 3);background:#fff;border-radius:28rpx;padding:28rpx 0;text-align:center;font-size:29rpx;font-weight:700;color:#4A302B;box-shadow:0 2rpx 10rpx rgba(120,70,40,.05);display:flex;flex-direction:column;gap:8rpx}
 .qico{font-size:44rpx}
 .headrow{display:flex;align-items:center;justify-content:space-between;margin-bottom:20rpx}
 .brand{font-size:46rpx;font-weight:800}
 .headbtns{display:flex;align-items:center;gap:20rpx}
-.gear{width:64rpx;height:64rpx;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:#b09a92;font-size:34rpx;box-shadow:0 2rpx 8rpx rgba(120,70,40,.08)}
-.link{color:#e85a38;font-weight:600;padding:14rpx 0}
+.gear{width:64rpx;height:64rpx;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:#795E56;font-size:34rpx;box-shadow:0 2rpx 8rpx rgba(120,70,40,.08)}
+.link{color:#A44230;font-weight:600;padding:14rpx 0}
 .row{display:flex;align-items:center;justify-content:space-between}
 .overview{padding:28rpx 32rpx}
 .ovrow{display:flex;gap:24rpx}
 .ovrow>view{flex:1}
 .ovnum{font-size:36rpx;font-weight:700}
-.ovlbl{font-size:24rpx;color:#9a7f78;margin-top:4rpx}
-.sleeping{margin-top:16rpx;color:#7b8cde;font-weight:600}
+.ovlbl{font-size:24rpx;color:#795E56;margin-top:4rpx}
+.sleeping{margin-top:16rpx;color:#54499B;font-weight:600}
 .sleepbtn{margin-top:20rpx}
 .checkbox{width:44rpx;height:44rpx;border-radius:50%;border:3rpx solid #e8b49c;color:#fff;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
 .check-row.done .checkbox{background:#4caf7d;border-color:#4caf7d}
 .todotitle{flex:1}
-.offbtn{color:#c4a99e;font-size:24rpx;flex:none;padding:8rpx}
+.offbtn{color:#795E56;font-size:24rpx;flex:none;padding:8rpx}
 .shade{position:fixed;inset:0;z-index:10;background:rgba(61,44,41,.45);display:flex;align-items:center;justify-content:center}
 .fbcard{width:82%;margin:0}
 .todotitle{min-width:0;overflow-wrap:anywhere}
@@ -29,3 +29,11 @@
 .qbtn{box-sizing:border-box;overflow-wrap:anywhere}
 .ovnum{overflow-wrap:anywhere}
 .wrap{padding-bottom:calc(40rpx + env(safe-area-inset-bottom))}
+
+/* R-034 记录页分类色与时光页同一类别一致 */
+.qbtn.act-feed{background:#FFE7DC;color:#A44230}
+.qbtn.act-diaper{background:#FFF3D6;color:#8A5A00}
+.qbtn.act-vaccine,.qbtn.act-growth{background:#E3F6EB;color:#146750}
+.qbtn.act-sleep{background:#EEECFD;color:#54499B}
+.qbtn.act-note{background:#F4EEFC;color:#7D5BA6}
+.qbtn.act-period,.qbtn.act-checkup,.qbtn.act-kick{background:#FDE8F1;color:#B03A6B}
