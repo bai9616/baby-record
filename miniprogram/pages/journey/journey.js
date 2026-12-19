@@ -176,15 +176,15 @@ Page({
     this.busy=true
     const callbacks={
       success:async res=>{
-        const rejected={unsupported:0,unreadable:0}
+        const rejected={unsupported:0,unreadable:0,corrupt:0}
         wx.showLoading({title:'读取拍摄日期',mask:true})
         try{
           const seen=new Set(S.load().records.map(r=>r.photoHash).filter(Boolean)),drafts=[],reports=[]
           for(const f of res.tempFiles){
-            if(source==='file'){
-              const issue=await P.checkFile(f)
-              if(issue){rejected[issue]++;continue}
-            }
+            // D-41/D-42a 三入口统一内容与解码检查：伪装/截断/解码失败不进草稿，
+            // 坏图只跳过自身，同批好图继续导入
+            const issue=await P.checkFile(f)
+            if(issue){rejected[issue]++;continue}
             const item=await P.inspect({...f,tempFilePath:f.tempFilePath||f.path},S.todayStr(),
               source==='chat'?'聊天图片':source==='file'?'聊天文件':'相册或拍照')
             if(item.hash&&seen.has(item.hash)){reports.push({report:item.report});continue}
@@ -200,6 +200,7 @@ Page({
         this.busy=false;wx.hideLoading()
         const reasons=[]
         if(rejected.unsupported)reasons.push(rejected.unsupported+' 个文件未识别为支持的图片。支持 JPEG、PNG、HEIC、HEIF、WebP。')
+        if(rejected.corrupt)reasons.push(rejected.corrupt+' 个文件图片已损坏或不完整，已跳过，请换原图重试。')
         if(rejected.unreadable)reasons.push(rejected.unreadable+' 个文件无法读取，请先在微信聊天里打开文件并下载完整后重试。')
         if(reasons.length)wx.showModal({title:'已跳过部分文件',content:reasons.join('\n'),showCancel:false})
 
@@ -302,33 +303,50 @@ Page({
     if(this.busy||this.data.family)return
     const selected=this.data.drafts.filter(d=>d.ready||d.id)
     if(!selected.length)return tip('请先选择或确认日期')
-    const pending=this.data.drafts.filter(d=>!d.ready&&!d.id)
     this.busy=true
-    const created=[],db=S.load(),dates=new Set()
+    const db=S.load(),dates=new Set(),created=[],failed=[]
+    let saved=0
     wx.showLoading({title:'保存到本机',mask:true})
-    try{
-      for(const p of selected){
+    // D-42b 逐张隔离：一张解码/写入失败只留该张草稿，好图照常入库；
+    // 已入库项从草稿移除，重试只补失败项，不重复保存
+    for(const p of selected){
+      let photoPath=''
+      try{
         if(!p.date||p.date>S.todayStr())throw Error('date')
         const ts=new Date(p.date+'T'+(p.time||'00:00')+':00').getTime()
         let r=db.records.find(r=>r.id===p.id)
+        if(p.id&&!r)throw Error('missing')
         if(!p.id){
-          const id=S.uid(),photoPath=await P.savePixels(p.path,id)
+          const id=S.uid();photoPath=await P.savePixels(p.path,id)
           created.push(photoPath)
           r={id,photoPath,photoId:id,type:'photo',photoHash:p.hash};db.records.push(r)
         }
         if(r.type==='photo')r.ts=ts
         Object.assign(r,{photoDate:p.date,photoTime:p.time,place:p.place.trim(),gps:p.keep?p.gps:'',family:p.shared,story:p.story.trim()})
-        dates.add(p.date)
+        dates.add(p.date);saved++
+      }catch(e){
+        if(photoPath){created.splice(created.indexOf(photoPath),1);S.deletePhotoFile(photoPath)}
+        failed.push(p)
       }
-      S.save(db)
-    }catch(e){
-      created.forEach(S.deletePhotoFile)
-      wx.hideLoading();this.busy=false
-      return tip(e.message==='date'?'请核对照片日期':'保存失败，请检查空间或改选 JPEG')
     }
-    wx.hideLoading();this.busy=false;this.updateDrafts(pending,[])
+    if(saved){
+      try{S.save(db)}catch(e){
+        // 主数据落盘失败：本次新写副本全清理，草稿原样保留可重试，不提示成功
+        created.forEach(S.deletePhotoFile)
+        wx.hideLoading();this.busy=false
+        return tip('保存失败，请检查空间后重试')
+      }
+    }
+    wx.hideLoading();this.busy=false
+    const keep=new Set(failed)
+    const remaining=this.data.drafts.filter(d=>keep.has(d)||(!d.ready&&!d.id))
+    const pending=remaining.filter(d=>!d.ready&&!d.id).length
+    this.updateDrafts(remaining,[])
     this.setData({limit:30});this.draw()
-    if(pending.length)wx.pageScrollTo({scrollTop:0,duration:0})
-    tip('已归入 '+dates.size+' 天'+(pending.length?'，还有 '+pending.length+' 张待核对':''))
+    if(remaining.length)wx.pageScrollTo({scrollTop:0,duration:0})
+    if(!saved)return tip(failed.length?'保存失败，草稿已保留，请检查照片或空间后重试':'请先选择或确认日期')
+    tip('已归入 '+dates.size+' 天'
+      +(failed.length?'，'+failed.length+' 张保存失败已保留在草稿，可重试':'')
+      +(pending?'，还有 '+pending+' 张待核对':''))
   }
 })

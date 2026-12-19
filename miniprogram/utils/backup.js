@@ -1,5 +1,8 @@
 // R-020 备份与恢复：纯逻辑，文件/存储/剪贴板由调用方注入，便于模拟测试。
 // 全备份格式 {db, photos:{photoId:dataUrl}, meta}；旧全备份无 meta，旧轻备份就是 db 本身。
+// D-59 meta.version 为备份格式版本（当前 1）：高于已知版本或未知 kind 的备份
+// 在校验阶段即明确提示并安全拒绝，绝不静默接受后丢字段覆盖旧库。
+const BACKUP_VERSION = 1;
 
 function photoRefs(db) {
   const refs = [];
@@ -28,7 +31,7 @@ async function buildFullBackup(db, readPhoto) {
   const ok = Object.keys(photos).length;
   const payload = {
     db, photos,
-    meta: { kind: "full", expected, ok, failed: failed.length, complete: failed.length === 0 }
+    meta: { kind: "full", version: BACKUP_VERSION, expected, ok, failed: failed.length, complete: failed.length === 0 }
   };
   return { payload, expected, ok, failed };
 }
@@ -124,6 +127,25 @@ function isValidDataUrl(s) {
 // photos 为 null 表示轻备份（不含照片）。结构不合法抛错，调用方不得覆盖原数据。
 function validateBackup(parsed) {
   if (!parsed || typeof parsed !== "object") throw new Error("备份内容不是有效数据");
+  // D-59 先查版本/类型再碰数据：未知高版本、未知 kind、损坏版本字段一律拒绝，
+  // 调用方据此弹窗提示且不覆盖旧库、不写照片文件。无 meta 的旧备份照常兼容。
+  const meta = parsed.meta;
+  if (meta !== undefined) {
+    if (!meta || typeof meta !== "object") throw new Error("备份版本信息损坏");
+    if (meta.kind !== undefined && meta.kind !== "full") {
+      throw new Error("未知备份类型（" + String(meta.kind) + "），当前版本无法恢复，请升级小程序后再试");
+    }
+    if (meta.version !== undefined) {
+      if (typeof meta.version !== "number" || !isFinite(meta.version) ||
+          Math.floor(meta.version) !== meta.version || meta.version < 0) {
+        throw new Error("备份版本信息损坏");
+      }
+      if (meta.version > BACKUP_VERSION) {
+        throw new Error("备份版本过新（v" + meta.version + "），当前版本最高支持 v" +
+          BACKUP_VERSION + "，请升级小程序后再恢复");
+      }
+    }
+  }
   let db = parsed, photos = null;
   if (parsed.db && typeof parsed.db === "object") {
     db = parsed.db;
@@ -230,4 +252,4 @@ async function restoreBackup(parsed, deps) {
   return { records: db.records.length, photos: written.length, warnings: v.warnings };
 }
 
-module.exports = { photoRefs, buildFullBackup, validateBackup, restoreBackup, isValidDataUrl, decodeBase64, wxImageDecoder, decodeWithTimeout };
+module.exports = { BACKUP_VERSION, photoRefs, buildFullBackup, validateBackup, restoreBackup, isValidDataUrl, decodeBase64, wxImageDecoder, decodeWithTimeout };

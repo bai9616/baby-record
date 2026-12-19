@@ -27,15 +27,108 @@ function format(buf){
   }
   return '未知格式'
 }
+// D-42a 结构完整性：走完整文件段/块结构，截断（无 EOI/IEND、段长越界）判损坏。
+// 与备份恢复的严格校验不同，导入允许 EOI/IEND 后有尾随元数据（部分相机/软件会追加），
+// 只要求图像本体完整到达结束标记；能否真正显示再由下方解码检查确认。
+function completeJpeg(b){
+  if(b.length<4||b[0]!==255||b[1]!==216)return false
+  let i=2,sawSof=false,sawSos=false
+  while(i<b.length){
+    if(b[i]!==255)return false
+    let marker=b[i+1]
+    while(marker===255){i++;marker=b[i+1]}
+    if(marker===0xd9)return sawSof&&sawSos
+    if(marker===0x01||(marker>=0xd0&&marker<=0xd7)){i+=2;continue}
+    if(i+4>b.length)return false
+    const len=(b[i+2]<<8)|b[i+3]
+    if(len<2||i+2+len>b.length)return false
+    if(marker>=0xc0&&marker<=0xcf&&marker!==0xc4&&marker!==0xc8&&marker!==0xcc)sawSof=true
+    i+=2+len
+    if(marker===0xda){
+      sawSos=true
+      while(i<b.length){
+        if(b[i]!==255){i++;continue}
+        const m2=b[i+1]
+        if(m2===0x00||(m2>=0xd0&&m2<=0xd7)){i+=2;continue}
+        break
+      }
+    }
+  }
+  return false
+}
+function completePng(b){
+  const sig=[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]
+  if(b.length<8||sig.some((v,i)=>b[i]!==v))return false
+  let i=8,sawIhdr=false,sawIdat=false
+  while(i+8<=b.length){
+    const len=(b[i]*16777216)+(b[i+1]<<16)+(b[i+2]<<8)+b[i+3]
+    const type=String.fromCharCode(b[i+4],b[i+5],b[i+6],b[i+7])
+    if(i+12+len>b.length)return false
+    if(!sawIhdr&&type!=='IHDR')return false
+    if(type==='IHDR')sawIhdr=true
+    if(type==='IDAT')sawIdat=true
+    i+=12+len
+    if(type==='IEND')return sawIhdr&&sawIdat
+  }
+  return false
+}
+function completeWebp(b){
+  if(b.length<20)return false
+  const tag=(o,n)=>String.fromCharCode(...b.subarray(o,o+n))
+  if(tag(0,4)!=='RIFF'||tag(8,4)!=='WEBP')return false
+  const riffSize=b[4]|(b[5]<<8)|(b[6]<<16)|(b[7]*16777216)
+  if(riffSize>b.length-8)return false // 声明长度超过实际：截断
+  const end=8+riffSize
+  let i=12,sawImage=false
+  while(i+8<=end){
+    const type=tag(i,4)
+    const len=b[i+4]|(b[i+5]<<8)|(b[i+6]<<16)|(b[i+7]*16777216)
+    if(i+8+len>end)return false
+    if(type==='VP8 '||type==='VP8L'||type==='VP8X')sawImage=true
+    i+=8+len+(len%2)
+  }
+  return sawImage
+}
+function decodeOk(path){
+  // 实际解码确认能显示；环境无 getImageInfo 时跳过（结构完整性已查），真机微信恒有此接口
+  if(typeof wx==='undefined'||typeof wx.getImageInfo!=='function')return Promise.resolve(true)
+  return new Promise(resolve=>{
+    let done=false
+    const timer=setTimeout(()=>finish(false),10000)
+    const finish=v=>{if(!done){done=true;clearTimeout(timer);resolve(v)}}
+    try{
+      wx.getImageInfo({src:path,
+        success:r=>finish(!!(r&&r.width>0&&r.height>0)),
+        fail:()=>finish(false)})
+    }catch(_){finish(false)}
+  })
+}
+// 三入口（相册/聊天/文件）统一内容与解码检查（D-41/D-42a）：
+// 返回 '' 放行；'unsupported' 魔数未知（伪装图）；'corrupt' 截断/解码失败；'unreadable' 读不到。
+// HEIC/HEIF 只查魔数：部分机型 getImageInfo 对 HEIC 支持不一，不误拦真图，保存时 canvas 再兜底。
 async function checkFile(f){
   const path=f.tempFilePath||f.path
   if(!path)return 'unreadable'
   try{
-    const size=Number(f.size)||Number((await fileCall('stat',{path})).stats.size)
-    if(!(size>0))return 'unreadable'
-    const {data}=await fileCall('readFile',{filePath:path,position:0,length:Math.min(size,128)})
-    if(!data||!data.byteLength)return 'unreadable'
-    return format(data)==='未知格式'?'unsupported':''
+    let size=Number(f.size)||0
+    if(!size){try{size=Number((await fileCall('stat',{path})).stats.size)||0}catch(_){}}
+    const {data:head}=await fileCall('readFile',{filePath:path,position:0,length:size?Math.min(size,128):128})
+    if(!head||!head.byteLength)return 'unreadable'
+    const kind=format(head)
+    if(kind==='未知格式')return 'unsupported'
+    if(kind==='JPEG'||kind==='PNG'||kind==='WebP'){
+      const limit=32*1024*1024
+      if(!size||size<=limit){
+        const {data:full}=await fileCall('readFile',{filePath:path,position:0,length:size||limit})
+        if(!full||!full.byteLength)return 'unreadable'
+        const bytes=new Uint8Array(full)
+        if(size&&bytes.length<size)return 'corrupt' // 实际读到的比声明短：截断
+        const complete=kind==='JPEG'?completeJpeg(bytes):kind==='PNG'?completePng(bytes):completeWebp(bytes)
+        if(!complete)return 'corrupt'
+      }
+      if(!(await decodeOk(path)))return 'corrupt'
+    }
+    return ''
   } catch(_){return 'unreadable'}
 }
 function scan(buffer,today,out) {

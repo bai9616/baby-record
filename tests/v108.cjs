@@ -502,7 +502,7 @@ async function main() {
     let backing = [], failSet = true
     const st = { get: () => copy(backing),
       set: (k, v) => { if (failSet) throw new Error('storage full'); backing = copy(v) } }
-    assert.deepEqual(CL.enqueue('/mock/photos/x.jpg', st).map(x => x.path), ['/mock/photos/x.jpg'])
+    assert.deepEqual(CL.enqueue('/mock/photos/x.jpg', st, '/mock').map(x => x.path), ['/mock/photos/x.jpg'])
     assert.equal(CL.isSaveFailed(st), true) // 保存失败状态明确，不再吞异常
     assert.deepEqual(CL.loadQueue(st).map(x => x.path), ['/mock/photos/x.jpg']) // 页面重读有目标
     const calls = []
@@ -517,7 +517,7 @@ async function main() {
     let backing = [], failSet = true
     const st = { get: () => copy(backing),
       set: (k, v) => { if (failSet) throw new Error('storage full'); backing = copy(v) } }
-    CL.enqueue('/mock/photos/y.jpg', st)
+    CL.enqueue('/mock/photos/y.jpg', st, '/mock')
     assert.deepEqual(backing, []) // 尚未落盘，只在内存
     failSet = false
     assert.deepEqual(CL.loadQueue(st).map(x => x.path), ['/mock/photos/y.jpg'])
@@ -658,12 +658,12 @@ async function main() {
     let backing = [{ path: '/mock/photos/a.jpg' }], failGet = true, setCalls = 0
     const st = { get: () => { if (failGet) throw new Error('read fail'); return copy(backing) },
       set: (k, v) => { setCalls++; backing = copy(v) } }
-    assert.deepEqual(CL.enqueue('/mock/photos/b.jpg', st).map(x => x.path), ['/mock/photos/b.jpg'])
+    assert.deepEqual(CL.enqueue('/mock/photos/b.jpg', st, '/mock').map(x => x.path), ['/mock/photos/b.jpg'])
     assert.equal(setCalls, 0) // 未读到旧队列绝不整表覆盖
     assert.deepEqual(backing.map(x => x.path), ['/mock/photos/a.jpg']) // 旧队列原样保留
     assert.equal(CL.isSaveFailed(st), true) // 增量未落盘，明确提示保存失败
     assert.deepEqual(CL.loadQueue(st).map(x => x.path), ['/mock/photos/b.jpg']) // 读取仍失败时内存增量可见
-    CL.enqueue('/mock/photos/b.jpg', st) // 重复入队不重复
+    CL.enqueue('/mock/photos/b.jpg', st, '/mock') // 重复入队不重复
     failGet = false // 读取恢复：合并旧队列与增量并落盘
     assert.deepEqual(CL.loadQueue(st).map(x => x.path), ['/mock/photos/a.jpg', '/mock/photos/b.jpg'])
     assert.deepEqual(backing.map(x => x.path), ['/mock/photos/a.jpg', '/mock/photos/b.jpg'])

@@ -1,8 +1,8 @@
 // 37–63 照片识别导入 / 相册隐私 / 备份兼容（虚构数据，隔离模拟 wx）
-// 规则：只交测试与方案，不改恢复/删除/隐私业务逻辑。
-// 发现缺陷时本套件断言「实际行为」并以 DEFECT 标记打印，不标通过、不删断言；
-// 缺陷清单与逐项结论见 docs/存储隐私方案-37-63.md。已有覆盖在该文档标注文件位置。
-// 运行：TZ=Asia/Shanghai node tests/storage-b2.cjs
+// GPT 集中初审整改后：41/42/49/59 已修复，断言为验收期望；
+// 45（care 分支整改）与 60（仅方案，见 docs/D-60-恢复孤儿文件清理方案.md）
+// 以 knownFail 断言验收期望并记录已知失败，不计通过、不靠断言缺陷存在通过。
+// 逐项索引见 docs/37-63验收索引.md。运行：TZ=Asia/Shanghai node tests/storage-b2.cjs
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -16,6 +16,7 @@ let store, extra = {}, files = {}, digestMap = {}, digestFail = false
 let modals = [], modalAnswers = [], toasts = [], clipboard = ''
 let unlinkLog = [], writeLog = [], unlinkErr = null, accessErr = null
 let pickOpts = null, mediaOpts = null, mediaCalls = 0, readGate = null
+let decodeFailPaths = new Set() // D-42 解码预检：这些路径 getImageInfo 失败
 const FSM = {
   mkdirSync() {},
   unlink(o) { unlinkLog.push(o.filePath); unlinkErr ? o.fail({ errMsg: unlinkErr }) : o.success() },
@@ -51,7 +52,8 @@ global.wx = {
   showModal: o => { modals.push(o); o.success && o.success({ confirm: modalAnswers.length ? modalAnswers.shift() : true }) },
   setClipboardData: o => { clipboard = o.data; o.success && o.success() },
   getClipboardData: o => o.success({ data: clipboard }),
-  getImageInfo: o => o.success({ width: 10, height: 10 }),
+  getImageInfo: o => decodeFailPaths.has(o.src)
+    ? o.fail({ errMsg: 'getImageInfo:fail decode' }) : o.success({ width: 10, height: 10 }),
   chooseMessageFile: o => { pickOpts = o },
   chooseMedia: o => { mediaOpts = o; mediaCalls++ },
   hideTabBar() {}, showTabBar() {}, hideShareMenu() {}, pageScrollTo() {},
@@ -97,8 +99,15 @@ async function inspectBuf(buf, name = '', p = 'probe') {
   files = { [p]: Buffer.from(buf) }; digestMap = {}; digestFail = false
   return P.inspect({ tempFilePath: p, name, size: files[p].length }, '2026-12-19', '聊天文件')
 }
-const defects = []
-const defect = (id, msg) => { defects.push(id + ' ' + msg); console.log('DEFECT ' + id + ' ' + msg) }
+const knownFails = []
+// 已知失败：断言验收期望，失败只记录不计通过；若意外通过说明已修复，须更新索引并移除
+async function knownFail(id, fn) {
+  try { await fn(); console.log('KNOWN-FAIL ' + id + ' 验收断言意外通过，请更新索引并移除 knownFail') }
+  catch (e) {
+    knownFails.push(id)
+    console.log('KNOWN-FAIL ' + id + ' 已知失败（不计通过）：' + String(e.message).split('\n')[0])
+  }
+}
 
 async function main() {
   // ===== 第 4 批 照片识别与导入 37–45 =====
@@ -153,8 +162,9 @@ async function main() {
   }
   // 40 无后缀图片：按内容识别（改名 .bin 已有 file-import.cjs:40；此处无扩展名多格式）
   {
-    const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.from([13, 0, 0, 0]),
-      Buffer.from('WEBPVP8L'), Buffer.alloc(5)])
+    // 结构完整 WebP：RIFF 声明长度与实际一致，VP8L 块 5 字节 + 1 字节对齐填充
+    const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.from([18, 0, 0, 0]),
+      Buffer.from('WEBPVP8L'), Buffer.from([5, 0, 0, 0]), Buffer.alloc(6)])
     const heic = Buffer.from('000000186674797068656963000000006d69663168656963', 'hex')
     const heif = Buffer.from('00000018667479706d696631000000006d6966316d696631', 'hex')
     files = { a: metaJpg, b: Buffer.from(PNG.split(',')[1], 'base64'), c: webp, d: heic, e: heif }
@@ -167,51 +177,87 @@ async function main() {
     assert.equal(journey.data.drafts.length, 1)
     console.log('40 ok 无后缀 JPEG/PNG/WebP/HEIC/HEIF 按魔数识别')
   }
-  // 41 伪装图片：文件入口拦截（已有 file-import.cjs:39-55）；聊天/相册入口不做内容校验
+  // 41 伪装图片（D-41 整改验收）：三入口统一内容检查，文本改名 .jpg 不得成为草稿
   {
-    resetJourney(mkDb([])); files = { fake: Buffer.from('hello text, not an image') }; digestMap = {}
+    resetJourney(mkDb([])); files = { fake: Buffer.from('hello text, not an image'), good: metaJpg }
+    digestMap = {}
     journey.file()
     await pickOpts.success({ tempFiles: [{ path: 'fake', name: 'x.jpg', size: files.fake.length }] })
-    assert.equal(journey.data.drafts.length, 0)
+    assert.equal(journey.data.drafts.length, 0, '文件入口拦截伪装图')
     assert.match(modals.at(-1).content, /未识别为支持的图片/)
-    // DEFECT 实际行为：聊天选图入口不调用 checkFile，文本改名 jpg 仍生成草稿（未知格式、待选日期）
     journey.chat()
     await pickOpts.success({ tempFiles: [{ path: 'fake', tempFilePath: 'fake', name: 'x.jpg', size: files.fake.length }] })
-    assert.equal(journey.data.drafts.length, 1)
-    assert.match(journey.data.drafts[0].report, /未知格式/)
-    assert.equal(journey.data.drafts[0].ready, false)
-    defect('41', '聊天/相册入口不做内容校验，伪装图片生成草稿（文件入口才拦截）；手动选日期后靠 savePixels 解码失败兜底')
-    console.log('41 文件入口 ok；聊天入口见 DEFECT')
+    assert.equal(journey.data.drafts.length, 0, '聊天入口拦截伪装图，不得生成草稿')
+    assert.match(modals.at(-1).content, /未识别为支持的图片/)
+    journey.pick()
+    await mediaOpts.success({ tempFiles: [{ tempFilePath: 'fake', size: files.fake.length }] })
+    assert.equal(journey.data.drafts.length, 0, '相册入口拦截伪装图，不得生成草稿')
+    assert.match(modals.at(-1).content, /未识别为支持的图片/)
+    // 坏图不拖住同批好图：聊天入口一批伪装+真图，真图正常成草稿
+    journey.chat()
+    await pickOpts.success({ tempFiles: [
+      { path: 'fake', tempFilePath: 'fake', name: 'x.jpg', size: files.fake.length },
+      { path: 'good', tempFilePath: 'good', name: 'y.jpg', size: metaJpg.length }] })
+    assert.equal(journey.data.drafts.length, 1, '同批好图不受伪装图拖累')
+    assert.equal(journey.data.drafts[0].ready, true)
+    console.log('41 ok 三入口统一拦截伪装图，好图不被拖住')
   }
-  // 42 截断文件：导入阶段不阻断下一张；但截断图可 ready，保存阶段整批被拖住
+  // 42 截断/解码失败（D-42a/b 整改验收）：不得成为可保存草稿；保存逐张隔离、重试不重复
   {
     const trunc = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]),
       Buffer.from('xmp:DateTimeOriginal="2026-01-02T03:04:05" ')]) // 无 EOI、无扫描数据
-    resetJourney(mkDb([])); files = { trunc, good: metaJpg }; digestMap = {}
-    assert.equal(await P.checkFile({ path: 'trunc', size: trunc.length }), '',
-      '实际行为：checkFile 只看魔数，截断 JPEG 放行')
+    const pngBuf = Buffer.from(PNG.split(',')[1], 'base64')
+    resetJourney(mkDb([]))
+    files = { trunc, good: metaJpg, baddecode: metaJpg, truncpng: pngBuf.subarray(0, Math.floor(pngBuf.length / 2)) }
+    digestMap = {}
+    assert.equal(await P.checkFile({ path: 'trunc', size: trunc.length }), 'corrupt',
+      '截断 JPEG 完整性检查不通过')
+    assert.equal(await P.checkFile({ path: 'truncpng', size: files.truncpng.length }), 'corrupt',
+      '截断 PNG 完整性检查不通过')
+    decodeFailPaths = new Set(['baddecode'])
+    assert.equal(await P.checkFile({ path: 'baddecode', size: metaJpg.length }), 'corrupt',
+      '结构完整但解码失败同样拦截')
+    decodeFailPaths = new Set()
+    assert.equal(await P.checkFile({ path: 'good', size: metaJpg.length }), '', '完整真图放行')
+    // 三入口截断图均不成草稿；同批好图正常导入
     journey.file()
     await pickOpts.success({ tempFiles: [{ path: 'trunc', name: 'a.jpg' }, { path: 'good', name: 'b.jpg' }] })
-    assert.equal(journey.data.drafts.length, 2, '损坏项不阻断同批下一张导入')
-    assert.deepEqual(journey.data.drafts.map(d => d.ready), [true, true],
-      '实际行为：截断图凭 XMP 日期直接 ready')
-    defect('42a', '截断 JPEG（仅文件头+XMP）通过 checkFile 且草稿 ready，无完整性/解码预检')
+    assert.equal(journey.data.drafts.length, 1, '截断图不进草稿，好图进')
+    assert.equal(journey.data.drafts[0].path, 'good')
+    assert.match(modals.at(-1).content, /损坏或不完整/)
+    journey.chat()
+    await pickOpts.success({ tempFiles: [{ path: 'trunc', tempFilePath: 'trunc', name: 'a.jpg' }] })
+    assert.equal(journey.data.drafts.length, 0, '聊天入口截断图不进草稿')
+    journey.pick()
+    await mediaOpts.success({ tempFiles: [{ tempFilePath: 'trunc', size: trunc.length }] })
+    assert.equal(journey.data.drafts.length, 0, '相册入口截断图不进草稿')
+    // 保存逐张隔离：一张 savePixels 解码失败，好图先入库、坏图留草稿；重试不重复好图
+    resetJourney(mkDb([]))
+    files = { good: metaJpg, good2: Buffer.concat([metaJpg, Buffer.from(' ')]) }
+    digestMap = { good: 'hash-good', good2: 'hash-good2' }
+    journey.file()
+    await pickOpts.success({ tempFiles: [{ path: 'good', name: 'a.jpg' }, { path: 'good2', name: 'b.jpg' }] })
+    assert.equal(journey.data.drafts.length, 2)
     const realSave = P.savePixels
     P.savePixels = async (p, id) => {
-      if (p === 'trunc') throw new Error('decode')
+      if (p === 'good2') throw new Error('decode')
       return '/test/photos/' + id + '.jpg'
     }
-    journey.updateDrafts([...journey.data.drafts].reverse()) // 有效图先写、截断图后失败
     await journey.save()
-    assert.equal(store.records.length, 0, '实际行为：整批保存失败，有效图也未入库')
-    assert.equal(journey.data.drafts.length, 2, '草稿保留可移除重试')
-    assert.equal(unlinkLog.length, 1, '已写出的有效图副本被清理（all-or-nothing）')
-    defect('42b', '保存 all-or-nothing：一张解码失败拖住同批有效图，须手动移除后重存')
-    journey.remove({ currentTarget: { dataset: { i: 1 } } }) // 移除截断图
+    assert.equal(store.records.length, 1, '好图已入库，不被坏图拖住')
+    assert.equal(journey.data.drafts.length, 1, '失败项保留草稿可重试')
+    assert.equal(journey.data.drafts[0].path, 'good2')
+    assert.deepEqual(unlinkLog, [], '已保存好图的副本不被清理')
+    assert.ok(toasts.some(t => /失败/.test(t) && /保留|重试/.test(t)), '明确提示失败项保留可重试')
+    P.savePixels = async (p, id) => '/test/photos/' + id + '.jpg'
     await journey.save()
-    assert.equal(store.records.length, 1)
+    assert.equal(store.records.length, 2, '重试只补失败项')
+    assert.equal(new Set(store.records.map(r => r.id)).size, 2, '重试不重复已保存图')
+    assert.equal(journey.data.drafts.length, 0)
+    await journey.save()
+    assert.equal(store.records.length, 2, '无草稿重复保存无副作用')
     P.savePixels = realSave
-    console.log('42 导入不阻断 ok；完整性与整批保存见 DEFECT')
+    console.log('42 ok 截断/解码失败不进草稿，保存逐张隔离、重试不重复')
   }
   // 43 重复候选：同名不同内容按摘要区分（同内容去重已有 file-import.cjs:43-46）
   {
@@ -249,7 +295,7 @@ async function main() {
     assert.equal(journey.data.drafts[0].date, '', '未来批量日期被拒')
     console.log('44 ok 移除后批量改日期，未选项不变')
   }
-  // 45 异步离页：busy 防重入；但无代次/onUnload 守卫，迟到回调可落入家人预览
+  // 45 异步离页：busy 防重入通过；迟到回调入家人预览为已知失败 D-45（care 分支整改）
   {
     resetJourney(mkDb([])); files = { good: metaJpg }; digestMap = {}; mediaCalls = 0
     let release; readGate = new Promise(r => { release = r })
@@ -258,21 +304,20 @@ async function main() {
     await tick()
     assert.equal(journey.busy, true)
     journey.pick(); assert.equal(mediaCalls, 1, 'busy 期间重复进入被拦，不开新批')
-    journey.cancel(); assert.equal(journey.busy, true, '实际行为：导入中无法取消')
     journey.switchRole() // 用户切到家人预览（草稿区此时为空，入口可见）
     assert.equal(journey.data.family, true)
     release(); await pending
     assert.equal(journey.data.family, true)
-    assert.equal(journey.data.drafts.length, 1, '实际行为：迟到回调把草稿写入家人预览状态')
-    assert.ok(journey.data.drafts[0].gps, '草稿含坐标字段（值已脱敏，不在此打印）')
-    const wxml = fs.readFileSync(path.join(__dirname,
-      '../miniprogram/pages/journey/journey.wxml'), 'utf8')
-    assert.match(wxml, /<block wx:if="\{\{drafts\.length\|\|reports\.length\}\}">/,
-      '草稿区无 !family 守卫，家人预览下仍渲染地点/坐标/故事输入')
-    assert.equal(typeof journey.onUnload, 'undefined', '实际行为：无 onUnload 代次守卫')
-    defect('45', '导入异步无代次守卫：切家人预览后迟到回调仍写入草稿，草稿区无 family 守卫（坐标/地点可见）且无退出预览入口')
+    await knownFail('45', () => {
+      assert.equal(journey.data.drafts.length, 0,
+        '切家人预览后迟到回调应被代次守卫丢弃，草稿（含坐标/地点）不得写入预览状态')
+      const wxml = fs.readFileSync(path.join(__dirname,
+        '../miniprogram/pages/journey/journey.wxml'), 'utf8')
+      assert.match(wxml, /!family/, '草稿区应有 !family 守卫')
+      assert.equal(typeof journey.onUnload, 'function', '应有 onUnload 代次守卫')
+    })
     journey.data.family = false; journey.cancel()
-    console.log('45 busy 防重入 ok；离页/家人预览见 DEFECT')
+    console.log('45 busy 防重入 ok；迟到回调见 KNOWN-FAIL（care 分支整改）')
   }
 
   // ===== 第 5 批 相册与隐私 46–54 =====
@@ -330,21 +375,50 @@ async function main() {
     assert.equal(R.group(S.load(), true)['2026-02-01'].pics.length, 1, '另一条仍可显示')
     console.log('48 ok 共用路径删一条，另一条与文件完好')
   }
-  // 49 非自有路径：首次删除/重试不删（已有 v108.cjs:467-491,564-581）；enqueue 接口本身不设防
+  // 49 非自有路径（D-49 整改验收）：目录可知时明确外部路径拒绝入队；
+  // 目录暂时未知时暂存待重试，目录恢复后自有路径正常清理、外部路径作废不删
   {
     let backing = []
     const st = { get: () => copy(backing), set: (k, v) => { backing = copy(v) } }
-    CL.enqueue('/elsewhere/secret.txt', st)
-    assert.deepEqual(backing.map(x => x.path), ['/elsewhere/secret.txt'],
-      '实际行为：enqueue 不校验归属，外部路径可进队列')
-    defect('49', 'cleanup.enqueue 不校验自有路径（页面调用方已守卫；目录未知时页面也会入队待重试），重试时才作废移除')
+    // wx.env.USER_DATA_PATH='/test' 可知：外部/子目录/非 JPG 明确拒绝，不进队列
+    assert.deepEqual(CL.enqueue('/elsewhere/secret.txt', st), [], '明确外部路径拒绝入队')
+    assert.deepEqual(CL.enqueue('/test/photos/sub/x.jpg', st), [], '子目录路径拒绝入队')
+    assert.deepEqual(CL.enqueue('/test/photos/note.png', st), [], '非 JPG 拒绝入队')
+    assert.deepEqual(backing, [], '拒绝入队不落盘任何任务')
+    assert.deepEqual(CL.enqueue('/test/photos/a.jpg', st).map(x => x.path),
+      ['/test/photos/a.jpg'], '自有照片路径正常入队')
+    // 显式传目录同样判定（注入存储/独立目录场景）
+    let backing2 = []
+    const st2 = { get: () => copy(backing2), set: (k, v) => { backing2 = copy(v) } }
+    assert.deepEqual(CL.enqueue('/elsewhere/secret.txt', st2, '/mock'), [])
+    assert.deepEqual(CL.enqueue('/mock/photos/x.jpg', st2, '/mock').map(x => x.path),
+      ['/mock/photos/x.jpg'])
+    // 目录暂时未知（显式空目录）：暂存待重试，不丢弃
+    let backing3 = []
+    const st3 = { get: () => copy(backing3), set: (k, v) => { backing3 = copy(v) } }
+    assert.deepEqual(CL.enqueue('/test/photos/later.jpg', st3, '').map(x => x.path),
+      ['/test/photos/later.jpg'], '目录未知暂存待重试')
+    assert.deepEqual(CL.enqueue('/elsewhere/secret.txt', st3, '').map(x => x.path),
+      ['/test/photos/later.jpg', '/elsewhere/secret.txt'], '目录未知时无法判定，先暂存')
+    // 目录恢复后重试：自有路径删除，暂存的外部路径作废移除且不触发删除
     const calls = []
-    const out = await CL.retryAll({ storage: st, userDataPath: '/test',
+    const out = await CL.retryAll({ storage: st3, userDataPath: '/test',
       deleteFile: async p => { calls.push(p); return true }, isReferenced: () => false })
-    assert.deepEqual(calls, [], '外部路径不调用删除接口')
+    assert.deepEqual(calls, ['/test/photos/later.jpg'], '只删自有路径')
     assert.deepEqual(out.rejected, ['/elsewhere/secret.txt'])
-    assert.deepEqual(backing, [])
-    console.log('49 删除接口不触发 ok；入队设防见 DEFECT（低）')
+    assert.deepEqual(backing3, [])
+    // wx.env 暂时不可用（默认目录未知）同样暂存，恢复后可清理
+    let backing4 = []
+    const st4 = { get: () => copy(backing4), set: (k, v) => { backing4 = copy(v) } }
+    const realEnv = wx.env.USER_DATA_PATH
+    wx.env.USER_DATA_PATH = ''
+    assert.deepEqual(CL.enqueue('/test/photos/env.jpg', st4).map(x => x.path),
+      ['/test/photos/env.jpg'], 'env 未知暂存待重试')
+    wx.env.USER_DATA_PATH = realEnv
+    const out4 = await CL.retryAll({ storage: st4, userDataPath: '/test',
+      deleteFile: async () => true, isReferenced: () => false })
+    assert.deepEqual(out4.removed, ['/test/photos/env.jpg'])
+    console.log('49 ok 明确外部路径拒绝入队，目录未知暂存、恢复后自有清理外部作废')
   }
   // 50 队列去重：重复入队只删一次
   {
@@ -521,33 +595,63 @@ async function main() {
     assert.equal(loaded.records.length, 2)
     console.log('58 ok 缺可选字段旧样本可读，原件不变')
   }
-  // 59 未知版本：实际行为静默接受（DEFECT）
+  // 59 未知版本（D-59 整改验收）：高版本先提示并安全拒绝，旧库与照片文件不变
   {
     const payload = { db: mkDb([
         { id: 'a', type: 'photo', ts: 1, photoId: 'p1', photoPath: '/old/p1.jpg', futureField: { x: 1 } }]),
       photos: { p1: JPG, extraUnknown: JPG },
       meta: { kind: 'full', version: 99, complete: true } }
     payload.db.futureTop = 9
-    const v = BK.validateBackup(copy(payload))
-    assert.deepEqual(v.warnings, [], '实际行为：高版本无任何警告')
-    let committed = null
-    await BK.restoreBackup(copy(payload), deps({ commit: d => { committed = d } }))
+    assert.throws(() => BK.validateBackup(copy(payload)), /版本过新.*最高支持/,
+      '未知高版本校验即拒绝并说明')
+    let committed = null, writes = 0
+    await assert.rejects(BK.restoreBackup(copy(payload), deps({
+      commit: d => { committed = d },
+      writePhoto: async id => { writes++; return '/test/photos/' + id + '.jpg' }
+    })), /版本过新/)
+    assert.equal(committed, null, '高版本不提交')
+    assert.equal(writes, 0, '高版本不写任何照片文件')
+    // 设置页入口：明确弹窗提示，旧库与照片文件不变（不进覆盖确认）
+    const existing = mkDb([{ id: 'old', type: 'photo', ts: 1, photoId: 'oldp',
+      photoPath: '/test/photos/oldp.jpg', photoDate: '2026-12-01' }])
+    resetJourney(existing)
+    const before = copy(store)
+    clipboard = JSON.stringify(payload)
+    settings.importData(); await tick()
+    assert.deepEqual(store, before, '旧库不变')
+    assert.deepEqual(unlinkLog, [], '旧照片文件未删')
+    assert.deepEqual(writeLog, [], '未写入新照片文件')
+    assert.match(modals.at(-1).title, /备份不可用/)
+    assert.match(modals.at(-1).content, /版本过新/)
+    assert.match(modals.at(-1).content, /原数据未动/)
+    // 未知 kind 与损坏版本字段同样安全拒绝
+    const badKind = copy(payload); badKind.meta = { kind: 'future-format', version: 1 }
+    assert.throws(() => BK.validateBackup(badKind), /备份类型/)
+    for (const v of ['99', -1, 1.5, NaN]) {
+      const bad = copy(payload); bad.meta = { kind: 'full', version: v }
+      assert.throws(() => BK.validateBackup(bad), /版本/, 'version=' + v)
+    }
+    // 已知版本正常恢复，未知 db 字段保留；再导出带版本，不再丢失
+    const known = copy(payload); known.meta = { kind: 'full', version: 1, complete: true }
+    assert.deepEqual(BK.validateBackup(copy(known)).warnings, [])
+    committed = null
+    await BK.restoreBackup(copy(known), deps({ commit: d => { committed = d } }))
     assert.equal(committed.futureTop, 9, '未知顶层字段随 db 保留')
     assert.deepEqual(committed.records[0].futureField, { x: 1 }, '未知记录字段保留')
     const re = await BK.buildFullBackup(committed, async () => JPG)
-    assert.equal(re.payload.meta.version, undefined, '实际行为：meta 无版本字段，恢复后版本信息丢失')
-    assert.deepEqual(Object.keys(re.payload.photos).length, 1, '多余未知照片被忽略')
-    defect('59', '未知/高版本备份静默接受且无警告；meta 不带版本、恢复后版本信息丢失（未知 db 字段本身会保留）')
-    console.log('59 见 DEFECT')
+    assert.equal(re.payload.meta.version, 1, '导出 meta 带已知版本号')
+    assert.equal(re.payload.meta.kind, 'full')
+    assert.equal(Object.keys(re.payload.photos).length, 1, '多余未知照片被忽略')
+    console.log('59 ok 高版本/未知类型提示并拒绝，旧库与文件不变；已知版本往返带版本号')
   }
-  // 60 重复恢复：数量/引用正确；被覆盖的旧照片文件成孤儿（DEFECT，含首次恢复覆盖）
+  // 60 重复恢复：数量/引用通过；旧图孤儿残留为已知失败 D-60（仅方案，未改删除逻辑）
   {
     const existing = mkDb([{ id: 'old', type: 'photo', ts: 1, photoId: 'oldp',
       photoPath: '/test/photos/oldp.jpg', photoDate: '2026-12-01' }])
     resetJourney(existing)
     const payload = { db: mkDb([{ id: 'a', type: 'photo', ts: 2, photoId: 'p1',
         photoPath: '/x/p1.jpg', photoDate: '2026-12-02' }]),
-      photos: { p1: JPG }, meta: { kind: 'full' } }
+      photos: { p1: JPG }, meta: { kind: 'full', version: 1 } }
     clipboard = JSON.stringify(payload); modalAnswers = [true]
     settings.importData(); await tick()
     assert.equal(store.records.length, 1)
@@ -557,10 +661,16 @@ async function main() {
     settings.importData(); await tick()
     assert.equal(store.records.length, 1, '重复恢复不翻倍')
     assert.notEqual(store.records[0].photoPath, firstPath, '每次恢复写新文件')
-    assert.deepEqual(unlinkLog, [], '实际行为：被覆盖的旧照片从不删除')
-    assert.deepEqual(extra[CL.KEY] || [], [], '实际行为：旧照片也不入清理队列')
-    defect('60', '恢复覆盖后旧照片文件成孤儿：不删除、不入队，重复恢复持续累积（隐私与空间）')
-    console.log('60 数量/引用 ok；孤儿文件见 DEFECT')
+    await knownFail('60', () => {
+      const queued = (extra[CL.KEY] || []).map(x => x.path || x)
+      const handled = p => unlinkLog.includes(p) || queued.includes(p)
+      assert.ok(handled('/test/photos/oldp.jpg'),
+        '首次恢复覆盖的旧照片应入清理队列或被删除，不得成孤儿')
+      assert.ok(handled(firstPath),
+        '重复恢复覆盖的旧照片应入清理队列或被删除，不得成孤儿')
+      assert.ok(!handled(store.records[0].photoPath), '当前引用照片不得入队/删除')
+    })
+    console.log('60 数量/引用 ok；孤儿文件见 KNOWN-FAIL（方案 docs/D-60-恢复孤儿文件清理方案.md）')
   }
   // 61 低空间：第 N 张写入失败，旧数据可用、临时文件无残留（第2张已有 v108.cjs:96-102）
   {
@@ -622,13 +732,14 @@ async function main() {
     assert.deepEqual(Object.values(second.photos), Object.values(first.photos), '图片内容一致')
     assert.deepEqual([second.meta.expected, second.meta.ok, second.meta.complete],
       [first.meta.expected, first.meta.ok, first.meta.complete])
-    assert.deepEqual(Object.keys(second.meta).sort(), ['complete', 'expected', 'failed', 'kind', 'ok'],
+    assert.deepEqual(Object.keys(second.meta).sort(), ['complete', 'expected', 'failed', 'kind', 'ok', 'version'],
       'meta 无时间戳等动态字段；动态项仅 photoId/photoPath 与 photos 的键')
+    assert.equal(second.meta.version, first.meta.version, '版本号往返一致')
     assert.equal(committed.records[0].photoHash, 'ha', 'photoHash 往返保留')
     console.log('63 ok 再导出业务字段/图片一致，动态项仅 photoId/photoPath/photos键')
   }
 
-  console.log('\nstorage-b2 37-63 done; defects recorded (actual behavior asserted): ' + defects.length)
-  for (const d of defects) console.log(' - ' + d)
+  console.log('\nstorage-b2 37-63 done; known-fail (not counted as pass): ' + knownFails.length)
+  for (const d of knownFails) console.log(' - KNOWN-FAIL ' + d)
 }
 main().catch(e => { console.error(e); process.exit(1) })

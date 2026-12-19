@@ -61,13 +61,27 @@ Page({
     finally{this.backupBusy=false;}
   },
   clearCache() {
-    // 07 R-012 已知缓存白名单：只删明确登记的缓存键。
-    // 主数据、待清理队列、未知键一律保留，避免误删未来版本/其他功能数据。
-    const CACHE_KEYS = []; // 目前无独立缓存键；新增缓存时在此登记
+    // R-012-C 与 care 分支统一实现（两分支此函数逐字一致，改动须同步）：
+    // 只清已知缓存白名单，主数据、待清理队列、未知键一律保留；
+    // 白名单为空/无可清键时明确提示无缓存，不提示清除成功、不重启；
+    // 异常不提示成功；clearingCache 防重复点击，失败/无缓存时释放可重试。
+    if (this.clearingCache) return;
+    this.clearingCache = true;
+    const CACHE_KEYS = []; // 目前无独立缓存键；新增临时缓存键时在此登记才会被清
     try {
       const info = wx.getStorageInfoSync();
-      (info.keys || []).forEach(k => { if (CACHE_KEYS.includes(k)) wx.removeStorageSync(k); });
-    } catch (e) {}
+      const present = (info.keys || []).filter(k => CACHE_KEYS.includes(k));
+      if (!present.length) {
+        this.clearingCache = false;
+        wx.showToast({ title: "暂无可清除的缓存", icon: "none" });
+        return;
+      }
+      present.forEach(k => wx.removeStorageSync(k));
+    } catch (e) {
+      this.clearingCache = false;
+      wx.showToast({ title: "清除缓存失败，请重试", icon: "none" });
+      return;
+    }
     wx.showToast({ title: "缓存已清除", icon: "none" });
     wx.reLaunch({ url: "/pages/journey/journey" });
   },
