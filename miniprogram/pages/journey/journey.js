@@ -21,10 +21,10 @@ function range(db,stop){
   return [addDays(R.dayOf(S.addMonths(b,36)),1),'9999-12-31']
 }
 Page({
-  data:{labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false},
+  data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false},
   onLoad(){wx.hideShareMenu()},
   onShow(){
-    if(this.data.drafts.length)return
+    if(this.data.drafts.length||this.data.reports.length)return
     const db=S.load(),today=S.todayStr()
     const current=R.current(db)
     const first=current<0
@@ -98,6 +98,30 @@ Page({
     const current=e.currentTarget.dataset.path
     if(urls.includes(current))wx.previewImage({urls,current})
   },
+  updateDrafts(drafts,reports=this.data.reports){
+    const readyCount=drafts.filter(d=>d.ready||d.id).length
+    this.setData({drafts,reports,readyCount,pendingCount:drafts.length-readyCount,
+      skipped:reports.length,today:S.todayStr()})
+  },
+  diagnose(e){
+    const {i,duplicate}=e.currentTarget.dataset
+    const row=duplicate?this.data.reports[i]:this.data.drafts[i]
+    if(!row)return
+    const content='小陶罐 '+S.VERSION+' · '+(duplicate?'重复照片':'导入诊断')+'\n'+row.report
+    wx.showModal({title:'照片识别诊断',content,confirmText:'复制诊断',cancelText:'关闭',
+      success:r=>{if(r.confirm)wx.setClipboardData({data:content,fail:()=>tip('复制失败，请重试')})}})
+  },
+  accept(e){
+    if(this.busy)return
+    const d=this.data.drafts[e.currentTarget.dataset.i]
+    if(d.date){d.ready=true;d.label='已确认日期';this.updateDrafts(this.data.drafts)}
+  },
+  batchDay(e){
+    if(this.busy)return
+    const date=e.detail.value
+    if(!date||date>S.todayStr())return
+    this.updateDrafts(this.data.drafts.map(d=>d.ready||d.id?d:{...d,date,ready:true,label:'批量指定日期'}))
+  },
   chat(){this.pick('chat')},
   file(){this.pick('file')},
   pick(source){
@@ -107,17 +131,18 @@ Page({
       success:async res=>{
         wx.showLoading({title:'读取拍摄日期',mask:true})
         try{
-          const seen=new Set(S.load().records.map(r=>r.photoHash).filter(Boolean)),drafts=[]
+          const seen=new Set(S.load().records.map(r=>r.photoHash).filter(Boolean)),drafts=[],reports=[]
           for(const f of res.tempFiles){
-            const item=await P.inspect({...f,tempFilePath:f.tempFilePath||f.path},S.todayStr(),S.todayStr())
-            if(item.hash&&seen.has(item.hash))continue
+            const item=await P.inspect({...f,tempFilePath:f.tempFilePath||f.path},S.todayStr(),
+              source==='chat'?'聊天图片':source==='file'?'聊天文件':'相册或拍照')
+            if(item.hash&&seen.has(item.hash)){reports.push({report:item.report});continue}
             if(item.hash)seen.add(item.hash)
             drafts.push(item)
           }
-          this.setData({drafts,skipped:res.tempFiles.length-drafts.length})
+          this.updateDrafts(drafts,reports)
           wx.pageScrollTo({scrollTop:0,duration:0})
-        }finally{this.busy=false;wx.hideLoading()}
-        if(!this.data.drafts.length)tip('这些照片已导入')
+        }catch(_){tip('读取异常，请单独选择一张照片重试')}finally{this.busy=false;wx.hideLoading()}
+
       },fail:e=>{this.busy=false;if(!/cancel/.test(e.errMsg))tip('未能选择照片，请检查授权')}}
     if(source==='chat')wx.chooseMessageFile({count:9,type:'image',...callbacks})
     else if(source==='file')wx.chooseMessageFile({count:9,type:'file',extension:['jpg','jpeg','heic','heif','png'],...callbacks})
@@ -126,24 +151,31 @@ Page({
   change(e){
     if(this.busy)return
     const {i,k}=e.currentTarget.dataset
-    this.setData({['drafts['+i+'].'+k]:e.detail.value})
+    if(k==='date'){
+      const d=this.data.drafts[i]
+      Object.assign(d,{date:e.detail.value,ready:true,label:'手动指定日期'})
+      this.updateDrafts(this.data.drafts)
+    }else this.setData({['drafts['+i+'].'+k]:e.detail.value})
   },
-  remove(e){if(!this.busy)this.setData({drafts:this.data.drafts.filter((_,i)=>i!==+e.currentTarget.dataset.i)})},
-  cancel(){if(!this.busy)this.setData({drafts:[],skipped:0})},
+  remove(e){if(!this.busy)this.updateDrafts(this.data.drafts.filter((_,i)=>i!==+e.currentTarget.dataset.i))},
+  cancel(){if(!this.busy)this.updateDrafts([],[])},
   edit(e){
     const r=S.load().records.find(r=>r.id===e.currentTarget.dataset.id)
     if(!r||this.data.family)return
-    this.setData({skipped:0,drafts:[{id:r.id,path:r.photoPath,date:r.photoDate||R.dayOf(r.ts),time:r.photoTime??S.fmtTime(r.ts),
+    this.setData({skipped:0,readyCount:1,pendingCount:0,reports:[],drafts:[{id:r.id,path:r.photoPath,date:r.photoDate||R.dayOf(r.ts),time:r.photoTime??S.fmtTime(r.ts),
       place:r.place||'',gps:r.gps||'',keep:!!r.gps,shared:!!r.family,story:r.story||'',auto:true}]})
     wx.pageScrollTo({scrollTop:0,duration:0})
   },
   async save(){
     if(this.busy||this.data.family)return
+    const selected=this.data.drafts.filter(d=>d.ready||d.id)
+    if(!selected.length)return tip('请先选择或确认日期')
+    const pending=this.data.drafts.filter(d=>!d.ready&&!d.id)
     this.busy=true
     const created=[],db=S.load(),dates=new Set()
     wx.showLoading({title:'保存到本机',mask:true})
     try{
-      for(const p of this.data.drafts){
+      for(const p of selected){
         if(!p.date||p.date>S.todayStr())throw Error('date')
         const ts=new Date(p.date+'T'+(p.time||'00:00')+':00').getTime()
         let r=db.records.find(r=>r.id===p.id)
@@ -162,8 +194,9 @@ Page({
       wx.hideLoading();this.busy=false
       return tip(e.message==='date'?'请核对照片日期':'保存失败，请检查空间或改选 JPEG')
     }
-    wx.hideLoading();this.busy=false;this.cancel()
+    wx.hideLoading();this.busy=false;this.updateDrafts(pending,[])
     this.setData({limit:30});this.draw()
-    tip('已归入 '+dates.size+' 天')
+    if(pending.length)wx.pageScrollTo({scrollTop:0,duration:0})
+    tip('已归入 '+dates.size+' 天'+(pending.length?'，还有 '+pending.length+' 张待核对':''))
   }
 })

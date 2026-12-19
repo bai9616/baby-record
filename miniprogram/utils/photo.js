@@ -1,9 +1,37 @@
-// Parse only EXIF capture time and GPS. A missing or damaged header is not a capture date.
-function readMeta(buffer,today) {
-  const v=new DataView(buffer), end=v.byteLength
+// Keep the local calendar date recorded by the camera. Never use file modification time.
+function stamp(raw,today) {
+  const m=String(raw||'').match(/^(\d{4})[:-](\d\d)[:-](\d\d)(?:[T ]([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?)?(?=$|[.Z+\-<"'\s])/)
+  if(!m)return null
+  const date=m.slice(1,4).join('-')
+  if(date<'1900-01-01'||date>today||new Date(Date.UTC(+m[1],m[2]-1,+m[3])).toISOString().slice(0,10)!==date)return null
+  return {date,time:m[4]?m[4]+':'+m[5]:''}
+}
+function format(buf){
+  const b=new Uint8Array(buf,0,Math.min(buf.byteLength,16))
+  if(b[0]===255&&b[1]===216)return 'JPEG'
+  const s=String.fromCharCode(...b)
+  if(s.slice(1,4)==='PNG')return 'PNG'
+  if(s.slice(4,8)==='ftyp')return /heic|heix|hevc|hevx/.test(s)?'HEIC':/mif1|msf1/.test(s)?'HEIF':'ISO '+s.slice(8,12).replace(/[^a-z0-9]/gi,'')
+  if(s.slice(8,12)==='WEBP')return 'WebP'
+  return '未知格式'
+}
+function scan(buffer,today,out) {
+  const v=new DataView(buffer), end=v.byteLength, bytes=new Uint8Array(buffer)
+  // Read small windows around tag names. No dependency on WebView TextDecoder.
   for(let base=0;base+8<=end;base++){
     const sig=v.getUint32(base)
+    if(sig===0x44617465||sig===0x43726561||sig===0x4d6f6469){
+      const raw=String.fromCharCode(...bytes.subarray(base,base+100))
+      const m=raw.match(/^(DateTimeOriginal|CreateDate|DateCreated|ModifyDate)\s*(?:=\s*["']|>)\s*(\d{4}[-:]\d\d[-:]\d\d(?:[T ]\d\d:\d\d(?::\d\d)?)?)(?=[.Z+\-<"'\s]|$)/)
+      if(m){
+        const key={DateTimeOriginal:'xmp',CreateDate:'created',DateCreated:'created',ModifyDate:'modified'}[m[1]]
+        out.hasXmp=true
+        if(!out[key])out[key]=stamp(m[2],today)
+        if(!out[key])out.invalid=true
+      }
+    }
     if(sig!==0x49492a00 && sig!==0x4d4d002a)continue
+    out.tiff=true
     try {
       const le=sig===0x49492a00
       const u16=i=>v.getUint16(base+i,le),u32=i=>v.getUint32(base+i,le)
@@ -13,21 +41,18 @@ function readMeta(buffer,today) {
         for(let j=0;j<count;j++){const k=i+2+12*j;out[u16(k)]=k+8}
         return out
       }
-      const d=dir(u32(4)),out={}
-      if(d[0x8769]){
-        const e=dir(u32(d[0x8769])),entry=e[0x9003]||e[0x9004]
-        if(entry){
-          const start=base+u32(entry)
-          const raw=String.fromCharCode(...new Uint8Array(buffer,start,19))
-          const m=raw.match(/^(\d{4}):(\d\d):(\d\d) ([01]\d|2[0-3]):([0-5]\d):/)
-          if(m){
-            const date=m.slice(1,4).join('-')
-            if(date>='1900-01-01' && date<=today && new Date(Date.UTC(+m[1],m[2]-1,+m[3])).toISOString().slice(0,10)===date){
-              out.date=date;out.time=m[4]+':'+m[5]
-            }
-          }
+      const d=dir(u32(4))
+      if(d[0x8769]||d[0x8825])out.exif=true
+      if(d[0x8769])try{
+        const e=dir(u32(d[0x8769]))
+        for(const [tag,key] of [[0x9003,'original'],[0x9004,'digitized']]){
+          if(!e[tag]||out[key])continue
+          const raw=String.fromCharCode(...bytes.subarray(base+u32(e[tag]),base+u32(e[tag])+19))
+          const value=stamp(raw,today)
+          if(value&&value.time)out[key]=value
+          else out.invalid=true
         }
-      }
+      }catch(_){out.invalid=true}
       if(d[0x8825])try {
         const g=dir(u32(d[0x8825]))
         const coord=k=>{
@@ -39,34 +64,78 @@ function readMeta(buffer,today) {
         const lat=coord(2),lng=coord(4)
         if(Math.abs(lat)<=90 && Math.abs(lng)<=180)out.gps=lat.toFixed(5)+', '+lng.toFixed(5)
       } catch (_) {}
-      if(out.date||out.gps)return out
     } catch (_) {}
   }
-  try {
-    const text=new TextDecoder('latin1').decode(new Uint8Array(buffer,0,end))
-    const m=text.match(/(?:CreateDate|DateCreated|ModifyDate)[^0-9]{0,24}(\d{4})[-:](\d{2})[-:](\d{2})[T ](\d{2}):(\d{2})/)
-    if(m){
-      const date=m[1]+'-'+m[2]+'-'+m[3]
-      if(date>='1900-01-01'&&date<=today)return {date,time:m[4]+':'+m[5]}
-    }
-  } catch (_) {}
-  return {}
+}
+function readMeta(buffer,today){
+  const fields={}
+  scan(buffer,today,fields)
+  const meta={...(fields.original||fields.xmp||{})}
+  if(fields.gps)meta.gps=fields.gps
+  return meta
 }
 function fileCall(op,options){
   const fs=wx.getFileSystemManager()
   return new Promise((resolve,reject)=>fs[op]({...options,success:resolve,fail:reject}))
 }
-async function inspect(f,today,day) {
-  const path=f.tempFilePath
-  let meta={},hash=''
-  try {
+function filenameDate(name,today){
+  const m=String(name||'').match(/(?:^|\D)((?:19|20)\d{2})[-_]?(\d\d)[-_]?(\d\d)(?!\d)/)
+  return m?stamp(m.slice(1,4).join('-'),today):null
+}
+const show=d=>d?(d.date+' '+d.time).trim():'未读到'
+async function inspect(f,today,source) {
+  const path=f.tempFilePath,fields={}
+  let hash='',size=Number(f.size)||0,kind='未知格式',scanned=0,failed=false
+  try{
     const stat=await fileCall('getFileInfo',{filePath:path,digestAlgorithm:'sha1'})
     hash=stat.digest||''
-    const header=await fileCall('readFile',{filePath:path,position:0,length:Math.min(stat.size,4194304)})
-    meta=readMeta(header.data,today)
+    size=Number(stat.size)||size
   }catch(_){}
-  return {path,hash,date:meta.date||day,time:meta.time||'',auto:!!meta.date,
-    gps:meta.gps||'',keep:false,place:'',story:'',shared:false}
+  // Scan sequential chunks with overlap for TIFF directories crossing a read boundary.
+  const chunk=4*1024*1024,limit=32*1024*1024
+  try{
+    if(!size){
+      const stat=await fileCall('stat',{path})
+      size=Number(stat.stats.size)||0
+    }
+  }catch(_){}
+  try{
+    do{
+      const position=scanned?scanned-65536:0
+      const opts={filePath:path}
+      if(size)Object.assign(opts,{position,length:Math.min(chunk,size-position,limit-position)})
+      const {data}=await fileCall('readFile',opts)
+      if(!data||!data.byteLength||position+data.byteLength<=scanned)throw Error('read')
+      if(!scanned)kind=format(data)
+      if(!size)size=data.byteLength
+      scan(data,today,fields)
+      scanned=position+data.byteLength
+      if(fields.original&&fields.gps)break
+    }while(scanned<size&&scanned<limit&&scanned>=65536)
+  }catch(_){failed=true}
+  const named=filenameDate(f.name,today)
+  const candidates=[['EXIF 拍摄时间',fields.original],['XMP 拍摄时间',fields.xmp],
+    ['数字化时间',fields.digitized],['创建日期',fields.created],['文件名日期',named]]
+  const idx=candidates.findIndex(pair=>pair[1])
+  const [label,picked]=candidates[idx]||['未识别日期',{}]
+  const auto=idx===0||idx===1
+  const notes=[]
+  if(!auto)notes.push(idx<0?'未读到拍摄日期，请手选日期':'只有参考日期，请核对后确认')
+  if(fields.modified)notes.push('已忽略修改时间')
+  if(fields.invalid)notes.push('部分日期无效、超出今天或字段不完整')
+  if(failed)notes.push('文件读取失败或中断，可改用原文件重试')
+  else if(scanned<size&&!fields.original)notes.push('只检查了部分文件')
+  if(!hash)notes.push('未取得摘要，无法查重')
+  if(!scanned)kind='无法读取'
+  const report=[
+    source+' · '+kind+' · 已读 '+scanned+'/'+(size||'未知')+' 字节',
+    'EXIF '+(fields.exif?'已检测':fields.tiff?'仅检测到 TIFF 头':'未检测到')+' · GPS '+(fields.gps?'已读到':'未读到'),
+    'EXIF 拍摄时间 '+show(fields.original),'XMP 拍摄时间 '+show(fields.xmp),
+    '数字化时间 '+show(fields.digitized),'创建日期 '+show(fields.created),
+    '文件名日期 '+show(named),'判定结果 '+label,...notes
+  ].join('\n')
+  return {path,hash,date:picked.date||'',time:auto?picked.time:'',auto,ready:auto,label,report,
+    gps:fields.gps||'',keep:false,place:'',story:'',shared:false}
 }
 // A new JPEG contains pixels only, never the original GPS/EXIF block.
 async function savePixels(path,id) {
