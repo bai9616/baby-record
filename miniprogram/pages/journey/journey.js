@@ -245,8 +245,12 @@ Page({
   edit(e){
     const r=S.load().records.find(r=>r.id===e.currentTarget.dataset.id)
     if(!r||this.data.family)return
+    // 编辑基线在进入编辑时锁定：冲突后直接重试不得自动刷新基线静默覆盖对方修改；
+    // 重新加载（再次 edit）才刷新基线，取消/移除为明确放弃。
+    const editFields=['ts','photoDate','photoTime','place','gps','family','story']
+    const base=JSON.stringify(editFields.map(k=>r[k]??null))
     this.setData({skipped:0,readyCount:1,pendingCount:0,reports:[],drafts:[{id:r.id,path:r.photoPath,date:r.photoDate||R.dayOf(r.ts),time:r.photoTime??S.fmtTime(r.ts),
-      place:r.place||'',gps:r.gps||'',keep:!!r.gps,shared:!!r.family,story:r.story||'',auto:true}]})
+      place:r.place||'',gps:r.gps||'',keep:!!r.gps,shared:!!r.family,story:r.story||'',auto:true,base}]})
     wx.pageScrollTo({scrollTop:0,duration:0})
   },
   deletePhoto(){
@@ -347,9 +351,9 @@ Page({
           gps:p.keep?p.gps:'',family:p.shared,story:(p.story||'').trim()}
         if(p.id){
           const base=baseDb.records.find(r=>r.id===p.id)
-          if(!base)throw Error('missing')
+          if(!base){p.conflict='deleted';throw Error('missing')}
           if(base.type==='photo')fields.ts=ts
-          changes.push({kind:'edit',id:p.id,fields,base:fingerprint(base),draft:p})
+          changes.push({kind:'edit',id:p.id,fields,base:p.base||fingerprint(base),draft:p})
         }else{
           const id=S.uid();photoPath=await P.savePixels(p.path,id)
           created.push(photoPath)
@@ -359,7 +363,7 @@ Page({
             return
           }
           changes.push({kind:'new',draft:p,record:{id,photoPath,photoId:id,type:'photo',
-            photoHash:p.hash,ts,...fields}})
+            photoHash:p.hash,photoRawTime:p.rawTime||'',photoTzOffset:p.tzOffset||'',ts,...fields}})
         }
         dates.add(p.date)
       }catch(e){
@@ -379,7 +383,7 @@ Page({
           applied.push(c)
         }else{
           const cur=db.records.find(r=>r.id===c.id)
-          if(!cur||fingerprint(cur)!==c.base){failed.push(c.draft);continue}
+          if(!cur||fingerprint(cur)!==c.base){c.draft.conflict=!cur?'deleted':'modified';failed.push(c.draft);continue}
           Object.assign(cur,c.fields);applied.push(c)
         }
       }
@@ -400,6 +404,7 @@ Page({
     this.setData({limit:30});this.draw()
     if(remain.length)wx.pageScrollTo({scrollTop:0,duration:0})
     if(saved&&failed.length)tip('已保存 '+saved+' 张，'+failed.length+' 张保存失败保留草稿，可重试')
+    else if(failed.some(d=>d.conflict))tip('照片已被修改或删除，未覆盖对方结果；重新打开可加载最新内容')
     else if(saved)tip('已归入 '+dates.size+' 天'+(pending.length?'，还有 '+pending.length+' 张待核对':''))
     else tip('保存失败，请检查空间或改选 JPEG')
   }

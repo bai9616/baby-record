@@ -15,7 +15,7 @@ const R=require('../miniprogram/utils/route'),P=require('../miniprogram/utils/ph
 require('../miniprogram/pages/journey/journey')
 const tap=dataset=>({currentTarget:{dataset}})
 async function check(){
- assert.deepEqual(P.readMeta(bytes,'2026-12-19'),{date:'2025-10-27',time:'12:34',gps:'34.25000, 108.50000'})
+ assert.deepEqual(P.readMeta(bytes,'2026-12-19'),{date:'2025-10-27',time:'12:34',raw:'2025:10:27 12:34:56',offset:'',gps:'34.25000, 108.50000'})
  assert.deepEqual(P.readMeta(bytes.slice(0,20),'2026-12-19'),{})
  assert.equal(R.age('2024-03-01','2024-02-28'),'出生第 3 天')
  assert.equal(R.age('2024-02-28','2024-02-28'),'出生第 1 天')

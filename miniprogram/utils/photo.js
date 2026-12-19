@@ -1,10 +1,27 @@
-// Keep the local calendar date recorded by the camera. Never use file modification time.
-function stamp(raw,today) {
-  const m=String(raw||'').match(/^(\d{4})[:-](\d\d)[:-](\d\d)(?:[T ]([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?)?(?=$|[.Z+\-<"'\s])/)
+// 第 39 项拍摄当地日期优先：明确偏移保留当地日期（不换算到设备时区）；
+// Z 时间优先已知拍摄时区（EXIF OffsetTimeOriginal），未知默认北京时间；
+// 无偏移按相机墙钟。原始时间与偏移保留在 raw/offset 供手动纠正，不迁移旧数据。
+function stamp(raw,today,knownOffset) {
+  const s=String(raw||'').trim()
+  const m=s.match(/^(\d{4})[:-](\d\d)[:-](\d\d)(?:[T ]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?)?\s*(Z|[+-]\d\d:?\d\d)?$/)
   if(!m)return null
-  const date=m.slice(1,4).join('-')
-  if(date<'1900-01-01'||date>today||new Date(Date.UTC(+m[1],m[2]-1,+m[3])).toISOString().slice(0,10)!==date)return null
-  return {date,time:m[4]?m[4]+':'+m[5]:''}
+  const wall=m.slice(1,4).join('-')
+  if(wall<'1900-01-01'||new Date(Date.UTC(+m[1],m[2]-1,+m[3])).toISOString().slice(0,10)!==wall)return null
+  const time=m[4]?m[4]+':'+m[5]:''
+  const off=m[7]||''
+  let date=wall,outTime=time,offset=off
+  if(off==='Z'&&time){
+    const known=/^[+-]\d\d:?\d\d$/.test(knownOffset||'')?knownOffset:'+08:00'
+    const sign=known[0]==='-'?-1:1,digits=known.replace(':','')
+    const mins=sign*(+digits.slice(1,3)*60+ +digits.slice(3,5))
+    const utc=Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))+mins*6e4
+    const d=new Date(utc),pad=n=>String(n).padStart(2,'0')
+    date=d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())
+    outTime=pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())
+    offset=known
+  }
+  if(date>today)return null
+  return {date,time:outTime,raw:s,offset}
 }
 // File picker names and suffixes can be rewritten by WeChat. Inspect magic bytes first.
 function format(buf){
@@ -202,10 +219,11 @@ function scan(buffer,today,out) {
       if(d[0x8769]||d[0x8825])out.exif=true
       if(d[0x8769])try{
         const e=dir(u32(d[0x8769]))
+        if(e[0x9011]&&!out.offset)out.offset=String.fromCharCode(...bytes.subarray(base+u32(e[0x9011]),base+u32(e[0x9011])+6)).replace(/\0.*$/,'')
         for(const [tag,key] of [[0x9003,'original'],[0x9004,'digitized']]){
           if(!e[tag]||out[key])continue
           const raw=String.fromCharCode(...bytes.subarray(base+u32(e[tag]),base+u32(e[tag])+19))
-          const value=stamp(raw,today)
+          const value=stamp(raw,today,out.offset)
           if(value&&value.time)out[key]=value
           else out.invalid=true
         }
@@ -291,7 +309,7 @@ async function inspect(f,today,source) {
     '数字化时间 '+show(fields.digitized),'创建日期 '+show(fields.created),
     '文件名日期 '+show(named),'判定结果 '+label,...notes
   ].join('\n')
-  return {path,hash,date:picked.date||'',time:auto?picked.time:'',auto,ready:auto,label,report,
+  return {path,hash,date:picked.date||'',time:auto?picked.time:'',rawTime:picked.raw||'',tzOffset:picked.offset||fields.offset||'',auto,ready:auto,label,report,
     gps:fields.gps||'',keep:false,place:'',story:'',shared:false}
 }
 // A new JPEG contains pixels only, never the original GPS/EXIF block.
@@ -313,4 +331,4 @@ async function savePixels(path,id) {
   await fileCall('copyFile',{srcPath:file.tempFilePath,destPath:dest})
   return dest
 }
-module.exports={readMeta,inspect,savePixels,checkFile}
+module.exports={readMeta,inspect,savePixels,checkFile,stamp}
