@@ -56,7 +56,7 @@
         <view class="item-title">{{item.name}}</view>
         <view class="item-note" wx:if="{{item.sub}}">{{item.sub}}</view>
       </view>
-      <view class="item-time" style="color:{{item.done ? '#4caf7d' : '#795E56'}}">{{item.done ? '已打' : '待打'}}</view>
+      <view class="item-time" style="color:{{item.done ? '#14755E' : '#795E56'}}">{{item.done ? '已打' : '待打'}}</view>
     </view>
     <view class="row-btn" bindtap="tapCustom">＋ 添加自定义疫苗</view>
 

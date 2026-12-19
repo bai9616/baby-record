@@ -50,3 +50,24 @@ for (const k of ['feed', 'diaper', 'vaccine', 'growth', 'sleep', 'note', 'period
 assert.ok(journeyWxml.includes('class="act-{{item.k}}"'))
 assert.ok(timelineWxml.includes('class="qbtn act-{{item.k}}"'))
 console.log('warm-color ok')
+
+// R-034-02 疫苗体检状态文字对比度（白底普通文字至少 4.5:1）
+const vaccineJs = read('miniprogram/pages/vaccine/vaccine.js')
+const vaccineWxml = read('miniprogram/pages/vaccine/vaccine.wxml')
+function lum(hex) {
+  const c = hex.slice(1).match(/../g).map(h => parseInt(h, 16) / 255)
+    .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+}
+const contrastOnWhite = hex => 1.05 / (lum(hex) + 0.05)
+// 儿保：已做 #14755E / 待做 #A44230 / 未到 #795E56
+assert.ok(vaccineJs.includes('color: rec ? "#14755E" : (now >= due ? "#A44230" : "#795E56")'), '儿保状态色须为已做深绿/待做陶土红/未到辅助色')
+// 自定义疫苗：已打 #14755E / 待打 #795E56（状态文字，非圆点底色）
+assert.ok(vaccineWxml.includes("color:{{item.done ? '#14755E' : '#795E56'}}"), '自定义疫苗已打文字须为深绿')
+// 状态文字不得残留浅色 #e0a83c / #4caf7d（圆点语义绿底色除外）
+assert.ok(!/color:[^}]*#e0a83c/i.test(vaccineJs + vaccineWxml), '状态文字不得用 #e0a83c')
+assert.ok(!/color:\{\{[^}]*#4caf7d/i.test(vaccineWxml), '状态文字不得用 #4caf7d')
+for (const [label, hex] of [['未到', '#795E56'], ['待做', '#A44230'], ['已做', '#14755E'], ['自定义已打', '#14755E'], ['待打', '#795E56']]) {
+  assert.ok(contrastOnWhite(hex) >= 4.5, label + ' ' + hex + ' 白底对比度须 ≥4.5:1，实际 ' + contrastOnWhite(hex).toFixed(2))
+}
+console.log('warm-color R-034-02 ok')

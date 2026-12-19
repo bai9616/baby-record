@@ -107,7 +107,7 @@ Page({
         id, name, done: !!rec,
         sub: rec ? rec.date + (rec.note ? " · " + rec.note : "") : S.fmtDate(due),
         status: rec ? "已做" : (now >= due ? "待做" : "未到"),
-        color: rec ? "#4caf7d" : (now >= due ? "#e0a83c" : "#795E56")
+        color: rec ? "#14755E" : (now >= due ? "#A44230" : "#795E56")
       };
     });
     this.setData({ born: true, groups, customs, checkups, editing: null });
