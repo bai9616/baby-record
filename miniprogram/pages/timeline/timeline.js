@@ -3,19 +3,71 @@ const M = require("../../utils/remind.js");
 const C = require("../../utils/cleanup.js");
 const I = require("../../utils/insights.js");
 
+// 与睡眠共用七个自然日。母乳按时间记录，不将辅食或隐藏的旧奶量计入。
+function careWeek(records, days) {
+  const rows = days.map(({ day, label }) => ({
+    day, label, ml: 0, feeds: 0, minutes: 0, diapers: 0, urine: 0, stool: 0, mixed: 0
+  }));
+  const byDay = new Map(rows.map(row => [row.day, row]));
+  for (const r of records) {
+    if (r.type !== "feed" && r.type !== "diaper") continue;
+    const row = byDay.get(I.dayStr(r.ts));
+    if (!row) continue;
+    if (r.type === "feed") {
+      if (r.kind === "辅食") continue;
+      row.feeds++;
+      if (r.kind === "母乳") row.minutes += Number(r.minutes) || 0;
+      else row.ml += Number(r.ml) || 0;
+    } else {
+      row.diapers++;
+      if (r.kind === "尿") row.urine++;
+      if (r.kind === "便") row.stool++;
+      if (r.kind === "混合" || r.kind === "尿+便") row.mixed++;
+    }
+  }
+  const total = {};
+  for (const key of ["ml", "feeds", "minutes", "diapers", "urine", "stool", "mixed"]) {
+    total[key] = rows.reduce((sum, row) => sum + row[key], 0);
+  }
+  const maxMl = Math.max(1, ...rows.map(row => row.ml));
+  const maxDiapers = Math.max(1, ...rows.map(row => row.diapers));
+  for (const row of rows) {
+    row.milkPct = Math.round(row.ml / maxMl * 100);
+    row.diaperPct = Math.round(row.diapers / maxDiapers * 100);
+  }
+  return { rows, total };
+}
+
 Page({
-  data: { groups: [], todos: [], selectedDay: "", isToday: true, summary: null,
+  switchTrend(e) { this.setData({ trendTab: e.currentTarget.dataset.tab }); },
+  openTrend(e) {
+    this.setData({ panel: "trend", trendTab: e.currentTarget.dataset.tab }, () => {
+      wx.pageScrollTo({ selector: "#week-summary", duration: 200 });
+    });
+  },
+  data: { panel: "", trendTab: "milk", showCustom: false, groups: [], todos: [], selectedDay: "", isToday: true, summary: null,
     feedPresets: I.DEFAULT_FEED_PRESETS, pendingFeed: 0, customFeed: "", editingPresets: false,
     presetText: "", pendingDiaper: "", pendingFeedDay: "", pendingDiaperDay: "", sleepDN: null, sleepTrend: [], quick: [
     { k: "feed", ico: "🍼", label: "喂奶" }, { k: "diaper", ico: "🧷", label: "尿布" },
     { k: "sleep", ico: "😴", label: "睡眠" }, { k: "growth", ico: "📏", label: "身高体重" },
     { k: "note", ico: "⭐", label: "里程碑" }, { k: "vaccine", ico: "💉", label: "疫苗体检" }
   ] },
+  togglePanel(e) {
+    const key = e.currentTarget.dataset.panel;
+    this.setData({ panel: this.data.panel === key ? "" : key });
+  },
+  toggleCustom() { this.setData({ showCustom: !this.data.showCustom }); },
   onShow() {
     this.refreshSleepTimer();
     const db = S.load(), today = S.todayStr();
     const app = typeof getApp === "function" ? getApp() : null; const selectedDay = (app && app.recordDay) || this.data.selectedDay || today;
     const summary = I.daySummary(db.records, selectedDay, Date.now());
+    const sleepTrend = I.sleepTrend(db.records, selectedDay, 7);
+    const week = careWeek(db.records, sleepTrend);
+    const selected = week.rows[6];
+    summary.feedMl = selected.ml;
+    summary.feedCount = selected.feeds;
+    summary.diaperCounts["混合"] = selected.mixed;
     const dn = I.sleepDayNight(db.records, selectedDay);
     const sorted = db.records.filter(r => r.type !== 'photo').slice().sort((a, b) => b.ts - a.ts).map(S.decorate);
     const groups = [];
@@ -24,14 +76,18 @@ Page({
       if (g && g.day === r.day) g.items.push(r);
       else groups.push({ day: r.day, items: [r] });
     }
-    const lastFeed = db.records.filter(r => r.type === 'feed').sort((a, b) => b.ts - a.ts)[0];
+    const lastFeed = summary.lastFeed;
+    const todos = M.todayTodos(db, today);
     this.setData({
       selectedDay, isToday: selectedDay === today, summary,
       feedPresets: I.feedPresets(db),
       sleepDN: { dayText: S.fmtDuration(dn.dayMin), nightText: S.fmtDuration(dn.nightMin) },
-      sleepTrend: I.sleepTrend(db.records, today, 7).map(x => Object.assign({}, x, { text: S.fmtDuration(x.totalMin) })),
+      week,
+      weekSleep: S.fmtDuration(sleepTrend.reduce((sum, row) => sum + row.totalMin, 0)),
+      sleepTrend: sleepTrend.map(x => Object.assign({}, x, { text: S.fmtDuration(x.totalMin) })),
       groups,
-      todos: M.todayTodos(db, today),
+      todos, todoCount: todos.filter(t => !t.done).length,
+      daySleep: S.fmtDuration(summary.sleepMin),
       sleepToday: S.fmtDuration(S.sleepMinutesOnDay(db.records, today)),
       sleeping: db.sleepingStart ? S.fmtTime(db.sleepingStart) : "",
       sleepingDur: db.sleepingStart ? S.fmtDuration((Date.now() - db.sleepingStart) / 6e4) : "",
@@ -141,7 +197,7 @@ Page({
     this.feedSaving = false; this.setData({ pendingFeed: 0, customFeed: "", pendingFeedDay: "" });
     wx.showToast({ title: "已记 " + ml + " ml", icon: "none" }); this.onShow();
   },
-  editPresets() { this.setData({ editingPresets: true, presetText: this.data.feedPresets.join(",") }); },
+  editPresets() { this.setData({ editingPresets: !this.data.editingPresets, presetText: this.data.feedPresets.join(",") }); },
   savePresets() {
     const list = I.feedPresets({ feedPresets: String(this.data.presetText || "").split(/[,，\s]+/).filter(Boolean) });
     try { S.commitLatest(db => { db.feedPresets = list; }); }
