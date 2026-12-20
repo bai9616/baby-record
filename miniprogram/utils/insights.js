@@ -187,8 +187,11 @@ function validKeepsake(records, id) {
   return r && r.photoPath && r.family === true ? { id: r.id, photoPath: r.photoPath, day: dayStr(r.ts) } : null;
 }
 // 第十轮9：成长足迹（出生+里程碑，按日期倒序，标月龄）
-function footprints(records, birth) {
-  return (records || []).filter(r => r.type === "note" || r.type === "birth")
+// 第十一轮1：家人可见模式同步过滤，family 不为 true（含无标记）默认私密，不进足迹。
+function footprints(records, birth, opts) {
+  const sharedOnly = !!(opts && opts.sharedOnly);
+  return (records || []).filter(r => (r.type === "note" || r.type === "birth")
+    && (!sharedOnly || r.family === true))
     .slice().sort((a, b) => b.ts - a.ts)
     .map(r => ({ id: r.id, day: dayStr(r.ts), title: r.text || (r.type === "birth" ? "宝宝出生了" : "里程碑"),
       monthAge: birth ? ageMonths(birth, dayStr(r.ts)) : null }));

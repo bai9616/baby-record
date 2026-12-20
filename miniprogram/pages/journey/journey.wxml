@@ -86,7 +86,7 @@
       <view class="row dh"><text class="title">{{selDetail.date}}</text><text class="age">{{selDetail.age}}</text></view>
       <view class="remind" wx:for="{{selDetail.plans}}" wx:key="*this">💉 接种计划 · {{item}}</view>
       <view wx:for="{{selDetail.pics}}" wx:key="id" class="frame">
-        <image class="picture" lazy-load mode="widthFix" src="{{item.path}}" bindtap="preview" data-path="{{item.path}}"/>
+        <image class="picture" lazy-load mode="widthFix" src="{{item.path}}" bindtap="preview" data-id="{{item.id}}" data-path="{{item.path}}"/>
         <view class="story" wx:if="{{item.story}}">{{item.story}}</view>
         <view class="row sub" wx:if="{{!family}}"><text>{{item.time}} {{item.place}} · {{item.shared?'家人可见':'仅自己'}}</text>
           <text class="link" data-id="{{item.id}}" bindtap="edit">编辑</text></view>
@@ -115,7 +115,7 @@
       </view>
       <view class="remind" wx:for="{{card.plans}}" wx:key="*this">💉 接种计划 · {{item}}</view>
       <view wx:for="{{card.pics}}" wx:key="id" class="frame">
-        <image class="picture" lazy-load mode="widthFix" src="{{item.path}}" bindtap="preview" data-path="{{item.path}}"/>
+        <image class="picture" lazy-load mode="widthFix" src="{{item.path}}" bindtap="preview" data-id="{{item.id}}" data-path="{{item.path}}"/>
         <view class="story" wx:if="{{item.story}}">{{item.story}}</view>
         <view class="row sub" wx:if="{{!family}}"><text>{{item.time}} {{item.place}} · {{item.shared?'家人可见':'仅自己'}}</text>
           <text class="link" data-id="{{item.id}}" bindtap="edit">编辑</text></view>
