@@ -2,6 +2,10 @@
 
 按开发版本倒序登记实际改动。微信上传版本与日期以[发布版本记录](需求记录.md)为准。1.0.8 初审需整改，整改已提交待 GPT 复审与真机验，未上传微信。
 
+## 第十一轮整改 · 2026-12-20（两审核分支，未合并 main、未上传）
+
+家人可见足迹过滤私密日记（family 不为 true 默认私密）；纪念海报异步生成完成后保存前复验照片 id/路径/最新共享状态，改私密不调用相册接口；同类预览/里程碑详情/时光家人大图按最新记录复验。业务 care d04403c / storage 0e654dc，tests/r11-review.cjs。回归 care 20/21、storage 18/19、组合 22/23（journey-layout 本机缺 playwright）。D-60 仅方案。详见 docs/Muse交接记录.md。
+
 ## 十模块正式开发 · 2026-12-20（双审核分支，未合入 main）
 
 R-035~R-044 三批：记录首页/喂养预设/睡眠昼夜7天/尿布快捷；成长数据中心/时光墙/交接/提醒中心；成长报告/纪念海报。新增 utils/insights.js 纯逻辑、pages/moments、pages/care，tests/modules.cjs。业务 care 34a5eac、storage 2f7703b，业务逐字一致。回归 care 18/19、storage 16/17、组合 20/21（journey-layout 本机缺 playwright）。待复审与真机验，未上传微信。
