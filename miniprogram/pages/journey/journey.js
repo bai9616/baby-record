@@ -153,6 +153,15 @@ Page({
   },
   older(){this.setData({limit:this.data.limit+30});this.draw()},
   preview(e){
+    // 第十一轮同类审计：家人预览大图按最新库复验，改私密后旧卡片不得再打开；
+    // 预览列表也只含最新仍家人可见的照片。自己看时保持原行为。
+    if(this.data.family){
+      const db=S.load(),id=e.currentTarget.dataset.id
+      const rec=(db.records||[]).find(r=>r.id===id)
+      if(!rec||!rec.photoPath||rec.family!==true){tip('这张已改私密或失效');this.draw();return}
+      const urls=(db.records||[]).filter(r=>r.photoPath&&r.family===true).map(r=>r.photoPath)
+      wx.previewImage({urls,current:rec.photoPath});return
+    }
     const urls=[].concat(...this.data.cards.map(c=>c.pics.map(p=>p.path)))
     const current=e.currentTarget.dataset.path
     if(urls.includes(current))wx.previewImage({urls,current})

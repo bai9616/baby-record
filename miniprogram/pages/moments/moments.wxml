@@ -10,13 +10,13 @@
     <view class="card" wx:for="{{groups}}" wx:key="month">
       <view class="card-title">{{item.month}} 回忆 · 照片 {{item.totalPhotos}} 张</view>
       <view wx:if="{{item.photos.length}}" style="display:flex;flex-wrap:wrap;gap:12rpx;">
-        <view wx:for="{{item.photos}}" wx:key="id" wx:for-item="p" bindtap="preview" data-path="{{p.path}}">
+        <view wx:for="{{item.photos}}" wx:key="id" wx:for-item="p" bindtap="preview" data-id="{{p.id}}" data-path="{{p.path}}">
           <image wx:if="{{p.path}}" src="{{p.path}}" mode="aspectFill" style="width:150rpx;height:150rpx;border-radius:20rpx;" />
           <view wx:else class="empty" style="width:150rpx;height:150rpx;">缺图</view>
           <view class="hint">{{p.day}}</view>
         </view>
       </view>
-      <view wx:for="{{item.milestones}}" wx:key="id" wx:for-item="m" class="check-row" bindtap="openMilestone" data-day="{{m.day}}" data-title="{{m.title}}">
+      <view wx:for="{{item.milestones}}" wx:key="id" wx:for-item="m" class="check-row" bindtap="openMilestone" data-id="{{m.id}}" data-day="{{m.day}}" data-title="{{m.title}}">
         <text>⭐ {{m.day}} {{m.title}}</text>
       </view>
     </view>
