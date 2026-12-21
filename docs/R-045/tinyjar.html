@@ -1,0 +1,760 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>小陶罐 · 每日记录</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eeeae5;color:#342f2b;font:15px Arial,"Microsoft YaHei",sans-serif}main{max-width:440px;min-height:100vh;margin:auto;background:#faf8f5;padding:22px 17px}header,nav,section,.row,footer{display:flex;align-items:center;justify-content:space-between}b{font-size:24px}small,footer{font-size:12px;color:#827972}button{border:none;background:none;font:inherit;color:inherit;cursor:pointer;min-height:42px;border-radius:13px}button:active{transform:scale(.97)}header span{font-size:13px;color:#a05239}nav{margin:14px 0;background:white;border-radius:15px;padding:2px}nav button{flex:1;font-weight:bold}nav .on{background:#443a34;color:white}nav button:first-child,nav button:last-child{max-width:36px;font-size:21px}section{gap:8px}main>section button{flex:1;background:white;padding:14px 0;border-radius:18px;color:#766c64}main>section strong{display:block;margin-top:7px;font-size:21px;color:#332d28}main>section .on{background:var(--p);color:var(--c);box-shadow:inset 0 0 0 1.5px var(--c)}main>section .on strong{color:inherit}em{font:13px Arial}article{margin-top:14px;background:white;border-radius:22px;padding:18px}aside{background:var(--p);color:var(--c);padding:13px;border-radius:13px;font-size:14px;line-height:1.65}aside strong{font-size:18px}h3{margin:0 0 13px;font-size:18px}h3 small{float:right;font-weight:400;margin-top:4px}.row{min-height:58px;border-bottom:1px solid #f3efec;font-size:16px;font-variant-numeric:tabular-nums}.row:last-child{border:0}.row span:first-child{width:32%;font-weight:bold}.row span:nth-child(2){flex:1}.row span:last-child{color:var(--c);font-size:14px}.row.labels{min-height:40px}.labels span,.labels span:last-child,.labels span:first-child{color:#918781;font-size:12px;font-weight:400}footer{padding:16px 3px}i{display:inline-block;width:25px;height:22px;border-radius:6px 6px 11px 11px;background:#cf6845;vertical-align:-2px;margin-right:9px;position:relative}i:before{content:"";position:absolute;left:2px;top:-5px;width:21px;height:4px;border-radius:4px;background:#cf6845}i:after{content:"⌣";color:white;position:absolute;left:6px;top:-4px;font:18px Arial} @media(max-width:365px){article{padding:12px}main{padding:16px 10px}.row{font-size:14px}.row span:last-child{font-size:12px}}
+</style>
+<main><header><b><i></i>每日记录</b><span>小陶罐 · TinyJar</span></header><nav id="dates"></nav><section id="tabs"></section><article id="sheet"></article><footer><span>模拟数据 · 截至 12 月 21 日 10:30</span><span>点击上方分类切换</span></footer></main>
+<script>
+let mode=0,day=21
+const names=['喂奶','睡眠','尿布'], palette=[['#ad4928','#fff0e7'],['#5851a0','#efedff'],['#247366','#e2f5ee']]
+const feeds=[],sleep=[],diapers=[]
+for(let d=17;d<=21;d++){
+let base=(d-21)*1440
+let shift=Math.max(0,20-d)*10
+for(let [t,q] of (d===21?[[248,130],[450,130]]:[[185,120],[385,130],[600,120],[800,140],[1005,130],[1210,120],[1437,130]]))feeds.push([base+t-(d===21?0:shift),q])
+for(let [a,b] of (d===21?[[280,430],[505,610]]:[[205,365],[410,530],[655,740],[875,960],[1070,1130],[1250,1410]]))sleep.push([base+a-shift,base+b-shift])
+for(let t of (d===21?[260,451,565]:[196,420,660,880,1040,1240]))diapers.push([base+t,t===451||t===660?'便便':'尿湿'])
+}
+sleep.splice(-2,0,[5,234])
+const time=t=>new Date((t+14400)*60000).toISOString().slice(11,16),dur=t=>(t>=60?Math.floor(t/60)+'小时':'')+(t%60?t%60+'分':'')
+function go(d,m){day=d;mode=m;render()}
+function render(){
+let custom=day===23,night=day===22,start=night?-360:(day-21)*1440,end=night?480:start+1440
+if(custom)[start,end]=range;let data=[feeds,sleep,diapers],lists=data.map((a,i)=>i===1?a.filter(r=>r[1]>start&&r[0]<end).map(r=>[Math.max(start,r[0]),Math.min(end,r[1]),r]):a.filter(r=>r[0]>=start&&(custom?r[0]<=end:r[0]<end))),[f,s,u]=lists
+let totals=[f.reduce((v,r)=>v+r[1],0)+' <em>ml</em>',(dur(s.reduce((v,r)=>v+r[1]-r[0],0))||'0分').replace('小时','<em>时</em>').replace('分','<em>分</em>'),u.length+' <em>次</em>']
+let [c,p]=palette[mode];document.body.style.setProperty('--c',c);document.body.style.setProperty('--p',p)
+dates.innerHTML=[[day-1,'‹'],[21,'今天'],[20,'昨天'],[22,'昨夜'],[23,'自定义'],[day+1,'›']].map(([d,t],i)=>'<button '+((i===0&&day<=18)||(i===5&&day>=21)?'disabled style="opacity:.22"':'')+' class="'+(i>0&&i<5&&d===day?'on':'')+'" onclick="go('+ (night&&i===0?20:d)+','+mode+')">'+t+'</button>').join('')
+dates.children[4].onclick=choose
+if(custom){dates.children[0].disabled=true;dates.children[0].style.opacity='.22'}
+tabs.innerHTML=names.map((n,i)=>'<button class="'+(mode===i?'on':'')+'" onclick="go('+day+','+i+')">'+n+'<strong>'+totals[i]+'</strong></button>').join('')
+let a=lists[mode],last=a.at(-1),long=s.length?s.reduce((x,y)=>x[1]-x[0]>y[1]-y[0]?x:y):[0,0]
+let span=custom?'<button id="spanLabel" onclick="choose()">'+stamp(start)+' – '+stamp(end)+' ▾</button>':''
+if(!a.length){sheet.innerHTML=span+'<aside>这段时间没有'+names[mode]+'记录</aside>';return}
+let note=[day===21?'距上次喂奶 <strong>'+(dur(now-last[0])||"刚刚")+'</strong>':'最后一顿 <strong>'+time(last[0])+'</strong> · '+(last[1]===null?'奶量未填':last[1]+' ml'),'最长连续睡眠 <strong>'+dur(long[1]-long[0])+'</strong><br>'+(custom?stamp(long[0]):time(long[0]))+' – '+time(long[1]),'尿湿 '+u.filter(r=>r[1]==='尿湿').length+' 次　便便 '+u.filter(r=>r[1]==='便便').length+' 次　混合 '+u.filter(r=>r[1]==='混合').length+' 次'][mode]
+let row=(x,y,z,k='')=>'<div class="row '+k+'"><span>'+x+'</span><span>'+y+'</span><span>'+z+'</span></div>'
+sheet.innerHTML=span+'<h3>'+names[mode]+' · '+a.length+'次<small>'+(custom?'自定义':night?'昨晚 18:00 – 今天 08:00':'12 月 '+day+' 日')+'</small></h3><aside>'+note+(mode===0&&f.some(r=>r[1]===null)?'<br>有奶量未填，总量仅含已填记录':'')+'</aside>'+row(mode===1?'睡眠时段':'时间',['奶量','睡了多久','类型'][mode],['距上一顿','睡前清醒','距上一次'][mode],'labels')+a.map(r=>{
+let all=data[mode],prev=all[all.indexOf(r[2]||r)-1],t=prev[mode===1?1:0]
+return row((custom?'<small>'+stamp(r[0]).split(' ')[0]+'</small><br>':night?'<small>'+(r[0]<0?'昨晚':'今天')+'</small><br>':'')+time(r[0])+(mode===1?'<br><small>至 '+time(r[1])+'</small>':''),mode===1?dur(r[1]-r[0]):r[1]===null?'未填':r[1]+(mode?'':' ml'),(r[2]&&r[2][0]<start?'已在睡眠中':(dur(r[0]-t)||'0分'))+(r[2]&&r[2][0]<start?'':custom&&t<start?'<br><small>上次 '+stamp(t)+'</small>':t<start?'<br><small>上次 '+(night?'':'前一天 ')+time(t)+'</small>':''))
+}).join('')
+}
+</script>
+
+<style>
+[hidden]{display:none!important}
+#home h2{font-size:17px;margin:0}#home article{padding:16px;margin-top:16px}#home section{margin-top:10px}#home section button{border-radius:14px;color:var(--c);background:var(--p)}#home section strong{color:inherit;font-size:20px}
+.link{color:#ae5131;font-size:14px;padding:0 3px}.actions{display:flex;gap:8px;margin:12px 0 2px}.actions button{flex:1;font-weight:bold;background:#fff3eb;color:#a54826;border-radius:12px;font-size:16px;min-height:48px}.green button{background:#eaf7f2;color:#277566}.purple button{background:#efedff;color:#574d9c}
+#home aside{background:#fff8f2;color:#86533e;margin-top:12px}#home aside strong{color:#a84622}#home small{font-weight:400}#home details{margin-top:16px;padding:15px;background:white;border-radius:17px}summary{cursor:pointer}#home footer{gap:6px}#back{font-size:16px}#undo{background:#423934;color:white;padding:6px 14px;margin-top:12px;border-radius:14px;font-size:14px}#undo button{color:#ffd2af}#home h2 span{margin-right:8px}#home header>div small{display:block;margin-top:6px}
+</style>
+<main id="home"></main>
+<script>
+const home=document.querySelector('#home'),detail=document.querySelector('main'),groups=[feeds,sleep,diapers]
+detail.hidden=true
+detail.querySelector('header span').outerHTML='<button class="link" id="back" onclick="history.back()">‹ 返回记录</button>'
+let now=630,started=null,changes=[]
+function openDetail(m){history.pushState({},'','#daily');home.hidden=true;detail.hidden=false;go(21,m);scrollTo(0,0)}
+onpopstate=()=>{detail.hidden=location.hash!=='#daily';home.hidden=!detail.hidden;pageTab(false);home.hidden=!detail.hidden;draw();if(!detail.hidden)render();scrollTo(0,0)}
+function add(m,v){
+changes.push([m,now,started,groups[m].length]);if(m===0)changes.at(-1).milk=Number(v)
+if(m===1){if(started===null)started=now;else{now=started+30;sleep.push([started,now]);started=null}}
+else groups[m].push([now,m===0?Number(v):v])
+draw()
+}
+function undo(){if(changes.at(-1)[0]==="late"){let [,m,r]=changes.pop();groups[m].splice(groups[m].indexOf(r),1);draw();return}if(changes.at(-1)[0]==="import"){for(let r of changes.pop()[1])feeds.splice(feeds.indexOf(r),1);draw();return}let [m,t,s,n]=changes.pop();groups[m].length=n;started=s;now=t;draw()}
+function draw(){
+let list=groups.map((g,i)=>i===1?g.filter(r=>r[1]>0).map(r=>[Math.max(0,r[0]),r[1]]):g.filter(r=>r[0]>=0)),[f,s,u]=list,last=f.at(-1),sum=f.reduce((a,r)=>a+r[1],0),minutes=s.reduce((a,r)=>a+r[1]-r[0],0)
+let cards=[sum+' <em>ml</em>',dur(minutes).replace('小时','<em>时</em>').replace('分','<em>分</em>'),u.length+' <em>次</em>']
+let keys=(m,arr)=>arr.map(v=>'<button '+(groups[m].at(-1)[0]===now?'disabled style="opacity:.5"':'')+' onclick="add('+m+',this.textContent)">'+v+'</button>').join('')
+home.innerHTML=`<header><div><b><i></i>记录</b><small>12 月 21 日 · 星期一</small></div><button id="allLate" onclick="late(0)"><svg class="jarIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>补录</button></header>
+<article><header><h2>今日汇总</h2><button class="link" onclick="openDetail(0)">查看详情 ›</button></header>
+<section>${[0,2,1].map(m=>`<button style="--p:${palette[m][1]};--c:${palette[m][0]}" onclick="openDetail(${m})">${names[m]}<strong>${cards[m]}</strong></button>`).join('')}</section>
+<aside>距上次喂奶 <strong>${dur(now-last[0])||'刚刚'}</strong>　<small>${time(last[0])} · ${last[1]===null?"奶量未填":last[1]+" ml"}</small></aside></article>
+${changes.length?`<header id="undo">已模拟${changes.at(-1)[0]==="late"?"补录"+names[changes.at(-1)[1]]+" "+stamp(changes.at(-1)[2][0]):changes.at(-1)[0]==="import"?"导入喂奶记录":started!==null&&changes.at(-1)[0]===1?'开始睡眠':'记录'+names[changes.at(-1)[0]]}<button onclick="undo()">撤销</button></header>`:''}
+<article><header><h2>快捷喂奶 <small>ml</small></h2><small>${f.at(-1)[0]===now?'本分钟已记录':'今天 '+f.length+' 次'}</small></header><div class="actions">${keys(0,[110,120,130,140])}</div></article>
+<article><header><h2>快捷尿布</h2><small>${u.at(-1)[0]===now?'本分钟已记录':'今天 '+u.length+' 次'}</small></header><div class="actions green">${keys(2,['尿湿','便便','混合'])}</div></article>
+<article><header><h2>快捷睡眠</h2><small>${started===null?'上次醒来 '+time(s.at(-1)[1]):time(started)+' 入睡'}</small></header><div class="actions purple"><button onclick="add(1)">${started===null?'☾　开始睡眠':'结束睡眠（模拟 30 分钟）'}</button></div></article>
+<button id="importBtn" style="margin-top:16px" onclick="chatBox.showModal()">批量导入微信群喂奶截图</button>
+<footer>模拟时间 ${time(now)} · 刷新后重置<button class="link" onclick="location.reload()">重置体验</button></footer>`
+detail.querySelector('footer span').textContent='模拟数据 · 截至 12 月 21 日 '+time(now)
+}
+draw()
+</script><style>
+#dates button{padding:0 3px;white-space:nowrap}#dates button:disabled{flex:.46}dialog{border:0;border-radius:22px;width:min(92vw,365px);padding:22px;color:#342f2b}dialog::backdrop{background:#2d211d66}dialog input{font:inherit;padding:12px 6px;width:100%;border:1px solid #e8dfd8;background:#faf8f5;border-radius:10px;color:inherit;min-width:0}dialog label{display:block;margin:16px 0 7px;font-weight:bold}#rangeBox form>div:not(.actions){display:grid;grid-template-columns:1.5fr 1fr;gap:8px}dialog .actions button:last-child{background:#ab4c2c;color:white}dialog small{line-height:1.7}#spanLabel{font-size:13px;color:#915336;text-align:center;display:block;margin:0 auto 10px}#err{color:#af3721;font-size:13px}
+</style>
+<dialog id="rangeBox"><form id="pickRange">
+<h3>自定义时间</h3><small>模拟记录可选 12 月 18 日至 21 日，可跨天查询。</small>
+<label for="sd">开始时间</label><div><input id="sd" type="date" min="2026-12-18" max="2026-12-21" required><input aria-label="开始时刻" id="st" type="time" required></div>
+<label for="ed">结束时间</label><div><input id="ed" type="date" min="2026-12-18" max="2026-12-21" required><input aria-label="结束时刻" id="et" type="time" required></div>
+<p id="err" role="alert"></p><small>睡眠只累计所选时间内的部分。</small>
+<div class="actions"><button type="button" onclick="rangeBox.close()">取消</button><button>查看记录</button></div>
+</form></dialog>
+<script>
+let range=[-240,480]
+const stamp=t=>'12/'+(21+Math.floor(t/1440))+' '+time(t)
+function choose(){
+for(let [d,h,t] of [[sd,st,range[0]],[ed,et,range[1]]]){d.value='2026-12-'+(21+Math.floor(t/1440));h.value=time(t)}
+err.textContent='';rangeBox.showModal()
+}
+pickRange.onsubmit=e=>{
+e.preventDefault()
+const val=(d,h)=>(d.valueAsNumber-Date.UTC(2026,11,21)+h.valueAsNumber)/60000
+let x=val(sd,st),y=val(ed,et)
+if(x>=y){err.textContent='结束时间要晚于开始时间，跨夜请选次日。';return}
+range=[x,y];rangeBox.close();go(23,mode)
+}
+if(location.hash==='#daily'){history.replaceState({},'',location.href.split('#')[0]);openDetail(0)}
+</script>
+<dialog id="chatBox">
+<h3>批量导入喂奶截图</h3>
+<small>可多选微信群截图，尽量保留日期和发送时间。原型只预览本地图片，尚未接入文字识别。</small>
+<input id="shots" type="file" multiple accept="image/*" hidden>
+<div class="actions"><button onclick="shots.click()">选择多张截图</button><button onclick="demo()">试用 3 张示例</button></div>
+<style>
+#batch{background:#fff5eb;border-radius:16px;padding:13px;margin:10px 0}#batch label{margin:8px 0 4px;font-size:13px}#batch small{display:block}#batch textarea{width:100%;padding:9px;font:15px Arial;border:1px solid #eadccf;border-radius:9px;resize:vertical}#batch button,#manual{color:#a54826;background:white;width:100%;font-weight:bold}#batch #applyMilk{background:#ab492b;color:white;margin-top:9px}#batchMsg{color:#94452b}#manual{border:1px solid #f2ded0;margin-top:8px}
+</style>
+<button id="manual" onclick="manualMilk()">手动批量填写时间和奶量</button>
+<aside id="batch" hidden>
+<b style="font-size:16px" id="batchTitle"></b>
+<label id="batchDate">喂奶日期<input type="date" min="2026-12-18" max="2026-12-21" value="2026-12-19" id="batchDay"></label>
+<label for="batchTimes">吃奶时间 · 24 小时制</label>
+<textarea id="batchTimes" rows="2" placeholder="例如 05:10 08:25 12:00"></textarea>
+<label for="batchMl">奶量（ml）</label>
+<input id="batchMl" placeholder="例如 130 或 120 130 140">
+<small>填一个奶量统一应用，填多个按顺序对应。用空格、逗号或换行分隔。</small>
+<button id="applyMilk" onclick="applyBatch()">应用到勾选记录</button>
+<small id="batchMsg" role="status"></small>
+</aside>
+<script>
+let manualMode=false
+function manualMilk(){
+resetShots();manualMode=true;batch.hidden=false;batchDate.hidden=false;batchTitle.textContent='批量新增喂奶记录';applyMilk.textContent='添加到核对列表';manual.hidden=true
+notice.textContent='同一天的时间一起填，跨天可分次添加。'
+}
+function selectedMilk(){return [...review.children].filter(a=>a.querySelector('input').checked)}
+function syncMilk(){
+if(manualMode)return
+let rows=selectedMilk()
+batch.hidden=false;batchDate.hidden=true;batchTitle.textContent='批量填写 · 已选 '+rows.length+' 顿'
+batchTimes.value=rows.map(a=>a.querySelector('[type=time]').value).join(' ')
+batchMsg.textContent='按勾选顺序修改，日期保持不变。留空的项目不修改。'
+applyMilk.textContent='应用到勾选记录'
+}
+function applyBatch(){
+let split=v=>v.trim().split(/[，,、\s]+/).filter(Boolean)
+let ts=split(batchTimes.value.replaceAll('：',':')),qs=split(batchMl.value),rows=selectedMilk(),n=manualMode?ts.length:rows.length
+let fail=t=>batchMsg.textContent=t
+if(!n)return fail(manualMode?'请填写吃奶时间':'请先勾选记录')
+if(manualMode&&(!batchDay.value||!batchDay.validity.valid))return fail('日期请选择 12 月 18 至 21 日')
+if(ts.length&&ts.length!==n)return fail('请按顺序填写 '+n+' 个时间')
+if(ts.some(t=>!/^([01]?\d|2[0-3]):[0-5]\d$/.test(t)))return fail('时间请按 08:25 格式填写')
+if(qs.length>1&&qs.length!==n||qs.some(q=>!/^\d{1,3}$/.test(q)||+q<1))return fail('请填一个统一奶量或 '+n+' 个有效奶量')
+if(!ts.length&&!qs.length)return fail('请填写时间或奶量')
+for(let i=0;i<n;i++){
+let a=rows[i]
+if(manualMode){
+a=document.createElement('article')
+a.innerHTML='<label><input type="checkbox" checked>手动填写</label><div><select aria-label="日期">'+[18,19,20,21].map(d=>'<option value="'+d+'">12/'+d+'</option>').join('')+'</select><input type="time" aria-label="喂奶时间"><input type="number" min="1" max="999" aria-label="奶量" placeholder="奶量 ml"></div>'
+a.querySelector('select').value=batchDay.value.slice(-2);review.append(a)
+}
+if(ts.length)a.querySelector('[type=time]').value=ts[i].padStart(5,'0')
+if(qs.length)a.querySelector('[type=number]').value=qs.length===1?qs[0]:qs[i]
+}
+if(manualMode)batchTimes.value=''
+batchMl.value='';confirmShots.hidden=false;review.onchange=countShots;countShots();warn.textContent='';batchMsg.textContent='已更新 '+n+' 顿，请核对下方记录再确认导入。'
+}
+</script>
+<p id="notice"></p><section id="pics"></section><section id="review"></section>
+<p role="status" id="warn"></p>
+<div class="actions"><button onclick="chatBox.close()">关闭</button><button id="confirmShots" hidden onclick="saveShots()">确认导入</button></div>
+</dialog>
+<style>
+#importBtn{width:100%;color:#a54826;background:#fff2e9}#pics{overflow:auto;justify-content:start}#pics img{width:80px;height:110px;object-fit:cover;border-radius:10px}#review{display:block}#review article{border:1px solid #eee6df;padding:12px;margin-top:10px;border-radius:14px}#review label{display:flex;margin:0;align-items:center;gap:7px;font-size:14px}#review input[type=checkbox]{width:18px;height:18px;accent-color:#ad4928}#review div{display:flex;gap:4px;margin:7px 0}#review input,#review select{font-size:14px;width:33%;min-width:0;padding:7px 2px;border-radius:8px;border:1px solid #e8dfd8;background:white}#notice,#warn{font-size:13px;color:#a54826;line-height:1.6}
+</style>
+<script>
+function resetShots(){manualMode=false;manual.hidden=false;batch.hidden=true;batchTimes.value=batchMl.value=batchMsg.textContent="";
+for(let img of pics.children)URL.revokeObjectURL(img.src)
+pics.replaceChildren();review.replaceChildren();warn.textContent=notice.textContent='';confirmShots.hidden=true;shots.value=''
+}
+chatBox.onclose=resetShots
+shots.onchange=()=>{
+let files=Array.from(shots.files);resetShots()
+for(let f of files){let img=new Image();img.src=URL.createObjectURL(f);pics.append(img)}
+notice.textContent='已选 '+files.length+' 张 · 仅本机预览，点击上方示例体验模拟识别。'
+}
+function demo(){
+resetShots()
+notice.textContent='模拟识别 3 张 · 6 条消息 · 已合并 1 条重叠消息。请核对日期和时刻，奶量可空。'
+let rows=[[1,19,'13:52','13点40吃完奶','13:40'],[1,19,'17:00','5点吃完奶','17:00'],['1、2',19,'20:19','8点15吃完奶','20:15'],[2,20,'01:54','1点53吃完奶','01:53'],[3,20,'时间缺失','5点10分吃完奶','05:10']]
+for(let [i,d,s,msg,t] of rows){
+let a=document.createElement('article')
+a.innerHTML='<label><input type="checkbox" '+(i===3?'':'checked')+'>'+msg+'</label><small>图 '+i+' · '+s+(i===3?' · 上午或下午待确认':' 发送')+'</small><div><select aria-label="日期">'+[18,19,20,21].map(x=>'<option value="'+x+'" '+(x===d?'selected':'')+'>12/'+x+'</option>').join('')+'</select><input type="time" aria-label="喂奶时间" value="'+t+'"><input type="number" aria-label="奶量" min="1" max="999" placeholder="奶量 ml"></div>'
+review.append(a)
+}
+confirmShots.hidden=false;review.onchange=countShots;countShots()
+}
+function countShots(){syncMilk();confirmShots.textContent='确认导入 '+review.querySelectorAll(':checked[type=checkbox]').length+' 条'}
+function saveShots(){if(batchMl.value.trim()||(manualMode?batchTimes.value.trim():batchTimes.value.trim()&&batchTimes.value!==selectedMilk().map(a=>a.querySelector("[type=time]").value).join(" "))){warn.textContent="请先点击上方的批量按钮，将修改应用到核对列表。";return}
+let pending=[]
+for(let a of review.children){
+if(!a.querySelector('input').checked)continue
+let [d,h,q]=a.querySelector('div').children,t=(Number(d.value)-21)*1440+h.valueAsNumber/60000
+if(!Number.isFinite(t)||t>now||!q.validity.valid){warn.textContent='请检查喂奶时间和奶量。';return}
+if([...feeds,...pending].some(r=>r[0]===t)){warn.textContent=stamp(t)+' 已有记录，请取消勾选或修改。';return}
+pending.push([t,q.value?Number(q.value):null])
+}
+if(!pending.length){warn.textContent='请勾选需要导入的记录。';return}
+changes.push(['import',pending]);feeds.push(...pending);feeds.sort((a,b)=>a[0]-b[0]);chatBox.close();draw();openDetail(0)
+let days=pending.map(r=>Math.floor(r[0]/1440));range=[Math.min(...days)*1440,Math.min(now,Math.max(...days)*1440+1439)];go(23,0)
+}
+</script><style>
+#home,#memories{padding-bottom:94px}#home article{padding-block:10px}#home .actions{margin-top:6px}#home h2+small{margin-left:auto}.late{margin-left:9px;color:#a4492a;background:#fff3eb;padding:0 12px;min-height:36px;font-size:14px}
+#dock{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,440px);background:#fffefa;box-shadow:0 -3px 20px #4823080a;border-radius:0;border-top:1px solid #eee6df;margin:0;padding:6px 10px calc(6px + env(safe-area-inset-bottom));z-index:3}
+#dock button{max-width:none;font-size:15px;color:#847871}#dock .active{background:#fff1e7;color:#a34c2b}body:has(#home[hidden]):has(#memories[hidden]) #dock{display:none}
+#lateForm select,#journal textarea{width:100%;padding:12px;border-radius:12px;border:1px solid #e8dfd8;background:white;font:inherit}#memories article>button{width:100%;text-align:left;font-size:17px;font-weight:bold}#memories small{display:block;margin:6px 0;font-weight:400}#memories img{width:100%;border-radius:13px}#memories p{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<main hidden id="memories"><header><b><i></i>时光</b><span>小陶罐 · TinyJar</span></header>
+<article><button onclick="momentForm(0)">成长日记　＋<small>用照片和文字，留住今天的第一次</small></button></article>
+<article><button onclick="momentForm(1)">身高体重　＋<small>记录每一次测量</small></button></article>
+<article><button onclick="momentForm(2)">疫苗体检　＋<small>记录接种和体检经历</small></button></article>
+<h3 style="margin-top:24px">成长里程碑</h3><div id="stories"><article><small>12 月 20 日 · 成长日记 · 示例</small>今天第一次伸手抓住了小铃铛。</article></div><footer>原型体验 · 刷新后重置</footer></main>
+<nav id="dock"><button onclick="pageTab(true)">时光</button><button class="active" onclick="pageTab(false)">记录</button></nav>
+<dialog id="lateBox"><form id="lateForm"><header><h3 id="lateTitle">补录记录</h3><button type="button" id="lateClose" onclick="lateBox.close()">关闭</button></header><div id="lateTabs"><button type="button" onclick="switchLate(0)">喂奶</button><button type="button" onclick="switchLate(2)">尿布</button><button type="button" onclick="switchLate(1)">睡眠</button></div><output id="savedLate"></output><small>模拟日期 12 月 18 日至 21 日</small><label id="whenTitle" for="whenLate"></label><input id="whenLate" type="datetime-local" min="2026-12-18T00:00" required>
+<label id="lateExtra"></label><input id="otherMilk" aria-label="自定义奶量" type="number" min="1" max="999" required hidden disabled placeholder="输入实际奶量（ml）"><details id="milkRef" hidden></details><p id="lateError" role="alert" style="color:#ad4928"></p><div class="actions"><button type="submit" value="again">保存并继续</button><button type="submit" value="end">保存补录</button></div></form></dialog>
+<dialog id="momentBox"><form id="journal"><h3 id="momentTitle"></h3><label>日期<input type="date" id="momentDate" required max="2026-12-21" value="2026-12-21"></label><section style="display:block" id="fields"></section><div class="actions"><button type="button" onclick="momentBox.close()">取消</button><button>保存到时光</button></div></form></dialog>
+<script>
+function pageTab(isTime){home.hidden=isTime;memories.hidden=!isTime;if(isTime)selectStage(station);[...dock.children].forEach((b,i)=>b.classList.toggle('active',i===+!isTime));scrollTo(0,0)}
+let lateMode
+function late(m){
+if(!lateBox.open){draftsLate={};savedLate.textContent=''}lateMode=m;Array.from(lateTabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',[0,2,1][i]===m));lateError.textContent=''
+let date=t=>'2026-12-'+(21+Math.floor(t/1440))+'T'+time(t)
+whenTitle.textContent=['吃奶时间','入睡时间','换尿布时间'][m];whenLate.max=date(now);whenLate.value=date(now-(m===1?18:10))
+lateExtra.innerHTML=[milkMenu(),'醒来时间<input required type="datetime-local" max="'+date(now)+'" value="'+date(now-1)+'">','尿布类型<select><option>尿湿</option><option>便便</option><option>混合</option></select>'][m];initMilk();if(!lateBox.open)lateBox.showModal()
+}
+lateForm.onsubmit=e=>{
+e.preventDefault();let m=lateMode,g=groups[m],mins=x=>(x.valueAsNumber-Date.UTC(2026,11,21))/60000,t=mins(whenLate),v=m===0&&milkSelect.value==='other'?otherMilk:lateExtra.lastElementChild,val=m===1?mins(v):m===2?v.value:v.value?+v.value:null
+if(m===1&&(val<=t||sleep.some(([a,b])=>t<b&&val>a)||started!==null&&val>started)){lateError.textContent='醒来时间须晚于入睡，且不能与已有睡眠重叠。';return}
+if(g.some(r=>r[0]===t)){lateError.textContent='此时已有同类记录，请核对时间。';return}
+let r=[t,val];g.push(r);g.sort((a,b)=>a[0]-b[0]);changes.push(['late',m,r]);if(m===0&&val)changes.at(-1).milk=val;draw();if(e.submitter?.value==='again'){delete draftsLate[m];late(m);whenLate.valueAsNumber=Date.UTC(2026,11,21)+(m===1?val:t)*60000;if(m===1)lateExtra.lastElementChild.value='';savedLate.textContent='已保存 · '+stamp(t)+' '+names[m]+'，请核对下一条时间'}else{lateBox.close();scrollTo(0,0)}
+}
+</script><style>
+#memories{background:#fff8ef}.axisTop{position:sticky;top:0;background:#fff8ef;z-index:2;padding-top:10px}#rail{display:flex;overflow:auto;gap:27px;padding:15px calc(50% - 24px);margin:0 -17px;scrollbar-width:none;scroll-snap-type:x mandatory;background:linear-gradient(#f3ddd0,#f3ddd0) center 34px/100% 3px no-repeat}#rail button{flex:none;width:48px;padding:0;font-weight:600;color:#795e56;font-size:14px;scroll-snap-align:center}#rail span{display:grid;place-items:center;margin:0 auto 9px;width:38px;height:38px;border-radius:50%;background:white;border:3px solid #ecd5c6;font-size:18px}#rail .chosen span{background:#ff9870;border-color:#a44230;transform:scale(1.25);box-shadow:0 4px 12px #ff987078}#rail .chosen{color:#a44230}
+#memories .actions button{font-size:14px;background:#fff;border:1px solid #f0dacb;color:#99462e;min-height:40px}#memories .actions button:first-child{background:#ff986e;color:#50271b}
+#stories{padding:8px 0 0 37px}#stories details{position:relative;margin:0 0 14px;padding:15px;background:white;border-radius:16px;box-shadow:0 3px 10px #47230d06}#stories summary{font-weight:bold;list-style:none}#stories summary span{float:right;color:#aa634b;font-size:13px;font-weight:400}#stories details:before{content:"";position:absolute;left:-29px;top:17px;width:10px;height:10px;background:#ff976e;border:3px solid #fff8ef;border-radius:50%;box-shadow:0 0 0 1px #e7af96}#stories svg{position:absolute;left:-37px;top:25px;width:32px;height:calc(100% + 14px);pointer-events:none}#stories details:last-child svg{display:none}#stories article{border-top:1px solid #f3e9df;border-radius:0;padding:8px 0 0}#stories p{margin:5px 0;line-height:1.65}#pickStory{max-width:140px;border:none;background:none;color:#a44230;font:inherit}
+</style>
+<script>
+let stages=['备孕','孕期','出生','婴儿期','幼儿期','学龄前'],station=3
+let archive=stages.map(()=>[])
+for(let [i,d,k,v] of [[0,'2025-12-01','备孕日记','开始记录我们的期待。'],[1,'2026-05-10','孕期日记','第一次感受到胎动。'],[2,'2026-10-20','出生','第一次见面。'],[3,'2026-12-20','成长日记','今天第一次伸手抓住了小铃铛。<br>58 cm · 5.4 kg'],[3,'2026-12-12','疫苗体检','记下今天的体检。'],[3,'2026-12-05','成长日记','听见爸爸的声音，转过头来笑了。'],[3,'2026-11-20','成长日记','满月啦！'],[3,'2026-10-23','成长日记','第一次回家。']]){
+let a=document.createElement('article');a.dataset.date=d;a.innerHTML='<small>'+k+' · 示例</small><p>'+v+'</p>';archive[i].push(a)}
+stories.previousElementSibling.remove()
+memories.querySelectorAll(':scope > article').forEach(a=>a.remove())
+stories.insertAdjacentHTML('beforebegin','<div class="axisTop"><div id="rail"></div></div><header><input aria-label="选日期查看或补录" type="date" id="pickStory" required max="2026-12-21" onchange="paintDays()"><button class="link" onclick="pickStory.value=\x27\x27;paintDays()">回到全部</button></header><div class="actions" id="storyActions"><button onclick="momentForm(0)">＋ 成长日记</button><button onclick="momentForm(2)">疫苗体检</button></div><small id="stageTip"></small>')
+rail.innerHTML=stages.map((s,i)=>'<button onclick="selectStage('+i+')"><span>'+['🌱','🤰','🎂','🍼','🧸','🎒'][i]+'</span>'+s+'</button>').join('')
+function paintDays(){
+stories.replaceChildren()
+let days=new Map()
+for(let a of archive[station].sort((a,b)=>b.dataset.date.localeCompare(a.dataset.date))){
+let d=a.dataset.date;if(pickStory.value&&d!==pickStory.value)continue
+if(!days.has(d))days.set(d,[])
+days.get(d).push(a)}
+for(let [d,items] of days){
+let el=document.createElement('details');el.open=stories.children.length===0
+el.innerHTML='<summary>'+d+'<span>'+items.length+' 条 ⌄</span><svg viewBox="0 0 32 100" preserveAspectRatio="none"><path d="M16 0 C -16 30 48 70 16 100" stroke="#edb89e" fill="none" stroke-width="3" vector-effect="non-scaling-stroke"/></svg></summary>'
+el.append(...items);stories.append(el)}
+if(!days.size)stories.textContent='暂无记录'
+}
+function selectStage(i,center=true){
+if(i!==station)pickStory.value=''
+station=i;[...rail.children].forEach((b,j)=>b.classList.toggle('chosen',i===j))
+if(center)rail.scrollLeft=rail.children[i].offsetLeft-rail.offsetLeft+24-rail.clientWidth/2
+storyActions.hidden=i>3;stageTip.textContent=i>3?'尚未到达这一站 · 当前为婴儿期':i===3?'当前阶段 · 婴儿期':'正在回看'+stages[i]+' · 当前仍为婴儿期';paintDays()}
+rail.onscrollend=()=>{if(rail.clientWidth)selectStage(Math.max(0,Math.min(5,Math.round(rail.scrollLeft/75))),false)}
+selectStage(3)
+</script><style>
+#fields{display:block}#fields .measure{display:grid;gap:10px;grid-template-columns:1fr 1fr}#fields .measure input{margin-top:6px}#fields .dose{display:flex;align-items:center;gap:9px;padding:9px;background:#fff8f0;border-radius:10px;margin:5px 0}#fields .dose input{width:19px;height:19px;accent-color:#aa492b}#fields select{width:100%;padding:10px;border:1px solid #e8dfd8;border-radius:12px;font:inherit;background:white}#fields h4{margin:16px 0 6px}#fields textarea{margin-top:6px}#fields .link{min-height:34px}#momentBox{max-height:90vh;overflow:auto}#momentBox .actions{position:sticky;bottom:-22px;background:white;padding:10px 0}#fields output{color:#a44230;display:block;margin-top:8px}
+</style>
+<script>
+let plan=[],done=new Set(),formType
+const options=['乙肝①','卡介苗','乙肝②','脊灰 IPV①','百白破①','脊灰 IPV②','脊灰 bOPV③','百白破②','乙肝③','百白破③','A 群流脑①','麻腮风①','乙脑①（减毒示例）','A 群流脑②','麻腮风②','百白破④','甲肝①（减毒示例）','乙脑②（减毒示例）','A+C 群流脑①','脊灰 bOPV④','百白破⑤','A+C 群流脑②','五联','四联','Hib','13价肺炎球菌结合疫苗','五价口服轮状病毒疫苗（五轮）','水痘','流感','手足口（EV71）','流脑结合','单独 IPV','甲肝灭活']
+function momentForm(m){
+momentDate.value=pickStory.value||["2025-12-01","2026-05-10","2026-10-20","2026-12-21"][station]
+showEntry(m===0?'story':plan.length?'dose':'plan')
+momentBox.showModal()
+}
+function showEntry(kind){if(momentBox.open&&draftPics.length&&!confirm("切换将清空当前未保存的照片和表单，继续吗？"))return;discardPics();
+formType=kind
+momentTitle.textContent={story:'成长日记',plan:'选择疫苗方案',dose:'登记接种情况',exam:'体检记录'}[kind]
+momentDate.parentElement.hidden=kind==='plan'
+journal.querySelector('.actions button:last-child').textContent=kind==='plan'?'保存方案，去登记':'保存到时光'
+let markup=''
+if(kind==='story')markup='<small>照片、文字、身高、体重，任选一项即可保存。</small><label>今天的故事<textarea id="storyText" rows="3" placeholder="写下值得记住的一刻"></textarea></label><div class="measure"><label>身高（cm）<input type="number" id="heightCm" min="0.1" step="0.1" placeholder="选填"></label><label>体重（kg）<input type="number" id="weightKg" min="0.01" step="0.01" placeholder="选填"></label></div>'
+journal.querySelector('.actions button:last-child').hidden=false;if(kind==='plan'){cardsView();return}if(kind==='dose'){
+let left=plan.filter(i=>!done.has(i)).sort((a,b)=>(refMonths[a]??99)-(refMonths[b]??99))
+markup=(region==='陕西'&&xian?xianTip():'')+'<strong>'+schemeNames[savedKind]+'</strong><header><small>已接种 '+done.size+' / '+plan.length+' 项</small><button type="button" class="link" onclick="showEntry(\x27plan\x27)">调整方案 ›</button></header>'+(left.length?'<label>本次已接种项目<select id="given" required><option value="">请选择疫苗及剂次</option>'+left.map(i=>'<option value="'+i+'">'+options[i]+'</option>').join('')+'</select></label><label>接种备注<textarea id="doseNote" rows="2" placeholder="选填"></textarea></label>':'<p>方案内项目均已登记。</p>')+(done.size?'<small>已登记 · '+[...done].map(i=>options[i]).join('、')+'</small>':'')
+}
+if(kind==='exam')markup='<label>体检情况<textarea id="examText" rows="3" placeholder="可直接拍摄体检报告，文字选填"></textarea></label>'
+if(kind!=='story')markup+='<button type="button" id="switchHealth" class="link">'+(kind==='exam'?'返回疫苗登记':'只登记体检 ›')+'</button>'
+fields.innerHTML=markup+'<output id="entryHint"></output>'
+mountPics();if(kind!=='story')document.getElementById('switchHealth').onclick=()=>showEntry(kind==='exam'?(plan.length?'dose':'plan'):'exam')
+journal.querySelector('.actions button:last-child').disabled=kind==='dose'&&!document.getElementById('given')
+momentBox.scrollTop=0
+}
+journal.onsubmit=e=>{
+e.preventDefault()
+if(formType==='plan'){
+let ids=Array.from(fields.querySelectorAll('#months input:checked'),x=>+x.value)
+if(!ids.length){entryHint.textContent='请至少选择一项疫苗';return}
+savedKind=editingKind;plan=ids;showEntry('dose');return
+}
+let a=document.createElement('article'),k=document.createElement('small'),p=document.createElement('p')
+a.dataset.date=momentDate.value;k.textContent=momentDate.value+' · '+momentTitle.textContent;a.append(k)
+if(formType==='story'){
+let file=draftPics.length,h=heightCm.value,w=weightKg.value,txt=storyText.value.trim()
+if(!file&&!txt&&!h&&!w){entryHint.textContent='请添加照片、文字或测量数据';return}
+
+p.textContent=[txt,[h&&h+' cm',w&&w+' kg'].filter(Boolean).join(' · ')].filter(Boolean).join('\n')
+}else if(formType==='dose'){
+if(!document.getElementById('given')||!given.value)return
+done.add(+given.value);k.textContent=momentDate.value+' · 已接种';p.textContent=options[+given.value]+' '+doseNote.value.trim()
+}else{p.textContent=examText.value.trim();if(!p.textContent&&!draftPics.length){entryHint.textContent='请填写体检情况或添加照片';return}}
+if(p.textContent)a.append(p);if(draftPics.length){a.append(pictures(draftPics));draftPics=[]}archive[station].unshift(a);pickStory.value='';paintDays();a.parentElement.open=true;momentBox.close();a.scrollIntoView({block:'center'})
+}
+</script><style>
+#fields .scheme{display:block;text-align:left;border:1px solid #ebdcd0;background:#fffaf6;width:100%;padding:16px;margin:12px 0;border-radius:18px;color:#49382f}#fields .scheme strong{font-size:17px}#fields .scheme small{display:block;margin-top:6px;line-height:1.6}#fields .scheme span{float:right;color:#a34c30}#fields .scheme.selected{border-color:#ae5131;background:#fff0e6}#fields .monthline{padding:12px;border-radius:14px;background:#fff1e7;color:#99462e;font-size:14px;line-height:1.7}#fields .dose{font-size:14px}#fields .dose small{margin-left:auto}#fields .scheme:focus-visible{outline:2px solid #ac542f}
+</style>
+<script>
+const schemeNames=['全免费方案','免费＋自费方案','自定义方案']
+let savedKind=-1,editingKind=-1
+const refMonths=[0,0,1,2,2,3,4,4,6,6,6,8,8,9,18,18,18,24,36,48,72,72]
+const bornMonth='2026-10',demoMonth='2026-12'
+function monthString(i){let [y,m]=bornMonth.split('-').map(Number),d=new Date(Date.UTC(y,m-1+i,1));return d.toISOString().slice(0,7)}
+function cardsView(){
+let btn=journal.querySelector('.actions button:last-child');btn.hidden=true
+momentTitle.textContent='选择疫苗方案'
+fields.innerHTML='<div class="monthline">档案示例 · '+bornMonth+' 出生<br>当前参考月 '+demoMonth+' · 出生后第 2 个月对应月份</div>'+schemeNames.map((name,i)=>'<button class="scheme '+(savedKind===i?'selected':'')+'" type="button" onclick="schemeDetail('+i+')"><span>'+(savedKind===i?'当前方案 ':'')+'›</span><strong>'+name+'</strong><small>'+['按 0–6 岁免疫规划示例生成清单，按月查看。','先看免费清单，再按门诊安排选择自费项目。','对照接种证，逐项选择需要跟踪的疫苗。'][i]+'</small></button>').join('')+'<small>出生月份只用于定位参考月份，具体日期和当地免费范围以接种门诊为准。</small><br><button type="button" class="link" onclick="showEntry(\x27exam\x27)">只登记体检 ›</button>'
+addRegion();tidyPlan();momentBox.scrollTop=0
+}
+function schemeDetail(k){
+editingKind=k;momentTitle.textContent=schemeNames[k]
+let btn=journal.querySelector('.actions button:last-child');btn.hidden=false;btn.disabled=false
+let buckets=new Map()
+options.forEach((name,i)=>{
+let paid=i>=22,locked=done.has(i)
+if(k===0&&paid&&!locked)return
+let month=refMonths[i]??[2,2,2,2,2,12,6,6,6,2,18][i-22]
+if(!buckets.has(month))buckets.set(month,[])
+buckets.get(month).push(i)
+})
+let body=''
+for(let m of [...buckets.keys()].sort((a,b)=>a-b)){
+let ids=buckets.get(m)
+body+='<details class="monthGroup" '+(m===2?'open':'')+'><summary>'+monthString(m).replace('-',' 年 ')+' 月 <small>· '+(m===0?'出生月':m<24?m+' 月龄':m/12+' 岁')+'</small><em></em></summary><div class="monthBody">'
+if(m===2)ids.sort((a,b)=>[3,4,25,26,22,23,24,31].indexOf(a)-[3,4,25,26,22,23,24,31].indexOf(b));if(ids.includes(31)&&ids.includes(3)){ids.splice(ids.indexOf(31),1);ids.splice(ids.indexOf(3)+1,0,31)}for(let i of ids){
+let fixed=done.has(i),on=fixed||(k===savedKind?plan.includes(i):k!==2&&i<22&&!(i===3&&done.has(31)))
+body+='<div class="vx" data-n="'+i+'"><section><label class="dose"><input type="checkbox" value="'+i+'" '+(on?'checked ':'')+(fixed||k===0?'disabled':'')+'><span>'+(i===25?'13价肺炎球菌':i===26?'五价轮状（五轮）':i===31?'单独 IPV①（示例）':options[i])+'</span><i2 class="'+(i<22?'free':'own')+'">'+(i<22?'免费':i===27&&regionRefs[region]?'核价':'自费')+'</i2></label><button type="button" aria-label="查看'+options[i]+'说明" title="疫苗说明" onclick="explainVax('+i+')"><svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="8"/><path d="M10 9.3v4.5"/><circle cx="10" cy="6.3" r=".45" fill="currentColor"/></svg></button></section><div class="status"></div></div>'
+}
+body+='</div></details>'
+}
+fields.innerHTML='<header><button type="button" class="link" onclick="cardsView()">‹ 重选方案</button><small>'+bornMonth+' 出生 · 示例</small></header><small>勾选仅加入计划。自费月份为示例，请向门诊核对。</small><div id="months">'+body+'</div><details><summary>当地政策与接种服务</summary>'+regionalNote()+'</details><output id="entryHint"></output>'
+let current=months.querySelector('[open]')
+fields.scrollTop=0
+current.querySelector('small').textContent+=' · 本月'
+months.onchange=e=>syncOptions(+e.target.value)
+syncOptions(-1);momentBox.scrollTop=0
+}
+function syncOptions(changed){
+const row=i=>months.querySelector('[data-n="'+i+'"]'),box=i=>row(i)?.querySelector('input')
+for(let [a,b] of [[3,31]]){
+if(!box(b))continue
+for(let [i,j] of [[a,b],[b,a]]){
+if(done.has(j)&&!done.has(i)){box(i).checked=false;box(i).disabled=true}
+else if(changed===j&&box(j).checked&&!done.has(i))box(i).checked=false
+}}
+let pairs=[[22,3],[22,31],[22,4],[22,24],[22,23],[23,4],[23,24],[16,32],[10,30]]
+for(let el of months.querySelectorAll('.vx')){
+let i=+el.dataset.n,c=box(i),other=i===3?31:i===31?3:-1
+let related=pairs.filter(p=>p.includes(i)).map(p=>p.find(j=>j!==i)).filter(j=>box(j)?.checked)
+let label=done.has(i)?'✓ 已登记接种':done.has(other)?'同一剂次已登记，不重复添加':box(other)?.checked?'同一剂次 · 勾选可切换':related.length&&c.checked?'与'+related.map(j=>options[j]).join('、')+'成分可能重叠，请核对':related.some(j=>done.has(j))?'与已接种项目有成分重叠，请核对':''
+let status=el.querySelector('.status')
+el.classList.toggle('picked',c.checked);el.classList.toggle('muted',done.has(other));el.classList.toggle('fixed',done.has(i))
+if(status.textContent!==label){status.textContent=label;if(changed>=0&&!matchMedia('(prefers-reduced-motion: reduce)').matches)el.animate([{opacity:.55,transform:'translateY(-3px)'},{opacity:1,transform:'none'}],{duration:300})}
+}
+for(let section of months.children)section.querySelector('em').textContent=section.querySelectorAll('input:checked').length+' 项'
+}
+</script>
+<style>
+#months{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.monthGroup{border-radius:15px;border:1px solid #efe6de;overflow:hidden}
+.monthGroup summary{padding:14px 11px;font-size:15px;list-style:none;font-weight:bold}
+.monthGroup summary em{float:right;font-size:12px;color:#94624d}
+.monthGroup summary em:after{content:' ﹀'} .monthGroup[open] summary em:after{content:' ︿'}
+.monthGroup[open] summary{background:#fff1e7;color:#994527}
+.monthGroup[open] .monthBody{animation:showRows .27s ease-out}
+@keyframes showRows{from{opacity:.4;transform:translateY(-7px)}}
+.vx{border-top:1px solid #f6efe9;transition:background .25s}
+.vx.picked{background:#fffaf5}.vx.fixed{background:#eff9f2}.vx.muted{background:#f6f6f6;color:#887e76}
+#fields .vx label.dose{margin:0;padding:12px 0 12px 10px;background:transparent;flex:1;gap:6px;font-size:14px}
+#fields .vx input{margin:0;flex-shrink:0;transition:transform .2s}
+.vx input:checked{transform:scale(1.08)}
+.vx i2{font-size:11px;border-radius:5px;padding:2px 4px;font-weight:400;white-space:nowrap}
+.free{background:#e2f3ec;color:#246a55}.own{background:#fff0dd;color:#995124}
+.vx button{flex:none;font-size:13px;color:#a44928;padding:0 10px}
+.status:not(:empty){margin:-4px 8px 9px 35px;color:#99603c;font-size:12px;line-height:1.5}
+.fixed .status{color:#247366}
+#momentBox:has(#months) .actions{position:static}
+#momentBox:has(#months) #fields{max-height:57vh;overflow-y:auto;scrollbar-width:thin}
+@media(prefers-reduced-motion:reduce){.monthGroup[open] .monthBody{animation:none}.vx,#fields .vx input{transition:none}}
+</style>
+<style>
+#fields .photoTools{display:flex;gap:9px;margin:9px 0}#fields .photoTools button{flex:1;background:#fff3ea;color:#9e4627;font-weight:bold}#fields .thumbs,#stories .thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}.thumbs figure{position:relative;margin:0}.thumbs img,#memories .thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:zoom-in}.thumbs button{position:absolute;right:2px;top:2px;min-height:26px;width:26px;color:white;background:#33281ec9;font-size:18px}#photoViewer{padding:8px;width:min(92vw,650px)}#photoViewer img{width:100%;max-height:75vh;object-fit:contain}
+</style>
+<dialog id="photoViewer"><img alt="照片预览"><button class="link" onclick="photoViewer.close()">关闭预览</button></dialog>
+<script>
+let draftPics=[]
+function discardPics(){draftPics.forEach(u=>URL.revokeObjectURL(u));draftPics=[]}
+momentBox.addEventListener('close',discardPics)
+photoViewer.onclose=()=>photoViewer.querySelector('img').removeAttribute('src')
+function pictures(urls,edit=false){
+let grid=document.createElement('div');grid.className='thumbs'
+urls.forEach((u,i)=>{
+let fig=document.createElement('figure'),im=new Image()
+im.src=u;im.alt='照片 '+(i+1);im.onclick=()=>{photoViewer.querySelector('img').src=u;photoViewer.showModal()}
+fig.append(im)
+if(edit){let b=document.createElement('button');b.type='button';b.textContent='×';b.setAttribute('aria-label','移除照片 '+(i+1));b.onclick=()=>{URL.revokeObjectURL(u);draftPics.splice(i,1);grid.replaceWith(pictures(draftPics,true))};fig.append(b)}
+grid.append(fig)})
+return grid
+}
+function mountPics(){
+let text=fields.querySelector('textarea')
+if(!text)return
+let wrap=document.createElement('div')
+wrap.innerHTML='<div class="photoTools"><button type="button">拍照</button><button type="button">从相册选</button></div><input type="file" hidden accept="image/*" capture="environment"><input type="file" hidden accept="image/*" multiple><small>可添加多张，点击放大。仅本页预览，刷新后清空。</small>'
+wrap.append(pictures(draftPics,true))
+wrap.querySelectorAll('input').forEach((x,i)=>{
+wrap.querySelectorAll('button')[i].onclick=()=>x.click()
+x.onchange=async()=>{
+let current=draftPics
+let files=Array.from(x.files);x.value=''
+for(let f of files){
+let u=URL.createObjectURL(f),img=new Image();img.src=u
+try{await img.decode()}catch{URL.revokeObjectURL(u);if(current===draftPics)entryHint.textContent='图片无法读取，请重新选择';continue}
+if(current!==draftPics){URL.revokeObjectURL(u);continue}
+current.push(u);wrap.querySelector('.thumbs').replaceWith(pictures(current,true));entryHint.textContent=''
+}
+}
+})
+text.closest('label').after(wrap)
+}
+</script><style>
+.vaxRow{display:flex;align-items:center;background:#fff8f0;border-radius:10px;margin:6px 0;padding-right:5px}#fields .vaxRow .dose{flex:1;flex-wrap:wrap;margin:0;padding:12px 8px}.vaxRow button{font-size:13px;color:#9c452b;min-width:54px}#vaxInfo p{line-height:1.7}#vaxInfo a{display:block;color:#a44729;padding:12px 0;line-height:1.5;border-bottom:1px solid #eee;text-decoration:none;font-size:14px}#vaxInfo button{width:100%;background:#fff2e8;color:#974025;margin-top:14px}#vaxInfo small{display:block;margin-top:14px}
+</style>
+<dialog id="vaxInfo" aria-labelledby="vaxTitle"><h3 id="vaxTitle"></h3><small>主要预防什么</small><p id="vaxDesc"></p><aside id="vaxTip"></aside><small>官方公开资料 · 在新窗口打开</small><a id="localInfo" target="_blank" rel="noopener noreferrer"></a><a target="_blank" rel="noopener noreferrer" href="https://www.ndcpa.gov.cn/jbkzzx/c100014/common/content/content_2073005020766703616.html">国家疾控局 · 儿童免疫程序（2026年版） ↗</a><button type="button" onclick="vaxInfo.close()">返回方案</button></dialog>
+<script>
+const vaxTexts=['乙型肝炎','儿童重症结核病，如结核性脑膜炎和粟粒性结核','脊髓灰质炎（小儿麻痹症）','百日咳、白喉和破伤风','A 群脑膜炎球菌引起的流行性脑脊髓膜炎','麻疹、流行性腮腺炎和风疹','流行性乙型脑炎','甲型肝炎','A 群和 C 群脑膜炎球菌引起的流行性脑脊髓膜炎','百日咳、白喉、破伤风、脊髓灰质炎和 b 型流感嗜血杆菌（Hib）引起的侵袭性疾病','百日咳、白喉、破伤风和 b 型流感嗜血杆菌（Hib）引起的侵袭性疾病','b 型流感嗜血杆菌引起的侵袭性疾病','相应血清型肺炎球菌引起的侵袭性疾病','轮状病毒引起的胃肠炎','水痘','流行性感冒','肠道病毒 EV71 引起的手足口病，不能预防所有类型的手足口病','相应菌群的脑膜炎球菌引起的流行性脑脊髓膜炎']
+function explainVax(i){
+let key=[0,1,0,2,3,2,2,3,0,3,4,5,6,4,5,3,7,6,8,2,3,8,9,10,11,12,13,14,15,16,17,2,7][i]
+vaxTitle.textContent=options[i]+''
+vaxDesc.textContent=vaxTexts[key]+'。'
+vaxTip.textContent=(key===9||key===10?'联合疫苗与部分单苗的成分重叠。请带接种证向门诊确认后续剂次。':'具体产品、适用月龄和接种安排请与接种门诊核对。')
+let hib=[9,10,11].includes(key)
+localInfo.href=hib?'https://cdcp.gd.gov.cn/attachment/0/367/367397/3442953.pdf':'https://www.jingjiang.gov.cn/xxgk/zdlyxxgk/wsjk/art/2022/art_b5dc1d8771b34b20a3bac8b3f6c361fd.html'
+localInfo.textContent=hib?'广东省疾控中心 · Hib 与联合疫苗（PDF） ↗':'靖江市卫健委 · 疫苗与预防疾病对照 ↗'
+vaxInfo.querySelector('.regional')?.remove();if(i===27)vaxTip.insertAdjacentHTML('afterend',regionalNote());vaxInfo.querySelector('#productRef')?.remove()
+if(i===25||i===26){
+vaxTip.textContent=(i===25?'请核对接种证上的价型和产品名称。':'五轮是口服轮状病毒疫苗，与五联不同。单价、六价是其他产品。')+'本页月份仅作展示，接种年龄和剂次请按产品说明书与门诊安排核对。'
+if(region==='陕西'&&xian)localInfo.insertAdjacentHTML('beforebegin','<a id="productRef" href="https://www.fchospital.com/info/1108/13440.htm" target="_blank" rel="noopener noreferrer">西安凤城医院 · 历史品种公示 ↗</a>')
+}
+vaxInfo.showModal()
+}
+function addInfoButtons(){
+fields.querySelectorAll('label.dose').forEach(label=>{
+let i=+label.querySelector('input').value,wrap=document.createElement('section'),button=document.createElement('button')
+wrap.className='vaxRow';button.type='button';button.textContent='说明 ›';button.setAttribute('aria-label',options[i]+'说明');button.onclick=()=>explainVax(i);label.replaceWith(wrap);wrap.append(label,button)
+})
+}
+</script><style>
+#fields .regional,.regional{font-size:14px;line-height:1.65;background:#eef6f1;color:#305c49;border-radius:13px;padding:12px;margin:10px 0}.regional a{display:block;color:#285f4b;padding-top:5px}.regional strong{display:block}#fields #province{margin-top:5px}
+</style>
+<script>
+let region='陕西',xian=true
+const provinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆'.split(' ')
+const regionRefs={
+江苏:['江苏将水痘减毒活疫苗纳入儿童免疫规划。符合条件的儿童可免费接种两剂，先核对接种证和当地资格。','苏州市政府 · 江苏水痘疫苗政策','https://www.suzhou.gov.cn/szsrmzf/mszx/202607/3b7a1a0383114363adb1866da78b6a87.shtml'],
+上海:['上海将水痘疫苗列入适龄人群免费接种项目。请向接种门诊确认适用条件和剂次。','上海市政府 · 基本公共服务项目清单','https://www.shanghai.gov.cn/shsjbggfwxmqd/index.html']}
+function xianTip(){
+return '<div class="regional"><strong>陕西 · 西安｜儿童接种</strong>按国家免疫程序参考。西安额外免费项目及适用范围请向接种门诊确认。<details><summary>查电子接种证与门诊信息</summary>打开微信小程序「秦务员」，搜索「预防接种」，选择申领电子接种证 → 未成年人。<a href="https://sn.people.com.cn/n2/2026/0608/c186331-41603897.html" target="_blank" rel="noopener noreferrer">陕西日报 · 申领指引 ↗</a>门诊示例：陕西省人民医院，友谊西路 256 号。请先确认服务范围、开诊时间和库存。<a href="https://www.spph-sx.com/info/2702/53225.htm" target="_blank" rel="noopener noreferrer">省人民医院 · 接种门诊公示 ↗</a><a target="_blank" rel="noopener noreferrer" href="https://www.ndcpa.gov.cn/jbkzzx/c100014/common/content/content_2073005020766703616.html">国家疾控局 · 2026 年版免疫程序 ↗</a></details></div>'
+}
+function regionalNote(){if(region==='陕西'&&xian)return xianTip();
+let r=regionRefs[region]||[region?'该地区的补充政策暂未核实。先参考国家方案，是否另有免费项目请咨询当地门诊。':'按宝宝实际接种地选择。未选择时显示国家方案。','国家疾控局 · 儿童免疫程序','https://www.ndcpa.gov.cn/jbkzzx/c100014/common/content/content_2073005020766703616.html']
+return '<div class="regional"><strong>'+(region||'全国')+' · '+(regionRefs[region]?'建议核对水痘疫苗免费资格':'国家方案参考')+'</strong>'+r[0]+'<a target="_blank" rel="noopener noreferrer" href="'+r[2]+'">'+r[1]+' ↗</a></div>'
+}
+function addRegion(){
+fields.insertAdjacentHTML('afterbegin','<label>实际接种地<select id="province"><option value="">全国参考（未选择）</option>'+provinces.map(p=>'<option>'+p+'</option>').join('')+'</select></label><label id="cityWrap">接种城市<select id="citySelect"><option>西安市</option><option>陕西其他地区</option></select></label><div id="regionTip">'+regionalNote()+'</div>')
+province.value=region;citySelect.selectedIndex=xian?0:1;cityWrap.hidden=region!=='陕西';province.onchange=citySelect.onchange=()=>{region=province.value;xian=citySelect.selectedIndex===0;cityWrap.hidden=region!=='陕西';regionTip.innerHTML=regionalNote()}
+}
+</script><style>
+#momentBox{width:min(94vw,396px);padding:20px;scrollbar-width:thin}
+#momentBox .actions{bottom:-20px}
+#momentBox .regional,#vaxInfo .regional,#fields .monthline,#regionTip{display:block;width:100%;font-size:14px;line-height:1.65}
+#momentBox .regional strong,#vaxInfo .regional strong{font-size:14px}
+#fields .regional details{margin-top:7px}
+#fields .regional summary{font-weight:600}
+#fields .scheme{position:relative;margin:10px 0;padding:15px 26px 15px 15px;background:#fffaf6;border:1px solid #f3e2d6}
+#fields .scheme span{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:21px}
+#fields .scheme strong{font-size:16px}
+#fields .scheme small{font-size:13px;margin-top:4px;line-height:1.5}
+#fields .scheme.selected{border-color:#d98460}
+#fields .scheme.selected strong:after{content:'当前';font-size:11px;color:#a44928;background:#ffe4d3;padding:3px 6px;border-radius:8px;margin-left:8px}
+#place summary{list-style:none;color:#964528;font-size:14px;line-height:36px}
+#place summary:after{content:'更改 ›';float:right;font-size:13px}
+#place[open] summary:after{content:'收起'}
+#place label{margin:3px 0 10px;font-size:13px}
+#place{border-bottom:1px solid #f3e9e2;padding-bottom:5px;margin:5px 0 15px}
+#place+button{margin-top:14px}
+#momentBox:has(#place) .actions{padding:0;position:static;margin-top:6px}
+#momentBox:has(#place) .actions button{min-height:40px}
+#momentBox:has(#place) h3{font-size:20px;margin:3px 0 6px}
+#fields .moreInfo{border-top:1px solid #f3e9e2;margin-top:13px;padding-top:6px;font-size:14px}
+#fields .moreInfo>summary{list-style:none;line-height:36px;color:#625a54}
+#fields .moreInfo>summary:after{content:'＋';float:right}
+#fields .moreInfo[open]>summary:after{content:'－'}
+</style>
+<script>
+function tidyPlan(){
+let loc=document.createElement('details');loc.id='place';loc.innerHTML='<summary></summary>'
+let tip=document.getElementById('regionTip'),area=document.getElementById('province'),city=document.getElementById('citySelect')
+loc.append(area.closest('label'),city.closest('label'))
+let title=()=>loc.firstChild.textContent='接种地　'+(region==='陕西'&&xian?'陕西 · 西安':region||'全国参考')
+title();loc.addEventListener('change',title)
+let intro=fields.querySelector('.monthline')
+intro.outerHTML='<small>示例档案 · 2026 年 10 月出生</small>'
+fields.querySelector('.scheme').before(loc)
+let more=document.createElement('details');more.className='moreInfo';more.innerHTML='<summary>当地政策与接种服务</summary>'
+more.append(tip);fields.querySelector('.link').before(more)
+fields.querySelector('br')?.remove()
+fields.querySelectorAll('.scheme').forEach((b,i)=>{b.querySelector('span').textContent='›';b.querySelector('small').textContent=['查看国家免疫规划参考清单','以免费清单为基础，按需添加自费项目','对照接种证，逐项选择疫苗'][i]})
+}
+</script><style>#fields .vx label.dose span{line-height:1.45;overflow-wrap:anywhere}#fields .vx i2{flex:none}#fields .vx input{width:17px;height:17px}#fields .vx button{flex:0 0 auto;width:auto;min-width:48px;padding:0 7px}</style><style>
+#momentBox:has(#months){padding:18px;overflow:hidden;max-height:94dvh}
+#momentBox:has(#months) form{display:flex;flex-direction:column;max-height:calc(94dvh - 36px)}
+#momentBox:has(#months) #fields{max-height:none;min-height:0;overflow-y:auto;scrollbar-width:none}
+#momentBox:has(#months) h3{font-size:20px;margin:2px 0 0}
+#fields:has(#months)>header{margin:0 0 2px}
+#fields:has(#months)>small{display:block;line-height:1.55;color:#786e66}
+#months{margin:12px 0}
+#months .monthGroup{border:1px solid #eee6dd;border-radius:16px}
+#months summary{display:flex;align-items:center;gap:7px;padding:14px 13px;font-size:15px}
+#months summary small{font-weight:400;color:#857669}
+#months summary em{margin-left:auto;display:flex;align-items:center;gap:9px;color:#886654}
+#months summary em:after{content:'';width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg);margin-right:3px}
+#months [open] summary em:after{transform:rotate(225deg)}
+#months [open] summary{background:#fff2e8;color:#8b4129}
+#months .vx{border:0;background:white;position:relative}
+#months .vx+.vx:before{content:'';position:absolute;left:44px;right:12px;height:1px;background:#f3eeea}
+#months .vx section{gap:0;min-height:51px}
+#fields #months .dose{display:grid;grid-template-columns:19px 1fr auto;align-items:center;gap:9px;padding:11px 0 11px 13px;min-height:51px;min-width:0;font-weight:500;font-size:15px}
+#fields #months .dose input{appearance:none;border:1.5px solid #cfc6bf;border-radius:6px;width:19px;height:19px;padding:0;background:#fff;transform:none;cursor:pointer}
+#fields #months .dose input:checked{background:#bf5835;border-color:#bf5835}
+#fields #months .dose input:checked:after{display:block;content:'';width:5px;height:10px;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg);margin:1px 0 0 5px}
+#fields #months .dose input:disabled{opacity:.58;cursor:default}
+#fields #months .dose i2{padding:3px 6px;border-radius:6px}
+#fields #months .vx button{flex:0 0 44px;min-width:44px;height:46px;display:grid;place-items:center;background:transparent;padding:0;color:#88776a}
+#fields #months .vx button:hover,#fields #months .vx button:focus-visible{color:#ad4928;background:#fff5ed}
+#months .status:not(:empty){margin:-5px 12px 0 41px;padding-bottom:10px;color:#956348}
+#momentBox:has(#months) .actions{display:grid;grid-template-columns:1fr 2fr;flex:none;margin:6px 0 0;padding:10px 0 0;border-top:1px solid #f0e9e3}
+#momentBox:has(#months) .actions button{font-size:15px;min-height:45px}
+#vaxInfo{padding:22px;max-height:90dvh}
+#vaxInfo h3{font-size:20px;margin-bottom:18px;line-height:1.45}
+#vaxInfo>small{font-size:13px;color:#806a59;font-weight:bold}
+#vaxInfo p{margin:5px 0 15px}
+#vaxInfo aside{background:#fff4ea;color:#79452b}
+#vaxInfo a{font-size:13px;text-wrap:pretty}
+#vaxInfo button{background:#a74827;color:white}
+@media(max-width:360px){#fields #months .dose{font-size:14px;padding-left:9px;gap:6px}#months summary{font-size:14px;padding:12px 8px;gap:4px}#months summary small{font-size:11px}}
+</style><style id="jar-theme">
+:root{--ink:#352e2a;--dim:#786c64;--paper:#faf7f2;--edge:#efe7df;--rust:#a54729;--peach:#fff0e5;--mint:#e7f5f0;--lilac:#f0effd}
+body{font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#eae7e2;font-variant-numeric:tabular-nums}
+main,#memories,.axisTop{background:var(--paper)}
+main{padding:21px 16px;box-shadow:0 0 32px #4b38260a}
+main>header:first-child{padding:0 3px 5px}
+main>header:first-child span{color:var(--dim);font-size:12px}
+main>header b{letter-spacing:.5px;font-size:25px}
+main i{background:#be5b39;transform:scale(.86);vertical-align:-1px}
+small,footer{color:var(--dim)}
+button{transition:background-color .16s,transform .16s;touch-action:manipulation}
+button:active{transform:scale(.98)}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #ca6c43;outline-offset:2px}
+#home>article,#sheet,#stories details,#importBtn{border:1px solid var(--edge);border-radius:19px;box-shadow:0 3px 9px #53301304}
+#home>article{margin-top:12px;padding:12px 15px 15px}
+#home #undo{border-radius:16px}
+#home h2,#sheet h3{font-size:16px;letter-spacing:.2px}
+#home h2 small{font-size:12px}
+#home .link,.late,#back,.link{color:var(--rust);font-size:14px}
+#home .late{background:none;font-weight:500;margin-left:8px;padding:0 0 0 8px;min-width:44px}
+#home article header:has(.late) {justify-content:flex-start;gap:10px}
+#home article header:has(.late)>small{margin:0;font-size:12px;color:#81766d}
+#home article header:has(.late)>h2{flex-shrink:0}
+#home article header .late{display:flex;align-items:center;justify-content:center;gap:4px;position:relative;isolation:isolate;margin:0 -2px 0 auto;padding:0 10px;height:44px;flex-shrink:0;color:#695b51;font-size:13px;font-weight:500}
+#home article header .late:before{content:"";position:absolute;inset:8px 0;border-radius:20px;background:#f6f3ef;z-index:-1}
+#home article header .late:hover:before{background:#efe8df}
+#home article header .late svg{width:15px;height:15px}
+@media(max-width:360px){#home article header:has(.late){gap:6px}#home article header:has(.late)>small{font-size:11px}#home article header .late{padding-inline:7px}}
+#home .actions button,#home section button,#tabs button{border-radius:13px}
+#home .actions button{min-height:46px;font-weight:600}
+#home .green button{background:var(--mint)}#home .purple button{background:var(--lilac)}
+#home section,#tabs{gap:7px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#home section strong{display:block}#home section button{background:var(--p)}#home footer{padding-bottom:12px}#home>article{padding-top:9px;padding-bottom:12px}#home>article+article{margin-top:10px}#home .actions{margin-top:3px}#home section{margin-top:4px}#home>header:first-child{padding-bottom:0}
+#home section button,#tabs button{padding:12px 0;font-size:14px}
+#home section strong,#tabs strong{font-size:20px;margin-top:3px;line-height:1.3}
+#home aside{font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:10px;background:#fbf7f2;color:var(--dim)}
+#home aside strong{font-size:16px}#home aside small{margin-left:auto}
+#home #importBtn{margin-top:12px!important;background:white;color:var(--ink);text-align:left;padding:14px 16px;font-size:15px;font-weight:500;display:flex;align-items:center;gap:9px}
+#home #importBtn:after{content:'›';font-size:22px;color:var(--dim);margin-left:auto}
+#dock{border-top:1px solid var(--edge);padding:5px 14px calc(5px + env(safe-area-inset-bottom));box-shadow:none}
+#dock button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px}
+#dock button.active{background:var(--peach);color:var(--rust)}
+.jarIcon{width:19px;height:19px;vertical-align:-4px;flex:none}
+#dates{border:1px solid var(--edge);padding:4px;margin:10px 0 14px;gap:2px}
+#dates button{font-size:14px;min-height:39px;border-radius:11px}
+#dates button:first-child,#dates button:last-child{font-size:21px;max-width:28px}
+#dates button.on{background:#50392f}
+#tabs button{border:1px solid var(--edge)}#tabs button.on{border-color:var(--c);box-shadow:none}
+#sheet{padding:16px}#sheet h3 small{font-size:12px}
+#sheet .row{min-height:62px;border-color:var(--edge);font-size:15px}
+#sheet .row.labels{min-height:42px}
+#sheet .row span:last-child{text-align:right}
+#sheet aside{padding:12px 14px}#sheet aside strong{font-size:17px}
+#memories .axisTop{padding-top:0}
+#memories #rail{margin:0 -16px}
+#memories #rail .chosen span{transform:scale(1.12);border-color:#bc5835;background:#ffbd98;box-shadow:0 0 0 4px #fce4d3}
+#memories #storyActions{gap:10px;margin:8px 0 10px}
+#memories #storyActions button{font-weight:600;border-radius:14px;min-height:46px;color:var(--rust);background:white;border-color:#eddfd5}
+#memories #storyActions button:first-child{background:var(--rust);color:white;border-color:var(--rust)}
+#stageTip{margin:12px 2px}
+#stories details{padding:15px;margin-bottom:14px;border-radius:16px}
+#stories details[open] summary{color:var(--rust)}
+#stories details summary span{color:#89766a}
+#stories article{margin-top:12px;background:none}
+#stories article small{color:#887366}
+#stories details:before{background:#db744d}
+dialog:not(#photoViewer){width:min(94vw,390px);border-radius:23px;max-height:92dvh;box-shadow:0 16px 60px #38221624;padding:20px;scrollbar-width:thin;overscroll-behavior:contain}
+dialog::backdrop{background:#2e241f66}
+dialog h3,#momentTitle{font-size:20px;margin:0 0 10px}
+dialog label{font-size:14px;font-weight:600}
+dialog :is(input:not([type=checkbox],[type=file]),select,textarea),#fields select,#journal textarea,#batch textarea,#lateForm select,#fields #province{font:inherit;background:#fcfaf7;color:var(--ink);border:1px solid #e8ded4;border-radius:12px;width:100%;min-width:0;max-width:100%;padding:11px 10px;min-height:45px}
+dialog label :is(input:not([type=checkbox]),textarea,select){margin-top:6px}
+dialog .actions,#momentBox .actions{display:flex;gap:9px;margin-top:16px}
+dialog .actions button,#vaxInfo button,#photoViewer button{font-size:15px;min-height:46px;font-weight:600;border-radius:13px}
+dialog .actions button:first-child{background:var(--peach);color:var(--rust)}
+dialog .actions button:last-child,#vaxInfo button{background:var(--rust);color:white}
+#momentBox .actions{bottom:-20px}
+#fields .photoTools button,#manual{font-size:14px;color:var(--rust);background:#fff5ee;border:1px solid #f3e4d8}
+#chatBox #batch{background:#faf6f1;padding:14px;color:var(--ink);border:1px solid var(--edge)}
+#chatBox #batch button{background:var(--rust);color:white}
+#review article{border:1px solid var(--edge);border-radius:14px}
+#review article>div{display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:center}
+#review article>div :is(input,select){width:100%;min-width:0;padding:7px 3px;font-size:13px}
+#review article label{font-size:14px}
+#review article>small{display:block;margin-left:26px}
+#chatBox #notice,#chatBox #warn,#review p{font-size:13px;color:var(--dim)}
+#chatBox #review button{background:var(--rust);color:white}
+#rangeBox form>div:not(.actions){grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+#rangeBox input{padding:10px 4px;font-size:14px}
+#fields .scheme{border-radius:15px}
+@media(max-width:360px){
+main{padding-inline:11px}#home>article,#sheet{padding:11px}#home section strong,#tabs strong{font-size:17px}
+#dates button{font-size:13px}#sheet .row{font-size:13px}#sheet .row span:last-child{font-size:12px}
+dialog:not(#photoViewer){padding:15px}#momentBox .actions{bottom:-15px}
+#rangeBox input{font-size:12px}#memories #rail{margin-inline:-11px}
+#chatBox .actions button{font-size:13px}#review article>div{grid-template-columns:1fr 1fr}#review article>div input:last-child{grid-column:1/-1}
+}
+</style>
+<script>
+function jarIcon(path){return '<svg aria-hidden="true" class="jarIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'}
+dock.firstElementChild.insertAdjacentHTML('afterbegin',jarIcon('M3 12a9 9 0 1 0 9-9 9 9 0 0 0-7 3L3 8m0-5v5h5m4-1v5l3 2'))
+dock.lastElementChild.insertAdjacentHTML('afterbegin',jarIcon('M14 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-8M18 3l3 3-10 10-4 1 1-4z'))
+</script><style>
+#pickStory:invalid{position:absolute;opacity:0;width:135px;height:42px;cursor:pointer}#memories header:has(#pickStory:invalid):before{content:'选日期查看  ›';font-size:14px;color:var(--rust)}
+#pickStory:invalid::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%}
+#batchMsg{margin-top:8px}#home>article{padding-block:8px 12px}#home>article .actions button{min-height:44px}
+#home>article:first-of-type{margin-top:9px}
+#home aside{gap:4px}
+#home #importBtn{margin-top:10px!important}
+#chatBox .actions:last-child{position:sticky;bottom:-20px;background:white;padding:10px 0}
+#home section button{min-width:0}
+</style><style>
+#allLate{display:flex;align-items:center;gap:6px;color:#9d4427;background:#fff;box-shadow:inset 0 0 0 1px #eadace;border-radius:22px;padding:0 15px;font-weight:600;font-size:14px}
+#home article header h2+small{margin-left:auto}
+#lateTabs{display:flex;gap:4px;background:#f6f3ef;border-radius:14px;padding:4px;margin:13px 0}
+#lateTabs button{flex:1;font-weight:500;font-size:15px;color:#73665e}
+#lateTabs button[aria-pressed=true]{background:white;color:#a74827;font-weight:600;box-shadow:0 1px 5px #49322518;border-radius:11px}
+#lateForm h3{margin:0}#lateForm #lateClose{color:#795e56;font-size:14px}
+#lateForm .actions button{font-size:14px}
+#savedLate{color:#216a54;display:block;margin-top:8px}
+</style>
+<script>
+let draftsLate={}
+function switchLate(m){
+if(lateMode===m)return
+let t=whenLate.value
+draftsLate[lateMode]=[t,lateExtra.lastElementChild.value,otherMilk.value]
+late(m)
+if(draftsLate[m]){whenLate.value=draftsLate[m][0];lateExtra.lastElementChild.value=draftsLate[m][1];if(m===0){milkSelect.onchange();otherMilk.value=draftsLate[m][2]}}
+else if(t){whenLate.value=t;if(m===1)lateExtra.lastElementChild.value=''}
+}
+</script><style>
+#milkRef{background:#faf6f0;border-radius:13px;padding:12px 14px;margin-top:12px;font-size:13px;color:#665548}
+#milkRef summary{font-weight:600;color:#805036}#milkRef p{margin:8px 0 0;line-height:1.65}
+#milkSelect{font-weight:500}#lateForm #otherMilk{margin-top:8px}
+</style>
+<script>
+function milkMenu(){
+let recent=feeds.filter(r=>r[1]>0).slice(-5).map(r=>r[1])
+let last=changes.findLast(c=>c.milk)?.milk??recent.at(-1)
+let choices=[...new Set([last,...recent.slice().reverse(),110,120,130,140].filter(Boolean))]
+return '实际喝奶量<select id="milkSelect" aria-label="实际喝奶量">'+choices.map(n=>'<option value="'+n+'">'+n+' ml'+(n===last?'　· 上次填写':'')+'</option>').join('')+'<option value="">未记录奶量</option><option value="other">自定义奶量…</option><optgroup label="其他奶量（ml）">'+Array.from({length:30},(_,i)=>(i+1)*10).filter(n=>!choices.includes(n)).map(n=>'<option value="'+n+'">'+n+' ml</option>').join('')+'</optgroup></select>'
+}
+function initMilk(){
+let x=document.getElementById('otherMilk'),s=document.getElementById('milkSelect'),ref=document.getElementById('milkRef')
+ref.hidden=!s;x.hidden=x.disabled=true;x.value=''
+if(!s)return
+s.onchange=()=>{x.hidden=x.disabled=s.value!=='other';if(!x.hidden)x.focus()}
+let a=feeds.filter(r=>r[1]>0).slice(-5).map(r=>r[1])
+ref.innerHTML='<summary>约 2 月龄 · 喂养参考（示例）</summary><p>'+(a.length?'最近 '+a.length+' 次有奶量的记录为 '+a.join('、')+' ml，仅供回顾。':'暂无奶量记录。')+'请按实际喝下的量登记。月龄不能单独决定每顿奶量，留意宝宝的饥饿和吃饱信号。</p>'
+}
+</script></html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
