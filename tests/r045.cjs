@@ -195,6 +195,51 @@ return jn.saveGrowth().then(() => {
     jn.setData({ family: true }); jn.draw();
     assert.ok(!jn.data.growthList.some(r => (r.photos || []).some(x => x.id === "p045")), "私密照片不进共享面");
     jn.setData({ family: false });
+    // 第一轮复审剩余 P0：再次打开仅改文字，私密照片不得被日记共享状态自动恢复共享。
+    // 混合权限：p045 私密、p046 无标记（私密）、p047 共享，连续多次编辑各保持最新状态。
+    dbNow().records.push({ id: "p047", type: "photo", ts: ts("2026-12-20T09:15:30"),
+      parentId: "n045", photoPath: "/x/p047.jpg", family: true });
+    const fam = id => dbNow().records.find(r => r.id === id).family;
+    for (let round = 2; round <= 3; round++) {
+      jn.editGrowth({ currentTarget: { dataset: { id: "n045" } } });
+      jn.growthInput({ currentTarget: { dataset: { k: "text" } }, detail: { value: "第" + round + "次编辑" } });
+      await jn.saveGrowth();
+      assert.strictEqual(fam("p045"), false, "第" + round + "次仅改文字不恢复私密照片共享");
+      assert.notStrictEqual(fam("p046"), true, "第" + round + "次无标记照片不恢复共享");
+      assert.strictEqual(fam("p047"), true, "第" + round + "次混合权限共享照片保持共享");
+    }
+    // 日记共享开关不是照片权限操作：关再开日记共享，私密照片仍私密、共享照片仍共享
+    jn.editGrowth({ currentTarget: { dataset: { id: "n045" } } });
+    jn.growthShared({ detail: { value: false } });
+    await jn.saveGrowth();
+    assert.strictEqual(fam("n045"), false, "日记共享开关关闭生效");
+    assert.strictEqual(fam("p045"), false); assert.strictEqual(fam("p047"), true, "关日记共享不顺带改照片权限");
+    jn.editGrowth({ currentTarget: { dataset: { id: "n045" } } });
+    jn.growthShared({ detail: { value: true } });
+    await jn.saveGrowth();
+    assert.strictEqual(fam("n045"), true, "日记共享开关打开生效");
+    assert.strictEqual(fam("p045"), false, "开日记共享不恢复私密照片");
+    assert.notStrictEqual(fam("p046"), true, "开日记共享不恢复无标记照片");
+    assert.strictEqual(fam("p047"), true);
+    // 旧草稿（无 photoBase 基线、跨重启恢复）：保存不得覆盖照片最新权限
+    jn.editGrowth({ currentTarget: { dataset: { id: "n045" } } });
+    const oldDraft = { ...jn.data.growthSheet, text: "旧草稿编辑" };
+    delete oldDraft.photoBase;
+    jn.persistDraft(oldDraft);
+    jn.setData({ growthSheet: null });
+    jn.resumeDraft(); // 模拟重启后恢复草稿
+    await jn.saveGrowth();
+    assert.strictEqual(fam("p045"), false, "无基线旧草稿不恢复私密照片");
+    assert.notStrictEqual(fam("p046"), true, "无基线旧草稿不恢复无标记照片");
+    assert.strictEqual(fam("p047"), true, "无基线旧草稿不改共享照片");
+    // 共享预览：只见严格 family===true 的照片，私密/无标记不进共享面
+    jn.setData({ family: true }); jn.draw();
+    const sharedPhotos = (jn.data.growthList.find(r => r.id === "n045") || { photos: [] }).photos.map(x => x.id);
+    assert.deepStrictEqual(sharedPhotos, ["p047"], "共享预览仅含共享照片");
+    const sharedPics = jn.data.cards.flatMap(c => (c.pics || []).map(p => p.id));
+    assert.ok(!sharedPics.includes("p045") && !sharedPics.includes("p046"), "共享时光面不含私密照片");
+    assert.ok(sharedPics.includes("p047"), "共享时光面含共享照片");
+    jn.setData({ family: false });
     // 照片被删期间保存：不复活已删照片
     jn.editGrowth({ currentTarget: { dataset: { id: "n045" } } });
     dbNow().records = dbNow().records.filter(r => r.id !== "p045");

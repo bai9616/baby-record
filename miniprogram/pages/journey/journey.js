@@ -151,17 +151,16 @@ Page({
           else if(id===main.id&&main.photoPath){removedPaths.push(main.photoPath);
             delete main.photoId;delete main.photoPath;delete main.photoHash;}
         }
-        // 同步已有照片共享状态（严格 ===true 才共享）。P0 防隐私回退：
-        // 编辑期间共享状态被单独改过的照片保留最新状态，旧草稿不得覆盖；
-        // 无基线的旧草稿同样不覆盖已有照片（新照片已按 sheet.shared 写入）。
-        db.records.forEach(r=>{
-          if(r.type!=='photo'||r.parentId!==main.id)return;
-          if(sheet.kind!=='diary'&&sheet.kind!=='milestone'){r.family=false;return;}
-          const b=photoBase&&photoBase[r.id];
-          if(!b)return;
-          if((r.family===true)!==(b.family===true))return;
-          r.family=sheet.shared===true;
-        });
+        // P0 防隐私回退：已有照片的共享权限只能由明确针对该照片的操作改变。
+        // 日记文字编辑、日记共享开关、打开/保存草稿（含无基线旧草稿、连续多次编辑）
+        // 一律不顺带改动已有照片 family——私密照片不得被日记 shared 自动恢复共享，
+        // 混合权限各保持最新状态。新照片已按 sheet.shared 写入初始状态。
+        // 体检/测量默认私密，仍强制收紧为 false（只收紧、不放宽）。
+        if(sheet.kind!=='diary'&&sheet.kind!=='milestone'){
+          db.records.forEach(r=>{
+            if(r.type==='photo'&&r.parentId===main.id)r.family=false;
+          });
+        }
       });
       if(state!=='ok'){
         for(const path of created)await S.deletePhotoFile(path);
