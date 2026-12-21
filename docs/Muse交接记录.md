@@ -376,3 +376,41 @@ EXIF `OffsetTimeOriginal` 字符串跨越分块读取边界且未补全时（4Mi
 - Codex 交叉复核重点：接口契约签名/错误码是否够核心实现、diff 冲突口径、
   200MB 界面文件上限、chooseMessageFile extension 限制、shareFileMessage
   真实临时文件路径衔接、confirmRestore 正式接入时的并发/回退保护。
+
+## R-046 UI 整改（2026-12-22，Codex 初审 88 分，UI-01/02/03，待 Codex 同 SHA 复审）
+
+- 认领：R-046-UI-01/02/03，2026-12-22，经手 Muse，进行中→整改完成待复审。
+  审核分支 codex/r046-ui-review-20261222 @ 9d51deb，文档
+  docs/R-046/Codex复审与Muse整改任务-20261222.md；基线 3c90815、界面业务
+  bcfdbe0、交接 b685160。分支 muse/r046-backup-ui，业务提交 2d7fb4f。
+  未合并 main、未上传微信、未发布；初审 88 分不作为发布许可，暂缓正式接入。
+- UI-01 P1 复现（bcfdbe0 页面级挂载）：选 a.json、非空密码预览成功、onHide
+  清密后 diff 仍在，空密码重试报密码错误且旧 diff 并存，强度提示残留。
+  修复 backup.js：改恢复密码、换文件、onHide/onUnload、重新预览开始、
+  预览失败、取消均作废旧 diff；作废后 confirmRestore 提示重新预览、不可
+  确认；保留可重试文件，选择器取消不误换文件、不清有效状态，超大文件
+  不误换且作废旧确认；onHide 同步清密码与失效强度提示，busy 时显示取消入口。
+- UI-02 P1 复现：预览后以 delay 模拟再预览、未完成时取消，旧 Promise
+  结束后 diff 再次出现。修复：递增 taskId 隔离进度/成功/失败回调，取消、
+  换文件、隐藏、卸载后旧任务不得回填 diff、不得报错、不得解除新任务
+  busy 锁；连续点击只起一个任务；导出任务同隔离。
+- UI-03 P2：tests/r046-backup-ui.cjs 扩充页面级挂载（真实 Page + 模拟 wx +
+  可控 Promise），覆盖 UI-01 全路径、A 取消后 B 先成功且 A 后成功/失败、
+  连续点击、换文件乱序、onHide/onUnload；模拟错误注入补缺卷
+  MISSING_VOLUME、预览过期 PREVIEW_EXPIRED、空间不足、错误密码、文件
+  过大、取消（backupUi scenario/failWith，契约 docs/R-046/接口契约.md 同步
+  错误码/文案/失效与隔离语义），断言无错误成功提示、无旧确认、零存储写入。
+  先在旧代码复现失败（强度提示/diff 残留、取消后回填），同用例修复后通过，
+  未降低断言。
+- 边界：未改 backup.js（与 b685160 blob 一致核对），正式恢复仍 NOT_CONNECTED
+  未接、未启用家庭共享、未迁移/清理历史照片、未实施 D-60、未改版本号、
+  存储键 baby-record-v1 不变，只用虚构样本。
+- 测试：Node v24.22.1，TZ=Asia/Shanghai，tests/r046-backup-ui.cjs 通过；
+  node scripts/regression.cjs 24/25，唯一未过 journey-layout.cjs 本机缺
+  Playwright（既有环境问题，非断言失败）。
+- 未验：真机文件选择/保存转发、密码键盘与小屏弹窗、取消/隐藏真机时序、
+  差异预览真机呈现（docs/R-046/真机验收清单.md 待勾）；发布仍因实际在用
+  旧包基线未确认而阻断。
+- Codex 复审重点：taskId 隔离在 A/B 乱序与换文件/隐藏/卸载下是否完备、
+  旧确认作废触发面是否漏项、选择器打开期间起预览的竞态、新增错误码与
+  核心实现口径、busy 取消入口真机表现。
