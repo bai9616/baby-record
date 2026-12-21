@@ -10,6 +10,8 @@ const ERRORS = {
   BAD_FORMAT: "这不是有效的小陶罐备份文件，原数据未动",
   WRONG_PASSWORD: "密码不正确，无法打开这份备份，原数据未动",
   NO_SPACE: "手机空间不足，请清理后重试，原数据未动",
+  MISSING_VOLUME: "备份缺少分卷文件（缺卷），请补齐全部文件后重试，原数据未动",
+  PREVIEW_EXPIRED: "差异预览已过期，请重新预览后再确认，原数据未动",
   PASSWORD_WEAK: "密码至少 12 个字符，且要包含字母和数字",
   PASSWORD_MISMATCH: "两次输入的密码不一致",
   NOT_ACKED: "请先勾选确认：密码忘记后无法找回",
@@ -102,7 +104,9 @@ function createProgress() {
 }
 
 // 模拟服务：确定性虚构数据，零写入（writes 恒为 0，供测试断言）。
-// opts: { delay(ms, 默认0), scenario: 'ok'|'wrong-password'|'bad-format'|'too-large'|'no-space' }
+// opts: { delay(ms, 默认0), scenario: 'ok'|'wrong-password'|'bad-format'|'too-large'|
+//   'no-space'|'missing-volume'|'preview-expired'|'cancelled', failWith: 错误码 }
+// scenario/failWith 为模拟错误注入点（仅联调与测试），正式核心按同一错误码抛错。
 function createMockBackupService(opts) {
   opts = opts || {};
   const delay = typeof opts.delay === "number" ? opts.delay : 0;
@@ -116,7 +120,9 @@ function createMockBackupService(opts) {
       input = input || {};
       const v = validatePassword(input.password, input.confirm, input.acked);
       if (!v.ok) throw makeError(v.errors[0]);
+      if (opts.failWith) throw makeError(opts.failWith);
       if (opts.scenario === "no-space") throw makeError("NO_SPACE");
+      if (opts.scenario === "cancelled") throw makeError("CANCELLED");
       await steps(input.onProgress, [[20, "正在整理记录（模拟）…"], [60, "正在加密（模拟）…"], [90, "正在生成文件（模拟）…"]]);
       return { mock: true, fileName: "xiaotaoguan-backup-mock.json", size: 2048,
         createdAt: "模拟数据", tempFilePath: "" };
@@ -126,7 +132,13 @@ function createMockBackupService(opts) {
       if (!input.file || !input.file.name) throw makeError("BAD_FORMAT");
       if (typeof input.file.size === "number" && input.file.size > 200 * 1024 * 1024)
         throw makeError("FILE_TOO_LARGE");
+      if (opts.failWith) throw makeError(opts.failWith);
       if (opts.scenario === "bad-format") throw makeError("BAD_FORMAT");
+      if (opts.scenario === "too-large") throw makeError("FILE_TOO_LARGE");
+      if (opts.scenario === "missing-volume") throw makeError("MISSING_VOLUME");
+      if (opts.scenario === "preview-expired") throw makeError("PREVIEW_EXPIRED");
+      if (opts.scenario === "no-space") throw makeError("NO_SPACE");
+      if (opts.scenario === "cancelled") throw makeError("CANCELLED");
       if (opts.scenario === "wrong-password" || !input.password) throw makeError("WRONG_PASSWORD");
       await steps(input.onProgress, [[30, "正在读取备份（模拟）…"], [70, "正在比对差异（模拟）…"]]);
       return summarizeDiff({ added: 3, overwrite: 1, conflict: 1, photos: 2,

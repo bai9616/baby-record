@@ -33,6 +33,7 @@
     <view class="field-label">备份密码</view>
     <input class="field" password maxlength="128" value="{{restorePw}}" data-k="restorePw" bindinput="onInput" placeholder="输入这份备份的密码" />
     <view class="primary-btn {{busy ? 'disabled' : ''}}" bindtap="preview">预览恢复差异（模拟）</view>
+    <view wx:if="{{busy}}" class="row-btn" bindtap="cancelPreview">取消（不写入任何数据）</view>
 
     <view wx:if="{{diff}}">
       <view class="field-label">差异预览{{diff.timeRange ? ' · ' + diff.timeRange : ''}}</view>
