@@ -8,7 +8,8 @@
     "pages/settings/settings",
     "pages/record/record",
     "pages/moments/moments",
-    "pages/care/care"
+    "pages/care/care",
+    "pages/backup/backup"
   ],
   "sitemapLocation": "sitemap.json",
   "style": "v2",

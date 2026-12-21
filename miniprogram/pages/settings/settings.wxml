@@ -26,6 +26,7 @@
   </view>
   <view class="card">
     <view class="card-title">数据</view>
+    <view class="row-btn" bindtap="openBackup">数据备份与恢复（第一阶段模拟界面）</view>
     <view class="field-label">喂养备份密码（至少 12 字符）</view>
     <input class="field" password maxlength="128" value="{{feedPassword}}" data-k="feedPassword" bindinput="onInput" />
     <view class="row-btn" bindtap="exportFeedBackup">生成加密喂养备份</view>

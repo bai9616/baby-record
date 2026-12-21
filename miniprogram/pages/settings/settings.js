@@ -39,6 +39,7 @@ Page({
     S.save(db);
     wx.showToast({ title: "已保存" });
   },
+  openBackup(){ wx.navigateTo({ url: "/pages/backup/backup" }); },
   clearFeedBackup(){this.setData({feedPassword:'',feedBackup:''});},
   onHide(){this.clearFeedBackup();},
   async exportFeedBackup(){
