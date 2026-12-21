@@ -97,6 +97,24 @@ for (const bad of ["corrupt-string", 42, ["array"], { records: "nope" }, { baby:
   assert.strictEqual(storage["baby-record-v1"], bad, "原数据未被覆盖");
 }
 storage["baby-record-v1"] = oldDb();
+// 审计补强：坏形状/未来版本/空库有队列停写，备份坏库拒绝，疫苗旧形状不崩
+for (const bad of [{records:[null]}, {records:[{id:"a",type:"feed",ts:"1"}]},
+  {records:[{id:"a",type:"feed",ts:1},{id:"a",type:"feed",ts:2}]},
+  {records:[],reminders:"x"}, {records:[],vaccines:[]}, {records:[],schemaVersion:99}]) {
+  storage["baby-record-v1"] = bad;
+  assert.throws(() => freshStore().load(), /停止写入/);
+}
+storage["baby-record-v1"] = "";
+storage["baby-record-pending-cleanup-v1"] = [{path:"/mock/photos/x.jpg"}];
+assert.throws(() => freshStore().load(), /停止写入/);
+delete storage["baby-record-pending-cleanup-v1"];
+storage["baby-record-v1"] = oldDb();
+assert.throws(() => BK.validateBackup({baby:"bad",records:[]}), /取消恢复/);
+assert.throws(() => BK.validateBackup({records:[{id:"a",type:"feed",ts:1},{id:"a",type:"feed",ts:2}]}), /重复/);
+assert.throws(() => BK.validateBackup({db:oldDb(),photos:{},meta:{kind:"full",version:1,complete:false}}), /不完整/);
+const VP = require("../miniprogram/utils/vaccinePlan.js");
+assert.ok(Array.isArray(VP.rows({baby:{birth:"2026-10-12"},vaccines:{},vaccinePlan:{dtap1:"2026-12-10"}})));
+assert.ok(Array.isArray(VP.rows({baby:{},vaccines:{},vaccinePlan:{}})));
 
 // 并发修改：异步后按 ID 增量提交不覆盖期间新增；指纹变化可检出
 S = freshStore();

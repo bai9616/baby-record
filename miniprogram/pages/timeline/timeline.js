@@ -170,6 +170,9 @@ Page({
         const rec = db.records.find(r => r.id === u.id);
         if (!rec) { state = "gone"; return false; }
         if (u.fingerprint && S.stableStringify(rec) !== u.fingerprint) { state = "changed"; return false; }
+        if (u.kind === "sleep-end" && db.sleepingStart && db.sleepingStart !== u.prevStart) {
+          state = "changed"; return false; // 已有新睡眠，撤销会丢原区间，中止
+        }
         db.records = db.records.filter(r => r.id !== u.id);
         if (u.kind === "sleep-end" && !db.sleepingStart) db.sleepingStart = u.prevStart;
       });

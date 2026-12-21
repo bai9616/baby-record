@@ -20,7 +20,11 @@ async function buildFullBackup(db, readPhoto) {
   const seen = new Set();
   for (const r of refs) {
     if (!r.photoId || !r.photoPath) { failed.push(r.id); continue; }
-    if (seen.has(r.photoId)) continue;
+    if (seen.has(r.photoId)) {
+      const first = refs.find(x => x.photoId === r.photoId);
+      if (first && first.photoPath !== r.photoPath) failed.push(r.id);
+      continue;
+    }
     seen.add(r.photoId);
     let data = null;
     try { data = await readPhoto(r.photoPath); } catch (e) { data = null; }
@@ -152,9 +156,29 @@ function validateBackup(parsed) {
     photos = parsed.photos && typeof parsed.photos === "object" ? parsed.photos : {};
   }
   if (!Array.isArray(db.records)) throw new Error("备份缺少记录列表");
+  const plain = v => !!v && typeof v === "object" && !Array.isArray(v);
+  if (db.baby !== undefined && !plain(db.baby)) throw new Error("备份档案格式损坏，已取消恢复");
+  for (const k of ["vaccines","checkupsDone","reminderDone","suggestionOff","folic","checklist","vaccinePlan"])
+    if (db[k] !== undefined && !plain(db[k])) throw new Error("备份数据格式损坏，已取消恢复");
+  for (const k of ["reminders","customVaccines","feedPresets"])
+    if (db[k] !== undefined && !Array.isArray(db[k])) throw new Error("备份数据格式损坏，已取消恢复");
+  if (db.sleepingStart !== undefined && db.sleepingStart !== null &&
+      (typeof db.sleepingStart !== "number" || !isFinite(db.sleepingStart)))
+    throw new Error("备份睡眠状态损坏，已取消恢复");
+  if (db.schemaVersion !== undefined && (!Number.isInteger(db.schemaVersion) || db.schemaVersion > 1))
+    throw new Error("备份数据版本过新，已取消恢复");
+  if (meta && meta.complete === false) throw new Error("这是不完整备份，已取消恢复，原数据未动");
+  const seenIds = new Set(), photoPaths = {};
   for (const r of db.records) {
-    if (!r || typeof r !== "object" || !r.id || !r.type || typeof r.ts !== "number" || !isFinite(r.ts)) {
-      throw new Error("备份里有损坏的记录");
+    if (!plain(r) || typeof r.id !== "string" || typeof r.type !== "string" ||
+        typeof r.ts !== "number" || !isFinite(r.ts) || seenIds.has(r.id)) {
+      throw new Error("备份里有损坏或重复的记录");
+    }
+    seenIds.add(r.id);
+    if (r.photoId && r.photoPath) {
+      if (photoPaths[r.photoId] && photoPaths[r.photoId] !== r.photoPath)
+        throw new Error("备份照片编号冲突，已取消恢复，原数据未动");
+      photoPaths[r.photoId] = r.photoPath;
     }
   }
   const warnings = [], missing = [];

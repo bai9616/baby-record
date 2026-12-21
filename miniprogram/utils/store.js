@@ -6,16 +6,39 @@ const VERSION = "1.0.8"; // 体验版版本号，反馈复制时自动带上，�
 // 已有对象保留全部未知字段，只补缺省字段，新增字段一律可选兼容缺省。
 function isPlainObject(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
 function assertDbShape(d) {
-  if (!isPlainObject(d)) throw new Error("本机数据格式异常，已停止写入以保护原数据");
-  if (d.records !== undefined && !Array.isArray(d.records)) throw new Error("本机记录格式异常，已停止写入以保护原数据");
-  if (d.baby !== undefined && !isPlainObject(d.baby)) throw new Error("本机档案格式异常，已停止写入以保护原数据");
+  const stop = m => { throw new Error(m + "，已停止写入以保护原数据"); };
+  if (!isPlainObject(d)) stop("本机数据格式异常");
+  if (d.schemaVersion !== undefined && (!Number.isInteger(d.schemaVersion) || d.schemaVersion > 1))
+    stop("本机数据版本过新，请升级小程序");
+  if (d.records !== undefined) {
+    if (!Array.isArray(d.records)) stop("本机记录格式异常");
+    const ids = new Set();
+    for (const r of d.records) {
+      if (!isPlainObject(r) || !Number.isFinite(r.ts) ||
+          (r.id !== undefined && typeof r.id !== "string") ||
+          (r.type !== undefined && typeof r.type !== "string") ||
+          (r.id && ids.has(r.id))) stop("本机记录格式异常");
+      if (r.id) ids.add(r.id);
+    }
+  }
+  if (d.baby !== undefined && !isPlainObject(d.baby)) stop("本机档案格式异常");
+  for (const k of ["vaccines","checkupsDone","reminderDone","suggestionOff","folic","checklist","vaccinePlan"])
+    if (d[k] !== undefined && !isPlainObject(d[k])) stop("本机数据格式异常");
+  for (const k of ["reminders","customVaccines","feedPresets"])
+    if (d[k] !== undefined && !Array.isArray(d[k])) stop("本机数据格式异常");
   if (d.sleepingStart !== undefined && d.sleepingStart !== null &&
       !(typeof d.sleepingStart === "number" && isFinite(d.sleepingStart)))
-    throw new Error("本机睡眠状态异常，已停止写入以保护原数据");
+    stop("本机睡眠状态异常");
   return d;
 }
 function load() {
   const raw = wx.getStorageSync(KEY);
+  if (raw === undefined || raw === null || raw === "") {
+    let queue = ""; try { queue = wx.getStorageSync("baby-record-pending-cleanup-v1"); } catch (e) {}
+    if (queue && ((Array.isArray(queue) && queue.length) ||
+        (typeof queue === "object" && Object.keys(queue).length)))
+      throw new Error("主数据为空但仍有待清理照片，已停止写入以保护原数据，请先恢复备份");
+  }
   let d = raw === undefined || raw === null || raw === "" ? {} : assertDbShape(raw);
   d.baby = d.baby || { name: "", birth: "" };
   d.records = d.records || [];

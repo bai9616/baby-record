@@ -44,7 +44,10 @@ Page({
   async exportFeedBackup(){
     if(this.backupBusy) return; this.backupBusy=true;
     try {
-      const feedBackup=await B.encryptBackup(feedRows(S.load().records),this.data.feedPassword||'',localRandom);
+      const records=S.load().records;
+      if(records.some(r=>r.type==='feed'&&r.kind==='奶粉'&&!(r.ml>0)))
+        throw new Error('有奶量未记录的喂奶，加密喂养备份无法保留该语义，请改用全备份');
+      const feedBackup=await B.encryptBackup(feedRows(records),this.data.feedPassword||'',localRandom);
       this.setData({feedBackup,feedPassword:''});
       wx.showToast({title:'密文已生成',icon:'none'});
     } catch(e){ wx.showModal({title:'备份失败',content:e.message||'请重试',showCancel:false}); }
@@ -105,8 +108,13 @@ Page({
           confirmColor: "#d93a2b",
           success: r2 => {
             if (!r2.confirm) return;
-            db.records.forEach(r => { if (r.photoPath) S.deletePhotoFile(r.photoPath); });
-            wx.clearStorageSync();
+            let latest;
+            try { latest = S.load(); wx.clearStorageSync(); }
+            catch(e) { wx.showToast({title:"清除失败，记录和照片保留",icon:"none"}); return; }
+            const C = require("../../utils/cleanup.js");
+            [...new Set(latest.records.map(r=>r.photoPath).filter(Boolean))].forEach(path=>{
+              S.deletePhotoFile(path).then(ok=>{ if(!ok) C.enqueue(path); });
+            });
             wx.reLaunch({ url: "/pages/journey/journey" });
           }
         });
@@ -209,7 +217,7 @@ Page({
             decodeImage: BK.wxImageDecoder(wx),
             commit: db => {
               if (fingerprint(S.load()) !== beforeRestore) throw new Error("恢复期间数据已变化，已取消覆盖");
-              wx.setStorageSync(S.KEY, db);
+              S.save(db); // 恢复走同一形状校验，坏库不覆盖原数据
             },
             cleanup: p => S.deletePhotoFile(p)
           });

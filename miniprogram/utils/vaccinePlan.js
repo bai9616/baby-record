@@ -13,11 +13,14 @@ function due(birth, months) {
   return t.getFullYear()+'-'+S.pad(t.getMonth()+1)+'-'+S.pad(t.getDate())
 }
 function rows(db) {
-  const plan = db.vaccinePlan
-  return catalog.filter(([id,m]) => db.vaccines[id] || (plan ? plan.ids.includes(id) : m != null))
+  const raw = db.vaccinePlan && typeof db.vaccinePlan === 'object' ? db.vaccinePlan : null
+  const plan = raw ? {ids:Array.isArray(raw.ids)?raw.ids:Object.keys(raw).filter(k=>k!=='ids'&&k!=='dates'),
+    dates:raw.dates&&typeof raw.dates==='object'&&!Array.isArray(raw.dates)?raw.dates:raw} : null
+  const vaccines = db.vaccines && typeof db.vaccines === 'object' ? db.vaccines : {}
+  return catalog.filter(([id,m]) => vaccines[id] || (plan ? plan.ids.includes(id) : m != null))
     .map(([id,m,name,note]) => {
-      const rec = db.vaccines[id]
-      const date = rec?.date || plan?.dates[id] || due(db.baby.birth,m)
+      const rec = vaccines[id]
+      const date = rec?.date || plan?.dates[id] || due(db.baby && db.baby.birth,m)
       return {id,name,note,date,paid:m==null,done:!!rec?.date,kind:'vaccine'}
     })
 }
