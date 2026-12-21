@@ -2,8 +2,21 @@
 const KEY = "baby-record-v1";
 const VERSION = "1.0.8"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
 
+// P0 无损升级：未知/损坏格式停写，绝不当空库覆盖。空值才视为首次使用；
+// 已有对象保留全部未知字段，只补缺省字段，新增字段一律可选兼容缺省。
+function isPlainObject(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+function assertDbShape(d) {
+  if (!isPlainObject(d)) throw new Error("本机数据格式异常，已停止写入以保护原数据");
+  if (d.records !== undefined && !Array.isArray(d.records)) throw new Error("本机记录格式异常，已停止写入以保护原数据");
+  if (d.baby !== undefined && !isPlainObject(d.baby)) throw new Error("本机档案格式异常，已停止写入以保护原数据");
+  if (d.sleepingStart !== undefined && d.sleepingStart !== null &&
+      !(typeof d.sleepingStart === "number" && isFinite(d.sleepingStart)))
+    throw new Error("本机睡眠状态异常，已停止写入以保护原数据");
+  return d;
+}
 function load() {
-  let d = wx.getStorageSync(KEY) || {};
+  const raw = wx.getStorageSync(KEY);
+  let d = raw === undefined || raw === null || raw === "" ? {} : assertDbShape(raw);
   d.baby = d.baby || { name: "", birth: "" };
   d.records = d.records || [];
   d.stage = d.stage || (d.baby.birth ? "born" : "prep");
@@ -21,7 +34,7 @@ function load() {
   if (d.sleepingStart === undefined) d.sleepingStart = null; // 正在睡的起点 ts
   return d;
 }
-function save(db) { wx.setStorageSync(KEY, db); }
+function save(db) { assertDbShape(db); if (!Array.isArray(db.records)) throw new Error("记录列表缺失，已停止写入以保护原数据"); wx.setStorageSync(KEY, db); }
 // 完整业务状态指纹（R-020-D）：稳定序列化全部字段——记录内容、睡眠起点、
 // 宝宝资料、疫苗计划、设置等任何变化都改变指纹，不能只比数量和 ID。
 function stableStringify(v) {
@@ -76,6 +89,7 @@ const TYPES = {
   diaper: { ico: "🧷", label: "尿布", color: "#e0a83c" },
   growth: { ico: "📏", label: "身高体重", color: "#4caf7d" },
   note: { ico: "⭐", label: "里程碑", color: "#b07cc6" },
+  exam: { ico: "🩺", label: "体检", color: "#146750" },
   period: { ico: "🌸", label: "经期", color: "#e56b9a" },
   checkup: { ico: "🏥", label: "产检", color: "#e56b9a" },
   kick: { ico: "👣", label: "胎动", color: "#e56b9a" },
@@ -84,13 +98,14 @@ const TYPES = {
 function recordTitle(r) {
   if(r.type==="photo")return r.story||"成长照片";
   if (r.type === "feed") return r.kind === "母乳" ? "母乳 " + (r.minutes || 0) + " 分钟"
-    : r.kind === "奶粉" ? "奶粉 " + (r.ml || 0) + " ml" : "辅食 " + (r.food || "");
+    : r.kind === "奶粉" ? (r.mlMissing || !(+r.ml > 0) ? "奶粉 · 奶量未记录" : "奶粉 " + r.ml + " ml") : "辅食 " + (r.food || "");
   if (r.type === "sleep") {
     const dur = fmtDuration(r.minutes || 0);
     if (r.startTs && r.endTs) return fmtTime(r.startTs) + "–" + fmtTime(r.endTs) + " · 睡了 " + dur;
     return "睡了 " + dur; // 旧记录只有分钟数
   }
-  if (r.type === "diaper") return "换尿布 · " + (r.kind || "");
+  if (r.type === "diaper") return "换尿布 · " + (r.kind === "尿+便" ? "混合" : (r.kind || ""));
+  if (r.type === "exam") return "体检" + (r.text ? " · " + r.text : "");
   if (r.type === "growth") return [r.height ? r.height + " cm" : "", r.weight ? r.weight + " kg" : ""].filter(Boolean).join(" · ");
   if (r.type === "period") return "经期开始";
   if (r.type === "checkup") return "产检" + (r.item ? " · " + r.item : "");
@@ -214,4 +229,4 @@ function writePhotoBase64(id, dataUrl) {
   });
 }
 
-module.exports = { VERSION, KEY, load, save, stableStringify, stateFingerprint, commitLatest, uid, fmtDuration, sleepMinutesOnDay, savePhotoFile, deletePhotoFile, photoFileExists, readPhotoBase64, writePhotoBase64, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };
+module.exports = { VERSION, KEY, load, save, assertDbShape, isPlainObject, stableStringify, stateFingerprint, commitLatest, uid, fmtDuration, sleepMinutesOnDay, savePhotoFile, deletePhotoFile, photoFileExists, readPhotoBase64, writePhotoBase64, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };
