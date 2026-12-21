@@ -326,14 +326,15 @@ Page({
     else input = { type: "feed", ts: X.parseDateTime(late.date, late.time), kind: late.feedKind,
       ml: late.customMl ? Number(late.customMl) : late.ml, mlMissing: late.mlMissing,
       minutes: Number(late.minutes), food: late.food, note: late.note };
-    const first = X.validateCareEntry(input, S.load().records, Date.now());
+    const firstDb = S.load();
+    const first = X.validateCareEntry(input, firstDb.records, Date.now(), undefined, { sleepingStart: firstDb.sleepingStart });
     if (!first.ok) { this.setData({ late: { ...late, error: first.error, savedMsg: "" } }); return; }
     this.lateSaving = true;
     const rec = { id: S.uid(), ...first.record };
     try {
       let err = "";
       S.commitLatest(db => {
-        const again = X.validateCareEntry(input, db.records, Date.now()); // 最新库复验重复/重叠
+        const again = X.validateCareEntry(input, db.records, Date.now(), undefined, { sleepingStart: db.sleepingStart }); // 最新库复验重复/重叠（含进行中睡眠）
         if (!again.ok) { err = again.error; return false; }
         db.records.push(rec);
         if (rec.type === "feed" && rec.kind === "奶粉" && !rec.mlMissing) db.lastFeedMl = rec.ml;

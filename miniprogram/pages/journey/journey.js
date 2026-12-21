@@ -52,7 +52,7 @@ Page({
     const kind=e.currentTarget.dataset.kind;
     const day=this.data.selectedDay||S.todayStr();
     const sheet={kind,title:this.growthTitles[kind],date:day,text:'',height:'',weight:'',
-      photos:[],removedIds:[],shared:false,error:'',editId:'',base:''};
+      photos:[],removedIds:[],shared:false,error:'',editId:'',base:'',origTs:null,photoBase:{}};
     this.setData({growthSheet:sheet});this.persistDraft(sheet);
   },
   resumeDraft(){
@@ -98,18 +98,23 @@ Page({
     const photos=db.records.filter(x=>x.type==='photo'&&x.parentId===r.id)
       .map(x=>({id:x.id,path:x.photoPath}));
     if(r.photoPath&&!photos.some(p=>p.path===r.photoPath))photos.unshift({id:r.id,path:r.photoPath,legacy:true});
+    // 照片基线：保存时按 ID 重验最新共享状态，编辑期间被改私密的照片不得被旧草稿回退共享
+    const photoBase={};
+    db.records.filter(x=>x.type==='photo'&&x.parentId===r.id)
+      .forEach(x=>{photoBase[x.id]={family:x.family===true,path:x.photoPath};});
     const sheet={kind,title:this.growthTitles[kind],date:R.dayOf(r.ts),text:r.text||'',
       height:r.height||'',weight:r.weight||'',photos,removedIds:[],shared:r.family===true,
-      error:'',editId:r.id,base:S.stableStringify(r)};
+      error:'',editId:r.id,base:S.stableStringify(r),origTs:r.ts,photoBase};
     this.setData({growthSheet:sheet});this.persistDraft(sheet);
     wx.pageScrollTo({scrollTop:0,duration:200});
   },
   async saveGrowth(){
     const sheet=this.data.growthSheet;
     if(!sheet||this.growthSaving||this.data.family)return;
-    const ts=X.parseDateTime(sheet.date,'12:00');
+    const now=Date.now();
+    const ts=X.growthTs(sheet,now); // 未改日期保留原始时间戳；今天用当前时刻，不固定12:00
     const v=X.validateGrowthEntry(sheet.kind,{ts,text:sheet.text,height:sheet.height,
-      weight:sheet.weight,photoCount:(sheet.photos||[]).length});
+      weight:sheet.weight,photoCount:(sheet.photos||[]).length},now);
     if(!v.ok){this.setData({growthSheet:{...sheet,error:v.error}});return;}
     this.growthSaving=true;
     const created=[];
@@ -125,6 +130,12 @@ Page({
         let main=sheet.editId?db.records.find(r=>r.id===sheet.editId):null;
         if(sheet.editId&&!main){state='gone';return false;}
         if(main&&S.stableStringify(main)!==sheet.base){state='conflict';return false;}
+        // 待移除照片路径在编辑期间被改：中止，避免删错文件（草稿保留）
+        const photoBase=sheet.photoBase||null;
+        for(const id of sheet.removedIds||[]){
+          const cur=db.records.find(r=>r.id===id&&r.type==='photo'&&r.parentId===(main&&main.id));
+          if(cur&&photoBase&&photoBase[id]&&photoBase[id].path!==cur.photoPath){state='conflict';return false;}
+        }
         if(!main){main={id:S.uid(),...v.record};db.records.push(main);}
         else Object.assign(main,v.record);
         if(sheet.kind==='diary'||sheet.kind==='milestone')main.family=sheet.shared===true;
@@ -140,9 +151,17 @@ Page({
           else if(id===main.id&&main.photoPath){removedPaths.push(main.photoPath);
             delete main.photoId;delete main.photoPath;delete main.photoHash;}
         }
-        // 同步已有照片共享状态（严格 ===true 才共享）
-        db.records.forEach(r=>{if(r.type==='photo'&&r.parentId===main.id)
-          r.family=(sheet.kind==='diary'||sheet.kind==='milestone')?sheet.shared===true:false;});
+        // 同步已有照片共享状态（严格 ===true 才共享）。P0 防隐私回退：
+        // 编辑期间共享状态被单独改过的照片保留最新状态，旧草稿不得覆盖；
+        // 无基线的旧草稿同样不覆盖已有照片（新照片已按 sheet.shared 写入）。
+        db.records.forEach(r=>{
+          if(r.type!=='photo'||r.parentId!==main.id)return;
+          if(sheet.kind!=='diary'&&sheet.kind!=='milestone'){r.family=false;return;}
+          const b=photoBase&&photoBase[r.id];
+          if(!b)return;
+          if((r.family===true)!==(b.family===true))return;
+          r.family=sheet.shared===true;
+        });
       });
       if(state!=='ok'){
         for(const path of created)await S.deletePhotoFile(path);

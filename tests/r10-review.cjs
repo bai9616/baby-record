@@ -4,6 +4,9 @@ const fs = require("fs"), path = require("path");
 const I = require("../miniprogram/utils/insights.js");
 const ts = s => new Date(s).getTime();
 const today = I.dayStr(Date.now()), yesterday = I.addDays(today, -1);
+// 固定时钟：本套件多处用 today 10:00 记录，凌晨运行时会被判未来时间而改变路径；
+// 冻结 Date.now 到今天中午，断言强度不变，凌晨/上午/下午结果一致。
+Date.now = () => ts(today + "T12:00:00");
 
 // 6 跨日睡眠报告来源按重叠
 const sleepRec = { id: "sX", type: "sleep", ts: ts("2026-12-31T23:50:00"),

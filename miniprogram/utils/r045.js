@@ -41,8 +41,22 @@ function isDuplicate(records, cand, editId) {
     (cand.type !== "diaper" || normalizeDiaperKind(r.kind) === normalizeDiaperKind(cand.kind)) &&
     (cand.type !== "sleep" || (r.startTs === cand.startTs && r.endTs === cand.endTs)));
 }
+// 成长记录时间戳：编辑未改日期保留原始时间戳；改到今天用当前时刻（不固定 12:00，
+// 上午保存不误判未来）；改到其他日期保留原始时分；新建选今天用当前时刻，历史日用 12:00。
+function growthTs(input, now) {
+  const at = now || Date.now();
+  const date = input && input.date, origTs = input && input.origTs;
+  if (isFinite(origTs) && date === dayStr(origTs)) return origTs;
+  if (date === dayStr(at)) return at;
+  if (isFinite(origTs)) {
+    const d = new Date(origTs);
+    return parseDateTime(date, pad(d.getHours()) + ":" + pad(d.getMinutes()));
+  }
+  return parseDateTime(date, "12:00");
+}
 // 校验一条补录/编辑。返回 {ok,error,record}，record 不含 id（页面分配/保留）。
-function validateCareEntry(input, records, now, editId) {
+// opts.sleepingStart：进行中睡眠起点，补录/编辑睡眠必须与之做重叠校验。
+function validateCareEntry(input, records, now, editId, opts) {
   const at = now || Date.now();
   const fail = error => ({ ok: false, error });
   if (!input || !["feed", "diaper", "sleep"].includes(input.type)) return fail("记录类型不对");
@@ -59,6 +73,10 @@ function validateCareEntry(input, records, now, editId) {
       const s = sleepSpan(r); return s && startTs < s[1] && endTs > s[0];
     });
     if (overlap) return fail("与已有睡眠记录重叠，请核对时间");
+    // 进行中睡眠 [sleepingStart, now] 同样不得重叠（相接不算重叠；跨日同样拦截）
+    const ongoing = opts && opts.sleepingStart;
+    if (typeof ongoing === "number" && isFinite(ongoing) && startTs < at && endTs > ongoing)
+      return fail("与正在进行的睡眠重叠，请核对时间");
     return { ok: true, record: cand };
   }
   const ts = input.ts;
@@ -221,4 +239,4 @@ function validateGrowthEntry(kind, f, now) {
 }
 module.exports = { pad, dayStr, parseDateTime, validMl, lastValidMl, milkOptions, normalizeDiaperKind,
   sleepSpan, validateCareEntry, categoryDetail, splitTokens, buildBatchRows, applyMilkToChecked,
-  batchKey, validateBatchRows, validateGrowthEntry };
+  batchKey, validateBatchRows, validateGrowthEntry, growthTs };

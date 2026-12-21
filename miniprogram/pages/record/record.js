@@ -247,6 +247,9 @@ Page({
       // 绝不拿弹窗前的旧 db 整表覆盖。编辑对象被改/被删则中止保留对方结果；
       // 冲突集合变化（新增冲突或冲突被改）则按新集合重新确认，冲突被删则直接保存。
       const conflictsOf=lib=>lib.records.filter(x=>x.type==='sleep'&&x.id!==d.editId&&x.startTs&&x.endTs&&a<x.endTs&&b>x.startTs);
+      // 进行中睡眠硬拦截：与 sleepingStart 起的区间重叠不允许保存（输入保留在表单）
+      const ongoingOverlap=lib=>typeof lib.sleepingStart==='number'&&isFinite(lib.sleepingStart)&&a<Date.now()&&b>lib.sleepingStart;
+      if(ongoingOverlap(db)){ wx.showToast({title:'与正在进行的睡眠重叠，请核对时间',icon:'none'}); return; }
       const fingerprint=x=>x?JSON.stringify([x.ts,x.startTs,x.endTs,x.minutes,x.note||'']):'';
       const editBefore=d.editId?fingerprint(db.records.find(x=>x.id===d.editId&&x.type==='sleep')):null;
       this.sleepSaving=true;
@@ -263,6 +266,7 @@ Page({
           if(!go){ this.sleepSaving=false; return; }
           confirmed=sig;
           lib=S.load(); // 确认后重读：期间新增/修改/删除都以最新库为准
+          if(ongoingOverlap(lib)){ this.sleepSaving=false; wx.showToast({title:'与正在进行的睡眠重叠，请核对时间',icon:'none'}); return; }
           if (d.editId) {
             const cur=lib.records.find(x=>x.id===d.editId&&x.type==='sleep');
             if (!cur) { this.sleepSaving=false; wx.showToast({title:'记录已被删除',icon:'none'}); return; }

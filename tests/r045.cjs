@@ -78,6 +78,33 @@ assert.ok(X.validateGrowthEntry("growth", { ts: NOW, weight: 7.2 }, NOW).ok);
 assert.strictEqual(X.validateGrowthEntry("exam", { ts: NOW, text: "", photoCount: 1 }, NOW).record.type, "exam");
 assert.ok(!X.validateGrowthEntry("milestone", { ts: NOW, text: "" }, NOW).ok);
 
+// 初审整改2/4 固定时钟：凌晨/上午/中午/下午新建成长记录不误判未来；编辑保留原始时间戳
+for (const hm of ["00:30", "08:00", "12:00", "15:30"]) {
+  const at = ts("2026-12-22T" + hm + ":00");
+  const gts = X.growthTs({ date: "2026-12-22", origTs: null }, at);
+  assert.strictEqual(gts, at, hm + " 新建用当前时刻");
+  assert.ok(X.validateGrowthEntry("diary", { ts: gts, text: "x" }, at).ok, hm + " 不误判未来");
+}
+const origTs = ts("2026-12-20T09:15:30");
+assert.strictEqual(X.growthTs({ date: "2026-12-20", origTs }, NOW), origTs, "未改日期保留原始时间戳");
+assert.strictEqual(X.growthTs({ date: "2026-12-19", origTs }, NOW), ts("2026-12-19T09:15:00"), "改日期保留原始时分");
+assert.strictEqual(X.growthTs({ date: "2026-12-21", origTs }, ts("2026-12-21T08:00:00")),
+  ts("2026-12-21T08:00:00"), "改到今天上午用当前时刻不误判未来");
+assert.ok(!X.validateGrowthEntry("diary",
+  { ts: X.growthTs({ date: "2026-12-23", origTs: null }, NOW), text: "x" }, NOW).ok, "未来日期仍拦截");
+// 初审整改3：补录/编辑睡眠与进行中睡眠重叠拦截（跨日、相接放行、编辑自身排除已有记录）
+const ongoing = ts("2026-12-21T09:00:00");
+assert.ok(!X.validateCareEntry({ type: "sleep", startTs: ts("2026-12-21T08:30:00"),
+  endTs: ts("2026-12-21T09:30:00") }, [], NOW, undefined, { sleepingStart: ongoing }).ok, "与进行中睡眠重叠拦截");
+assert.ok(!X.validateCareEntry({ type: "sleep", startTs: ts("2026-12-20T23:00:00"),
+  endTs: ts("2026-12-21T09:30:00") }, [], NOW, undefined, { sleepingStart: ongoing }).ok, "跨日与进行中睡眠重叠拦截");
+assert.ok(X.validateCareEntry({ type: "sleep", startTs: ts("2026-12-21T07:00:00"),
+  endTs: ts("2026-12-21T08:00:00") }, [], NOW, undefined, { sleepingStart: null }).ok, "sleepingStart=null 不误拦");
+assert.ok(X.validateCareEntry({ type: "sleep", startTs: ts("2026-12-21T07:00:00"),
+  endTs: ongoing }, [], NOW, undefined, { sleepingStart: ongoing }).ok, "与进行中睡眠相接放行");
+assert.ok(!X.validateCareEntry({ type: "sleep", startTs: ts("2026-12-21T08:30:00"),
+  endTs: ts("2026-12-21T09:30:00") }, recs, NOW, "s2", { sleepingStart: ongoing }).ok, "编辑睡眠同样拦截进行中重叠");
+
 // 页面冒烟：快捷撤销只删目标、补录保存并继续、批量中途失败重试不重不漏
 let storage = { "baby-record-v1": { baby: { name: "虚构", birth: "2026-10-12" }, stage: "born", records: [] } };
 let failSave = false, toasts = [];
@@ -149,9 +176,35 @@ return jn.saveGrowth().then(() => {
   assert.ok(!storage["baby-record-r045-draft"], "保存后清草稿");
   jn.setData({ family: true }); jn.draw();
   assert.ok(!jn.data.growthList.some(r => r.id === exam.id), "私密体检不进共享");
+  // 初审整改1/4 页面级：编辑共享日记期间照片改私密，保存旧草稿不回退共享；原始时间保留
+  return (async () => {
+    const dbNow = () => storage["baby-record-v1"];
+    dbNow().records.push(
+      { id: "n045", type: "note", ts: ts("2026-12-20T09:15:30"), text: "旧日记", note: "", family: true },
+      { id: "p045", type: "photo", ts: ts("2026-12-20T09:15:30"), parentId: "n045", photoPath: "/x/p045.jpg", family: true },
+      { id: "p046", type: "photo", ts: ts("2026-12-20T09:15:30"), parentId: "n045", photoPath: "/x/p046.jpg", family: true });
+    jn.setData({ family: false });
+    jn.editGrowth({ currentTarget: { dataset: { id: "n045" } } });
+    dbNow().records.find(r => r.id === "p045").family = false; // 编辑期间单独改私密
+    delete dbNow().records.find(r => r.id === "p046").family; // 另一张共享标记被清（非 true 即私密）
+    jn.growthInput({ currentTarget: { dataset: { k: "text" } }, detail: { value: "新日记" } });
+    await jn.saveGrowth();
+    assert.strictEqual(dbNow().records.find(r => r.id === "p045").family, false, "照片改私密后保存旧草稿不回退共享");
+    assert.notStrictEqual(dbNow().records.find(r => r.id === "p046").family, true, "共享标记被清后不回退");
+    assert.strictEqual(dbNow().records.find(r => r.id === "n045").ts, ts("2026-12-20T09:15:30"), "编辑未改日期保留原始时间戳");
+    jn.setData({ family: true }); jn.draw();
+    assert.ok(!jn.data.growthList.some(r => (r.photos || []).some(x => x.id === "p045")), "私密照片不进共享面");
+    jn.setData({ family: false });
+    // 照片被删期间保存：不复活已删照片
+    jn.editGrowth({ currentTarget: { dataset: { id: "n045" } } });
+    dbNow().records = dbNow().records.filter(r => r.id !== "p045");
+    await jn.saveGrowth();
+    assert.ok(!dbNow().records.some(r => r.id === "p045"), "编辑期间被删照片不复活");
+  })().then(() => {
   // 静态：入口顺序与排除项
   const wxml = fs.readFileSync(path.join(__dirname, "../miniprogram/pages/timeline/timeline.wxml"), "utf8");
   assert.ok(wxml.indexOf("今日汇总") < wxml.indexOf("快速喂奶") && wxml.indexOf("快速喂奶") < wxml.indexOf("手动批量补录"));
   assert.ok(!/截图识别|OCR|模拟数据|重置体验/.test(wxml), "不带 OCR/模拟/重置");
   console.log("r045 ok: 记录/补录/批量/成长/撤销专项通过");
+  });
 }).catch(e => { console.error(e); process.exit(1); });
