@@ -72,6 +72,30 @@
       <button class="plain" bindtap="file">从文件导入</button>
     </view>
 
+
+    <view wx:if="{{!family}}" class="growth-entries">
+      <view class="gentry" bindtap="openGrowth" data-kind="diary"><text class="gtitle">成长日记 ＋</text><text class="sub">用照片和文字，留住今天的第一次</text></view>
+      <view class="gentry" bindtap="openGrowth" data-kind="growth"><text class="gtitle">身高体重 ＋</text><text class="sub">记录每一次测量</text></view>
+      <view class="gentry" bindtap="openGrowth" data-kind="milestone"><text class="gtitle">成长里程碑 ＋</text><text class="sub">翻身、抓握、第一声</text></view>
+      <view class="gentry" bindtap="openGrowth" data-kind="exam"><text class="gtitle">体检记录 ＋</text><text class="sub">独立记录与报告照片，默认仅自己可见</text></view>
+    </view>
+    <view wx:if="{{!family && hasDraft && !growthSheet}}" class="browsebar">
+      <text>有一份未保存的成长草稿</text>
+      <view><text class="link" bindtap="resumeDraft">继续填写</text><text class="link" bindtap="discardDraft" style="margin-left:20rpx;">放弃草稿</text></view>
+    </view>
+    <view wx:if="{{growthList.length}}" class="card">
+      <view class="title">成长记录</view>
+      <view wx:for="{{growthList}}" wx:key="id" class="growth-item">
+        <view class="row"><text>{{item.title}}</text><text class="sub">{{item.day}} {{item.time}}</text></view>
+        <view class="thumbs" wx:if="{{item.photos.length}}">
+          <image wx:for="{{item.photos}}" wx:key="id" wx:for-item="ph" class="thumb" mode="aspectFill" src="{{ph.path}}" bindtap="preview" data-id="{{ph.id}}" data-path="{{ph.path}}"/>
+        </view>
+        <view class="row" wx:if="{{!family}}">
+          <text class="link" bindtap="editGrowth" data-id="{{item.id}}">编辑</text>
+          <text class="link danger" bindtap="deleteGrowth" data-id="{{item.id}}">删除</text>
+        </view>
+      </view>
+    </view>
     <view wx:if="{{!family && browsing}}" class="browsebar">
       <text>正在回看{{stageName}}，当前阶段不变</text>
       <text class="link" bindtap="makeCurrent">设为当前阶段</text>
@@ -128,6 +152,46 @@
     <button class="plain more" wx:if="{{more}}" bindtap="older">看更早的日子</button>
   </block>
 
+
+  <view class="shade" wx:if="{{growthSheet}}">
+    <scroll-view scroll-y class="card gsheet">
+      <view class="row"><text class="title">{{growthSheet.title}}</text><text class="link" bindtap="closeGrowth">关闭（保留草稿）</text></view>
+      <view class="sub">草稿会自动保存，切换阶段或页面不会丢；放弃草稿不删旧记录和旧照片。</view>
+      <view class="sub">日期</view>
+      <picker mode="date" value="{{growthSheet.date}}" end="{{today}}" data-k="date" bindchange="growthInput"><view class="gfield">{{growthSheet.date}}</view></picker>
+      <block wx:if="{{growthSheet.kind === 'growth'}}">
+        <view class="sub">身高（cm）</view>
+        <input class="gfield" type="digit" placeholder="65.0" value="{{growthSheet.height}}" data-k="height" bindinput="growthInput"/>
+        <view class="sub">体重（kg）</view>
+        <input class="gfield" type="digit" placeholder="7.20" value="{{growthSheet.weight}}" data-k="weight" bindinput="growthInput"/>
+      </block>
+      <block wx:else>
+        <view class="sub">{{growthSheet.kind === 'exam' ? '体检结果 / 医生交代' : growthSheet.kind === 'milestone' ? '里程碑' : '日记'}}</view>
+        <textarea class="gfield garea" placeholder="{{growthSheet.kind === 'exam' ? '比如：满月体检，一切正常' : '写下这一刻'}}"
+          value="{{growthSheet.text}}" data-k="text" bindinput="growthInput" maxlength="500"/>
+      </block>
+      <block wx:if="{{growthSheet.kind !== 'growth'}}">
+        <view class="sub">{{growthSheet.kind === 'exam' ? '报告照片（拍摄或多选，默认仅自己可见）' : '照片（拍摄或多选，可放大预览）'}}</view>
+        <view class="thumbs">
+          <view wx:for="{{growthSheet.photos}}" wx:key="path" class="thumbwrap">
+            <image class="thumb" mode="aspectFill" src="{{item.path}}" bindtap="previewGrowthPhoto" data-path="{{item.path}}"/>
+            <text class="link danger" bindtap="removeGrowthPhoto" data-i="{{index}}">移除</text>
+          </view>
+        </view>
+        <button class="plain" bindtap="chooseGrowthPhotos">📷 拍摄 / 选择照片</button>
+      </block>
+      <view class="row" wx:if="{{growthSheet.kind === 'diary' || growthSheet.kind === 'milestone'}}">
+        <text>家人预览可见</text>
+        <switch checked="{{growthSheet.shared}}" color="#FF9870" bindchange="growthShared"/>
+      </view>
+      <view class="sub" wx:if="{{growthSheet.kind === 'exam'}}">体检与报告照片默认私密，不进入家人预览。</view>
+      <view class="gerr" wx:if="{{growthSheet.error}}">{{growthSheet.error}}</view>
+      <view class="row">
+        <text class="link danger" bindtap="discardDraft">放弃草稿</text>
+        <button class="orange" bindtap="saveGrowth">保存到时光</button>
+      </view>
+    </scroll-view>
+  </view>
   <view class="shade" wx:if="{{feedback}}">
     <view class="card">
       <view class="title">反馈问题</view>

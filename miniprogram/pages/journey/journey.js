@@ -3,6 +3,8 @@ const R=require('../../utils/route')
 const P=require('../../utils/photo')
 const M=require('../../utils/remind')
 const C=require('../../utils/cleanup')
+const X=require('../../utils/r045')
+const DRAFT_KEY='baby-record-r045-draft'
 const tip=title=>wx.showToast({title,icon:'none'})
 const types=[
   ['period','note'],['checkup','kick','note'],['growth','note'],['feed','diaper','vaccine','sleep','growth','note'],
@@ -12,7 +14,7 @@ const titles={note:'成长日记',vaccine:'疫苗体检'}
 const emojis=['🌱','🤰','🎂','🍼','🧸','🎒']
 const range=R.stageRange
 Page({
-  data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false,pendingCleanups:[],pendingCleanup:'',cleanupSaveFailed:false},
+  data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false,pendingCleanups:[],pendingCleanup:'',cleanupSaveFailed:false,growthSheet:null,growthList:[],hasDraft:false},
   onLoad(){wx.hideShareMenu();this.refreshCleanup()}, // R-021-01 重启读回待清理队列，提供重试入口
   // D-45 导入代次：切家人预览/取消/卸载都递增代次，旧导入/保存回调凭旧 token 一律失效，
   // 不得把含坐标/故事的私密草稿或诊断写回（尤其家人预览）。不是仅隐藏按钮。
@@ -37,6 +39,149 @@ Page({
     this.setData({current,stop,today,first,scrollTo:'st'+Math.max(stop,0),
       selectedDay:keep?this.data.selectedDay:''})
     this.draw()
+  },
+
+  // R-045 成长记录：日记/身高体重/里程碑/独立体检，草稿单独保存，切换不丢。
+  growthTitles:{diary:'成长日记',growth:'身高体重',milestone:'成长里程碑',exam:'体检记录'},
+  persistDraft(sheet){
+    try{ if(sheet)wx.setStorageSync(DRAFT_KEY,sheet); else wx.removeStorageSync(DRAFT_KEY); }catch(e){}
+    this.setData({hasDraft:!!sheet});
+  },
+  openGrowth(e){
+    if(this.data.family)return;
+    const kind=e.currentTarget.dataset.kind;
+    const day=this.data.selectedDay||S.todayStr();
+    const sheet={kind,title:this.growthTitles[kind],date:day,text:'',height:'',weight:'',
+      photos:[],removedIds:[],shared:false,error:'',editId:'',base:''};
+    this.setData({growthSheet:sheet});this.persistDraft(sheet);
+  },
+  resumeDraft(){
+    let sheet=null; try{sheet=wx.getStorageSync(DRAFT_KEY)}catch(e){}
+    if(sheet&&sheet.kind)this.setData({growthSheet:{...sheet,title:this.growthTitles[sheet.kind]||'成长记录'}});
+    else this.setData({hasDraft:false});
+  },
+  discardDraft(){this.persistDraft(null);this.setData({growthSheet:null});tip('草稿已放弃，旧记录和照片未动');},
+  closeGrowth(){this.setData({growthSheet:null});this.draw();}, // 关闭保留草稿
+  growthInput(e){const sheet={...this.data.growthSheet,[e.currentTarget.dataset.k]:e.detail.value,error:''};
+    this.setData({growthSheet:sheet});this.persistDraft(sheet);},
+  growthShared(e){const sheet={...this.data.growthSheet,shared:!!e.detail.value};
+    this.setData({growthSheet:sheet});this.persistDraft(sheet);},
+  chooseGrowthPhotos(){
+    const sheet=this.data.growthSheet; if(!sheet||this.data.family)return;
+    const remain=9-(sheet.photos||[]).length;
+    if(remain<=0)return tip('最多选 9 张');
+    wx.chooseMedia({count:remain,mediaType:['image'],sourceType:['album','camera'],sizeType:['compressed'],
+      success:res=>{
+        const cur=this.data.growthSheet; if(!cur)return; // 切换后迟到回调不写回已关闭表单
+        const photos=(cur.photos||[]).concat(res.tempFiles.map(f=>({path:f.tempFilePath,temp:true})));
+        const next={...cur,photos,error:''};this.setData({growthSheet:next});this.persistDraft(next);
+      },fail:e=>{if(!/cancel/.test((e&&e.errMsg)||''))tip('未能选择照片，请检查授权');}});
+  },
+  previewGrowthPhoto(e){
+    const sheet=this.data.growthSheet,path=e.currentTarget.dataset.path;
+    const urls=(sheet?sheet.photos:[]).map(p=>p.path);
+    if(urls.includes(path))wx.previewImage({urls,current:path});
+  },
+  removeGrowthPhoto(e){
+    const i=+e.currentTarget.dataset.i,sheet=this.data.growthSheet;
+    const target=sheet.photos[i]; if(!target)return;
+    // 只从草稿移除；已有照片保存成功后才清理，取消/关闭不误删旧图
+    const next={...sheet,photos:sheet.photos.filter((_,x)=>x!==i),
+      removedIds:target.id?(sheet.removedIds||[]).concat(target.id):(sheet.removedIds||[])};
+    this.setData({growthSheet:next});this.persistDraft(next);
+  },
+  editGrowth(e){
+    if(this.data.family)return;
+    const db=S.load(),r=db.records.find(x=>x.id===e.currentTarget.dataset.id);
+    if(!r)return tip('记录不存在');
+    const kind=r.type==='exam'?'exam':r.type==='growth'?'growth':r.milestone?'milestone':'diary';
+    const photos=db.records.filter(x=>x.type==='photo'&&x.parentId===r.id)
+      .map(x=>({id:x.id,path:x.photoPath}));
+    if(r.photoPath&&!photos.some(p=>p.path===r.photoPath))photos.unshift({id:r.id,path:r.photoPath,legacy:true});
+    const sheet={kind,title:this.growthTitles[kind],date:R.dayOf(r.ts),text:r.text||'',
+      height:r.height||'',weight:r.weight||'',photos,removedIds:[],shared:r.family===true,
+      error:'',editId:r.id,base:S.stableStringify(r)};
+    this.setData({growthSheet:sheet});this.persistDraft(sheet);
+    wx.pageScrollTo({scrollTop:0,duration:200});
+  },
+  async saveGrowth(){
+    const sheet=this.data.growthSheet;
+    if(!sheet||this.growthSaving||this.data.family)return;
+    const ts=X.parseDateTime(sheet.date,'12:00');
+    const v=X.validateGrowthEntry(sheet.kind,{ts,text:sheet.text,height:sheet.height,
+      weight:sheet.weight,photoCount:(sheet.photos||[]).length});
+    if(!v.ok){this.setData({growthSheet:{...sheet,error:v.error}});return;}
+    this.growthSaving=true;
+    const created=[];
+    try{
+      const newPhotos=[];
+      for(const p of sheet.photos||[]){
+        if(!p.temp)continue;
+        const saved=await S.savePhotoFile(p.path); // 拍摄/选图副本进自有目录
+        created.push(saved.photoPath);newPhotos.push(saved);
+      }
+      let state='ok';const removedPaths=[];
+      S.commitLatest(db=>{
+        let main=sheet.editId?db.records.find(r=>r.id===sheet.editId):null;
+        if(sheet.editId&&!main){state='gone';return false;}
+        if(main&&S.stableStringify(main)!==sheet.base){state='conflict';return false;}
+        if(!main){main={id:S.uid(),...v.record};db.records.push(main);}
+        else Object.assign(main,v.record);
+        if(sheet.kind==='diary'||sheet.kind==='milestone')main.family=sheet.shared===true;
+        else delete main.family; // 体检/测量默认私密，不进共享
+        for(const saved of newPhotos){
+          db.records.push({id:S.uid(),type:'photo',ts,parentId:main.id,
+            photoId:saved.photoId,photoPath:saved.photoPath,photoDate:sheet.date,
+            story:'',family:(sheet.kind==='diary'||sheet.kind==='milestone')?sheet.shared===true:false});
+        }
+        for(const id of sheet.removedIds||[]){
+          const idx=db.records.findIndex(r=>r.id===id&&r.type==='photo'&&r.parentId===main.id);
+          if(idx>=0){removedPaths.push(db.records[idx].photoPath);db.records.splice(idx,1);}
+          else if(id===main.id&&main.photoPath){removedPaths.push(main.photoPath);
+            delete main.photoId;delete main.photoPath;delete main.photoHash;}
+        }
+        // 同步已有照片共享状态（严格 ===true 才共享）
+        db.records.forEach(r=>{if(r.type==='photo'&&r.parentId===main.id)
+          r.family=(sheet.kind==='diary'||sheet.kind==='milestone')?sheet.shared===true:false;});
+      });
+      if(state!=='ok'){
+        for(const path of created)await S.deletePhotoFile(path);
+        this.setData({growthSheet:{...sheet,error:state==='gone'?'记录已被删除，草稿已保留':'记录已被修改（冲突），草稿已保留，请重新打开再编辑'}});
+        return;
+      }
+      for(const path of removedPaths){
+        if(path&&!S.load().records.some(r=>r.photoPath===path)){
+          if(!(await S.deletePhotoFile(path)))C.enqueue(path);
+        }
+      }
+      this.persistDraft(null);this.setData({growthSheet:null});this.draw();
+      tip('已保存到时光');
+    }catch(e){
+      for(const path of created){
+        if(!S.load().records.some(r=>r.photoPath===path))await S.deletePhotoFile(path);
+      }
+      this.setData({growthSheet:{...sheet,error:'保存失败，草稿已保留，请重试'}});
+    }finally{this.growthSaving=false;}
+  },
+  deleteGrowth(e){
+    if(this.data.family)return;
+    const id=e.currentTarget.dataset.id;
+    wx.showModal({title:'删除这条成长记录？',content:'关联照片副本一并删除，不删手机相册原件。',
+      confirmText:'删除',confirmColor:'#d93a2b',success:res=>{
+        if(!res.confirm)return;
+        const paths=[];
+        try{
+          S.commitLatest(db=>{
+            const main=db.records.find(r=>r.id===id);if(!main)return false;
+            db.records.filter(r=>r.type==='photo'&&r.parentId===id).forEach(r=>paths.push(r.photoPath));
+            if(main.photoPath)paths.push(main.photoPath);
+            db.records=db.records.filter(r=>r.id!==id&&!(r.type==='photo'&&r.parentId===id));
+          });
+        }catch(err){return tip('删除失败，请重试');}
+        paths.forEach(path=>{if(path&&!S.load().records.some(r=>r.photoPath===path))
+          S.deletePhotoFile(path).then(ok=>{if(!ok)C.enqueue(path);});});
+        this.draw();tip('已删除');
+      }});
   },
   goTodos(){wx.switchTab({url:'/pages/timeline/timeline'})},
   draw(){
@@ -65,7 +210,18 @@ Page({
       pics:selGroup?selGroup.pics:[],logs:selGroup?selGroup.logs:[],plans:selGroup?selGroup.plans:[]}:null
     // R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（如未来阶段）禁用实际补录
     const hist=this.histRange(db,stop)
-    this.setData({todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,more:dates.length>limit,birth:db.baby.birth,
+    const growthList=db.records.filter(r=>['note','growth','exam'].includes(r.type)
+      &&(!family||r.family===true)
+      &&(!from||(R.dayOf(r.ts)>=from&&R.dayOf(r.ts)<=to))
+      &&(!sel||R.dayOf(r.ts)===sel))
+      .slice().sort((a,b)=>b.ts-a.ts).slice(0,30)
+      .map(r=>({id:r.id,type:r.type,day:R.dayOf(r.ts),time:S.fmtTime(r.ts),
+        title:r.type==='exam'?('🩺 体检'+(r.text?' · '+r.text:'')):r.type==='growth'?('📏 '+S.recordTitle(r))
+          :(r.milestone?'⭐ 里程碑 · ':'📖 成长日记 · ')+(r.text||'照片'),
+        photos:db.records.filter(x=>x.type==='photo'&&x.parentId===r.id&&(!family||x.family===true))
+          .map(x=>({id:x.id,path:x.photoPath}))}));
+    let hasDraft=false; try{hasDraft=!!wx.getStorageSync(DRAFT_KEY)}catch(e){}
+    this.setData({growthList,hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,more:dates.length>limit,birth:db.baby.birth,
       empty:!cards.length,stageName:R.labels[stop]||'',selDetail,
       rangeFrom:hist?hist[0]:'',rangeTo:hist?hist[1]:today,canAdd:!!hist,
       browsing:stop!==this.data.current})
