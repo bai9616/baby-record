@@ -346,3 +346,33 @@ EXIF `OffsetTimeOriginal` 字符串跨越分块读取边界且未补全时（4Mi
   键盘弹窗；待 Codex 同 SHA 独立复审（重点：连续多次编辑、混合权限、
   旧草稿、共享预览四类新用例与 saveGrowth 不再级联的语义——日记共享开关
   不再同步已有照片，如需批量改照片权限应另设明确操作入口）。
+
+## R-046 第一阶段（2026-12-22，数据备份及家庭共享双开发，待 Codex 交叉复核）
+
+- 分支 muse/r046-backup-ui（基线 muse/r045-record-journey 3c90815），业务提交 bcfdbe0。
+  未动 main/候选 codex/release-1.0.3/gh-pages/r045，未上传微信、未发布，未集成。
+- 分工：Muse 负责设置页备份/恢复管理界面、微信文件选择/保存与进度、密码设置/
+  不可找回确认/异常反馈、恢复差异预览与确认界面、真机清单与永久回归；
+  Codex 负责 backup.js 核心逻辑、数据校验、恢复保护及后续云端实现。
+- 模拟接口 miniprogram/utils/backupUi.js：validatePassword（≥12 字符含字母数字、
+  两次一致、acked 严格 true）、summarizeDiff（冲突默认保留本机）、createProgress
+  状态机（防连点/百分比只增/终态锁定）、createMockBackupService（确定性虚构数据、
+  writes 恒 0）。契约 docs/R-046/接口契约.md（入参/出参/错误码/进度回调）。
+- 界面 miniprogram/pages/backup/ + 设置页入口 + app.json 注册：密码强度提示、
+  不可找回勾选、wx.chooseMessageFile 选文件（取消静默保留状态）、
+  wx.shareFileMessage 保存/转发（模拟无真实文件时明确提示）、进度条、
+  差异预览逐项呈现、取消零写入；正式恢复按钮标注待 Codex 核心接入，
+  confirmRestore 以 NOT_CONNECTED 拒绝，零写入，不假装可恢复。
+- 边界核对：未修改 backup.js，未迁移历史照片，未操作生产数据（页面不 require
+  backup.js/store.js、零存储写入，永久测试断言），未修改版本号（store VERSION
+  仍 1.0.8），未启用家庭共享（界面明示）。P0：存储键 baby-record-v1 不变、
+  不改数据结构、只用虚构隔离样本。
+- 测试：Node，TZ=Asia/Shanghai，tests/r046-backup-ui.cjs 通过（密码/差异/进度/
+  模拟导出预览/错误码/零写入/页面边界）；node scripts/regression.cjs 24/25，
+  唯一未过 journey-layout.cjs 本机缺 Playwright（既有环境问题，非断言失败）。
+- 未验：真机文件选择/保存转发、密码键盘与小屏弹窗、进度真机表现、差异预览
+  真机呈现，清单 docs/R-046/真机验收清单.md 全部待勾。发布仍因实际在用旧包
+  基线未确认而阻断；双方交叉复核后再集成。
+- Codex 交叉复核重点：接口契约签名/错误码是否够核心实现、diff 冲突口径、
+  200MB 界面文件上限、chooseMessageFile extension 限制、shareFileMessage
+  真实临时文件路径衔接、confirmRestore 正式接入时的并发/回退保护。
