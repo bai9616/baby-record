@@ -2,6 +2,8 @@ const S = require("../../utils/store.js");
 const R = require("../../utils/route.js");
 const B = require("../../utils/vendor/feeding-backup.js");
 const C = require("../../utils/cleanup.js");
+const X = require("../../utils/r045.js");
+const I = require("../../utils/insights.js");
 
 Page({
   data: {
@@ -101,11 +103,16 @@ Page({
         text:r.text||'',note:r.note||'',
         date:dt.getFullYear()+'-'+S.pad(dt.getMonth()+1)+'-'+S.pad(dt.getDate()),time:S.fmtTime(r.ts)});
     }
+    if(q.type==='feed'){
+      const lastMl=X.lastValidMl(db.records,db), options=X.milkOptions(db,I.feedPresets(db));
+      this.setData({ml:lastMl||120,mlOptions:options,mlIndex:Math.max(0,options.indexOf(lastMl||120)),mlMissing:false,customMl:''});
+    }
     if(q.id && q.type==='feed'){
       const r=db.records.find(r=>r.id===q.id&&r.type==='feed');
       if(!r){ wx.showToast({title:'记录不存在',icon:'none'}); return; }
       const dt=new Date(r.ts);
-      this.setData({editId:r.id,feedKind:r.kind,minutes:r.minutes,ml:r.ml,food:r.food,note:r.note,
+      this.captureBase(r);
+      this.setData({editId:r.id,feedKind:r.kind,minutes:r.minutes,ml:r.ml,mlMissing:!!r.mlMissing,food:r.food,note:r.note,
         date:dt.getFullYear()+'-'+S.pad(dt.getMonth()+1)+'-'+S.pad(dt.getDate()),time:S.fmtTime(r.ts)});
     }
   },
@@ -122,6 +129,9 @@ Page({
     wx.navigateBack({ fail: () => wx.showToast({ title: '已保存，请手动返回', icon: 'none' }) });
   },
   setSeg(e) { this.setData({ [e.currentTarget.dataset.k]: e.currentTarget.dataset.v }); },
+  mlPick(e){const i=+e.detail.value;this.setData({mlIndex:i,ml:this.data.mlOptions[i],customMl:'',mlMissing:false});},
+  mlCustom(e){this.setData({customMl:e.detail.value,mlMissing:false});},
+  mlMissingToggle(){this.setData({mlMissing:!this.data.mlMissing});},
   choosePhoto() {
     wx.chooseMedia({ count: 1, mediaType: ["image"], sizeType: ["compressed"],
       success: res => this.setData({ tempPhoto: res.tempFiles[0].tempFilePath }) });
@@ -148,13 +158,22 @@ Page({
     if(this.feedSaved) return true;
     this.feedSaved=true;
     try {
-      const db=S.load(), d=this.data;
-      const old=d.editId&&db.records.find(r=>r.id===d.editId && r.type==='feed');
-      if(d.editId&&!old) throw new Error('记录已被删除');
-      const feed=B.validateEntry({id:old?.id||S.uid(),type:'feed',ts:new Date(d.date+'T'+d.time+':00').getTime(),
-        kind:d.feedKind,minutes:+d.minutes||0,ml:+d.ml||0,food:d.food||'',note:d.note||''});
-      db.records=old?db.records.map(r=>r.id===old.id?Object.assign({},r,feed):r):db.records.concat(feed);
-      S.save(db);
+      const d=this.data;
+      const input={type:'feed',ts:X.parseDateTime(d.date,d.time),kind:d.feedKind,
+        minutes:Number(d.minutes),ml:d.customMl?Number(d.customMl):Number(d.ml),
+        mlMissing:!!d.mlMissing,food:d.food||'',note:d.note||''};
+      let err='';
+      S.commitLatest(db=>{
+        const old=d.editId&&db.records.find(r=>r.id===d.editId && r.type==='feed');
+        if(d.editId&&!old){err='记录已被删除';return false;}
+        if(old&&this.baseConflict(old)){err='记录已被修改（冲突），请重新打开再编辑';return false;}
+        const v=X.validateCareEntry(input,db.records,Date.now(),d.editId||undefined);
+        if(!v.ok){err=v.error;return false;}
+        if(old){Object.assign(old,v.record);if(!v.record.mlMissing)delete old.mlMissing;}
+        else db.records.push({id:S.uid(),...v.record});
+        if(v.record.kind==='奶粉'&&!v.record.mlMissing)db.lastFeedMl=v.record.ml;
+      });
+      if(err)throw new Error(err);
       this.goBack();
       return true;
     } catch(e){ this.feedSaved=false; wx.showToast({title:e.message||'保存失败',icon:'none'}); return false; }
@@ -191,6 +210,8 @@ Page({
     }
     // R-029-02 保存时校验：不能记未来日期（睡眠起止同样）
     if (d0.date && d0.date > S.todayStr()) { wx.showToast({title:'不能记未来日期',icon:'none'}); return; }
+    if (d0.type !== 'sleep' && d0.date && d0.time && X.parseDateTime(d0.date,d0.time) > Date.now()) {
+      wx.showToast({title:'不能记未来时间',icon:'none'}); return; }
     if (d0.type === 'sleep' && ((d0.startDate && d0.startDate > S.todayStr()) || (d0.endDate && d0.endDate > S.todayStr()))) {
       wx.showToast({title:'睡眠不能记到未来',icon:'none'}); return;
     }
@@ -261,10 +282,11 @@ Page({
         lib.records.push(r); S.save(lib); this.goBack(); return true;
       } catch(e){ this.sleepSaving=false; wx.showToast({title:'保存失败，请重试',icon:'none'}); return; }
     }
-    if (d.type === "diaper") r.kind = d.diaperKind;
+    if (d.type === "diaper") r.kind = d.diaperKind; // 保留旧存储值 尿+便，显示层统一称混合，不迁移历史数据
     if (d.type === "growth") {
-      r.height = +d.height || 0; r.weight = +d.weight || 0;
-      if (!r.height && !r.weight) { wx.showToast({ title: "身高体重至少填一个", icon: "none" }); return; }
+      const v = X.validateGrowthEntry("growth", { ts, height: d.height, weight: d.weight, note: d.note });
+      if (!v.ok) { wx.showToast({ title: v.error, icon: "none" }); return; }
+      r.height = v.record.height; r.weight = v.record.weight;
     }
     if (d.type === "checkup") {
       r.item = d.item || "";
@@ -272,7 +294,8 @@ Page({
     }
     if (d.type === "note") {
       r.text = (d.text || "").trim();
-      if (!r.text) { wx.showToast({ title: "写点什么吧", icon: "none" }); return; }
+      if (!r.text && !d.tempPhoto && !(d.editId && db.records.find(x=>x.id===d.editId&&x.photoPath))) {
+        wx.showToast({ title: "写一句话或选一张照片", icon: "none" }); return; }
       if (d.tempPhoto) {
         // R-010-E：成功/失败/取消/超时/写库失败全部走最新库增量提交。
         // 旧版照片失败 catch 后落到下方用 await 前旧 db 整表保存，

@@ -2,6 +2,7 @@ const S = require("../../utils/store.js");
 const M = require("../../utils/remind.js");
 const C = require("../../utils/cleanup.js");
 const I = require("../../utils/insights.js");
+const X = require("../../utils/r045.js");
 
 // 与睡眠共用七个自然日。母乳按时间记录，不将辅食或隐藏的旧奶量计入。
 function careWeek(records, days) {
@@ -46,6 +47,7 @@ Page({
     });
   },
   data: { panel: "", trendTab: "milk", showCustom: false, groups: [], todos: [], selectedDay: "", isToday: true, summary: null,
+    undo: null, lastFeedMl: null, lastWake: "", detail: null, late: null, batch: null,
     feedPresets: I.DEFAULT_FEED_PRESETS, pendingFeed: 0, customFeed: "", editingPresets: false,
     presetText: "", pendingDiaper: "", pendingFeedDay: "", pendingDiaperDay: "", sleepDN: null, sleepTrend: [], quick: [
     { k: "feed", ico: "🍼", label: "喂奶" }, { k: "diaper", ico: "🧷", label: "尿布" },
@@ -78,9 +80,13 @@ Page({
     }
     const lastFeed = summary.lastFeed;
     const todos = M.todayTodos(db, today);
+    const lastSleep = db.records.filter(r => r.type === "sleep" && r.endTs).slice().sort((a, b) => b.endTs - a.endTs)[0];
     this.setData({
       selectedDay, isToday: selectedDay === today, summary,
-      feedPresets: I.feedPresets(db),
+      lastFeedMl: X.lastValidMl(db.records, db),
+      lastWake: db.sleepingStart ? "正在睡 · " + S.fmtTime(db.sleepingStart) + " 入睡"
+        : lastSleep ? "上次醒来 · " + S.fmtDay(lastSleep.endTs) + " " + S.fmtTime(lastSleep.endTs) : "还没记过睡眠",
+      feedPresets: I.feedPresets(db).slice(0, 4),
       sleepDN: { dayText: S.fmtDuration(dn.dayMin), nightText: S.fmtDuration(dn.nightMin) },
       week,
       weekSleep: S.fmtDuration(sleepTrend.reduce((sum, row) => sum + row.totalMin, 0)),
@@ -91,7 +97,7 @@ Page({
       sleepToday: S.fmtDuration(S.sleepMinutesOnDay(db.records, today)),
       sleeping: db.sleepingStart ? S.fmtTime(db.sleepingStart) : "",
       sleepingDur: db.sleepingStart ? S.fmtDuration((Date.now() - db.sleepingStart) / 6e4) : "",
-      lastFeed: lastFeed ? S.fmtDay(lastFeed.ts) + " " + S.fmtTime(lastFeed.ts) : "还没记过"
+      lastFeed: lastFeed ? S.fmtDay(lastFeed.ts) + " " + S.fmtTime(lastFeed.ts) + " · " + S.recordTitle(lastFeed) : "还没记过"
     });
   },
   // 02 实时计时：正在睡时每分钟按时间戳重算刷新；隐藏/卸载清理定时器
@@ -125,8 +131,10 @@ Page({
         this.onShow(); return;
       }
       if (now - start < 3000) return; // 刚开始就连点第二下：不生成 1 分钟假记录
-      db.records.push({ id: S.uid(), type: "sleep", ts: start, startTs: start, endTs: now,
+      const sleepId = S.uid();
+      db.records.push({ id: sleepId, type: "sleep", ts: start, startTs: start, endTs: now,
         minutes: Math.max(1, Math.round((now - start) / 6e4)), note: "" });
+      this.pendingUndo = { kind: "sleep-end", id: sleepId, prevStart: start, label: "睡眠" };
       db.sleepingStart = null;
       try { S.save(db); } catch (err) {
         // 22 结束写入失败：起点仍在存储里可恢复，提示重试，不误报成功
@@ -138,6 +146,7 @@ Page({
       if (action === "end") return; // 重复醒来：已结束不再生成记录
       if (last && last.action === "end" && now - last.at < 3000) return; // 连点第二下不重入计时
       db.sleepingStart = now;
+      this.pendingUndo = { kind: "sleep-start", start: now, label: "开始睡" };
       try { S.save(db); } catch (err) {
         wx.showToast({ title: "保存失败，请重试", icon: "none" }); this.onShow(); return;
       }
@@ -145,7 +154,32 @@ Page({
       wx.showToast({ title: "开始计时，醒了点「醒了」", icon: "none" }); // 写成功后才提示
     }
     this.onShow();
+    if (this.pendingUndo) { this.setData({ undo: this.pendingUndo }); this.pendingUndo = null; }
   },
+  // R-045 快捷撤销：只影响目标记录；目标已被改/删则不误删，提示失效。
+  undoLast() {
+    const u = this.data.undo; if (!u || this.undoing) return;
+    this.undoing = true;
+    try {
+      let state = "ok";
+      S.commitLatest(db => {
+        if (u.kind === "sleep-start") {
+          if (db.sleepingStart !== u.start) { state = "gone"; return false; }
+          db.sleepingStart = null; return;
+        }
+        const rec = db.records.find(r => r.id === u.id);
+        if (!rec) { state = "gone"; return false; }
+        if (u.fingerprint && S.stableStringify(rec) !== u.fingerprint) { state = "changed"; return false; }
+        db.records = db.records.filter(r => r.id !== u.id);
+        if (u.kind === "sleep-end" && !db.sleepingStart) db.sleepingStart = u.prevStart;
+      });
+      this.setData({ undo: null });
+      wx.showToast({ title: state === "ok" ? "已撤销" : "这条已变化，未撤销", icon: "none" });
+      this.onShow();
+    } catch (e) { wx.showToast({ title: "撤销失败，请重试", icon: "none" }); }
+    finally { this.undoing = false; }
+  },
+  dismissUndo() { this.setData({ undo: null }); },
   openVaccine(e) {
     wx.navigateTo({url:'/pages/vaccine/vaccine?day='+e.currentTarget.dataset.day})
   },
@@ -192,9 +226,11 @@ Page({
     this.feedSaving = true;
     const day = this.data.pendingFeedDay || this.data.selectedDay || S.todayStr(), ml = this.data.pendingFeed; // 失败切日重试仍写原始日
     const ts = day === S.todayStr() ? Date.now() : new Date(day + "T12:00:00").getTime();
-    try { S.commitLatest(db => { db.records.push({ id: S.uid(), type: "feed", ts, kind: "奶粉", ml, minutes: 0, food: "", note: "" }); }); }
+    const rec = { id: S.uid(), type: "feed", ts, kind: "奶粉", ml, minutes: 0, food: "", note: "" };
+    try { S.commitLatest(db => { db.records.push(rec); db.lastFeedMl = ml; }); }
     catch (e) { this.feedSaving = false; wx.showToast({ title: "保存失败，选择已保留，请重试", icon: "none" }); return; }
-    this.feedSaving = false; this.setData({ pendingFeed: 0, customFeed: "", pendingFeedDay: "" });
+    this.feedSaving = false; this.setData({ pendingFeed: 0, customFeed: "", pendingFeedDay: "",
+      undo: { kind: "record", id: rec.id, fingerprint: S.stableStringify(rec), label: "喂奶 " + ml + " ml" } });
     wx.showToast({ title: "已记 " + ml + " ml", icon: "none" }); this.onShow();
   },
   editPresets() { this.setData({ editingPresets: !this.data.editingPresets, presetText: this.data.feedPresets.join(",") }); },
@@ -214,10 +250,165 @@ Page({
     this.diaperSaving = true;
     const day = this.data.pendingDiaperDay || this.data.selectedDay || S.todayStr(), kind = this.data.pendingDiaper;
     const ts = day === S.todayStr() ? Date.now() : new Date(day + "T12:00:00").getTime();
-    try { S.commitLatest(db => { db.records.push({ id: S.uid(), type: "diaper", ts, kind, note: "" }); }); }
+    const rec = { id: S.uid(), type: "diaper", ts, kind: X.normalizeDiaperKind(kind), note: "" };
+    try { S.commitLatest(db => { db.records.push(rec); }); }
     catch (e) { this.diaperSaving = false; wx.showToast({ title: "保存失败，选择已保留，请重试", icon: "none" }); return; }
-    this.diaperSaving = false; this.setData({ pendingDiaper: "", pendingDiaperDay: "" });
+    this.diaperSaving = false; this.setData({ pendingDiaper: "", pendingDiaperDay: "",
+      undo: { kind: "record", id: rec.id, fingerprint: S.stableStringify(rec), label: "尿布 · " + rec.kind } });
     wx.showToast({ title: "已记尿布 · " + kind, icon: "none" }); this.onShow();
+  },
+
+  // R-045 分类详情：汇总三列点开，自定义跨天起止，只统计交集。
+  openDetail(e) {
+    const type = e.currentTarget.dataset.type;
+    const day = this.data.selectedDay || S.todayStr();
+    const detail = { type, title: type === "feed" ? "喂奶详情" : type === "diaper" ? "尿布详情" : "睡眠详情",
+      fromDate: day, fromTime: "00:00", toDate: day, toTime: "23:59", rows: [], stats: null, error: "" };
+    this.setData({ detail }); this.refreshDetail();
+  },
+  closeDetail() { this.setData({ detail: null }); },
+  detailInput(e) { const d = { ...this.data.detail, [e.currentTarget.dataset.k]: e.detail.value };
+    this.setData({ detail: d }); this.refreshDetail(); },
+  refreshDetail() {
+    const d = this.data.detail; if (!d) return;
+    const from = X.parseDateTime(d.fromDate, d.fromTime);
+    let to = X.parseDateTime(d.toDate, d.toTime);
+    if (!isFinite(from) || !isFinite(to) || to < from) {
+      this.setData({ detail: { ...d, rows: [], stats: null, error: "起止时间不对，结束要晚于开始" } }); return;
+    }
+    to += 6e4; // 结束分钟含整分钟
+    const out = X.categoryDetail(S.load().records, d.type, from, to);
+    const rows = out.rows.map(r => ({ ...r,
+      dayText: S.fmtDay(r.ts), timeText: S.fmtTime(r.ts),
+      title: d.type === "feed" ? (r.kind === "母乳" ? "母乳 " + r.minutes + " 分钟"
+          : r.kind === "辅食" ? "辅食 " + r.food : r.mlMissing ? "奶粉 · 奶量未记录" : "奶粉 " + r.ml + " ml")
+        : d.type === "diaper" ? "尿布 · " + r.kind
+        : S.fmtTime(r.startTs) + "–" + S.fmtTime(r.endTs) + " · 睡了 " + S.fmtDuration(r.durationMin) +
+          (r.clippedMin !== r.durationMin ? "（本段 " + S.fmtDuration(r.clippedMin) + "）" : ""),
+      sub: d.type === "feed" && r.intervalMin !== null ? "距上次 " + S.fmtDuration(r.intervalMin)
+        : d.type === "sleep" && r.awakeBeforeMin !== null ? "睡前清醒 " + S.fmtDuration(r.awakeBeforeMin) : "" }));
+    this.setData({ detail: { ...d, rows, stats: out.stats, error: "" } });
+  },
+  editDetail(e) { const { id } = e.currentTarget.dataset;
+    wx.navigateTo({ url: "/pages/record/record?type=" + this.data.detail.type + "&id=" + encodeURIComponent(id) }); },
+  delDetail(e) { this.del(e); setTimeout(() => this.refreshDetail(), 0); },
+  // R-045 补录弹窗：喂奶/尿布/睡眠切换，保存与保存并继续，失败保留输入。
+  openLate(e) {
+    const tab = (e && e.currentTarget && e.currentTarget.dataset.tab) || "feed";
+    const db = S.load(), day = this.data.selectedDay || S.todayStr();
+    const now = new Date();
+    const lastMl = X.lastValidMl(db.records, db);
+    const options = X.milkOptions(db, I.feedPresets(db));
+    this.setData({ late: { tab, date: day, time: day === S.todayStr() ? S.fmtTime(now.getTime()) : "12:00",
+      feedKind: "奶粉", ml: lastMl || 120, mlOptions: options, mlIndex: Math.max(0, options.indexOf(lastMl || 120)),
+      customMl: "", mlMissing: false, minutes: "", food: "", diaperKind: "尿",
+      startDate: day, startTime: "12:00", endDate: day, endTime: "13:00", note: "", error: "", savedMsg: "" } });
+  },
+  closeLate() { this.setData({ late: null }); },
+  lateTab(e) { this.setData({ late: { ...this.data.late, tab: e.currentTarget.dataset.tab, error: "" } }); },
+  lateInput(e) { this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.detail.value, error: "" } }); },
+  lateSeg(e) { this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.currentTarget.dataset.v, error: "" } }); },
+  lateMlPick(e) { const i = +e.detail.value, late = this.data.late;
+    this.setData({ late: { ...late, mlIndex: i, ml: late.mlOptions[i], customMl: "", mlMissing: false, error: "" } }); },
+  lateCustomMl(e) { this.setData({ late: { ...this.data.late, customMl: e.detail.value, mlMissing: false, error: "" } }); },
+  lateMissing() { this.setData({ late: { ...this.data.late, mlMissing: !this.data.late.mlMissing, error: "" } }); },
+  saveLate(e) {
+    const keep = !!(e && e.currentTarget && e.currentTarget.dataset.keep);
+    if (this.lateSaving || !this.data.late) return;
+    const late = this.data.late;
+    let input;
+    if (late.tab === "sleep") input = { type: "sleep",
+      startTs: X.parseDateTime(late.startDate, late.startTime), endTs: X.parseDateTime(late.endDate, late.endTime), note: late.note };
+    else if (late.tab === "diaper") input = { type: "diaper", ts: X.parseDateTime(late.date, late.time), kind: late.diaperKind, note: late.note };
+    else input = { type: "feed", ts: X.parseDateTime(late.date, late.time), kind: late.feedKind,
+      ml: late.customMl ? Number(late.customMl) : late.ml, mlMissing: late.mlMissing,
+      minutes: Number(late.minutes), food: late.food, note: late.note };
+    const first = X.validateCareEntry(input, S.load().records, Date.now());
+    if (!first.ok) { this.setData({ late: { ...late, error: first.error, savedMsg: "" } }); return; }
+    this.lateSaving = true;
+    const rec = { id: S.uid(), ...first.record };
+    try {
+      let err = "";
+      S.commitLatest(db => {
+        const again = X.validateCareEntry(input, db.records, Date.now()); // 最新库复验重复/重叠
+        if (!again.ok) { err = again.error; return false; }
+        db.records.push(rec);
+        if (rec.type === "feed" && rec.kind === "奶粉" && !rec.mlMissing) db.lastFeedMl = rec.ml;
+      });
+      if (err) { this.setData({ late: { ...late, error: err, savedMsg: "" } }); return; }
+    } catch (err2) {
+      this.setData({ late: { ...late, error: "保存失败，输入已保留，请重试", savedMsg: "" } }); return;
+    } finally { this.lateSaving = false; }
+    const undo = { kind: "record", id: rec.id, fingerprint: S.stableStringify(rec), label: "补录" };
+    if (keep) {
+      // 保存并继续：保留类型/方式/奶量与日期，提示核对下一条时间（重复会被拦截）
+      this.setData({ undo, late: { ...late, error: "", savedMsg: "已保存，请核对下一条时间再保存" } });
+      wx.showToast({ title: "已保存，请核对下一条时间", icon: "none" });
+    } else {
+      this.setData({ late: null, undo });
+      wx.showToast({ title: "已保存补录", icon: "none" });
+    }
+    this.onShow();
+    if (keep) this.setData({ undo, late: { ...late, error: "", savedMsg: "已保存，请核对下一条时间再保存" } });
+  },
+  // R-045 手动批量补录（非截图识别）：预览勾选、跨日追加、逐行错误、去重、防重复导入。
+  openBatch() {
+    this.setData({ batch: { date: this.data.selectedDay || S.todayStr(), times: "", mls: "",
+      applyMls: "", rows: [], error: "", msg: "" } });
+  },
+  closeBatch() { this.setData({ batch: null }); },
+  batchInput(e) { this.setData({ batch: { ...this.data.batch, [e.currentTarget.dataset.k]: e.detail.value, error: "" } }); },
+  batchPreview(append) {
+    const b = this.data.batch;
+    const built = X.buildBatchRows(b.date, b.times, b.mls, (b.rows || []).length)
+      .map(r => ({ ...r, key: S.uid() }));
+    const rows = append ? (b.rows || []).concat(built) : built;
+    const checked = X.validateBatchRows(rows, S.load().records, Date.now());
+    this.setData({ batch: { ...b, rows: checked, error: "", msg: append ? "已追加，可继续换日期添加" : "" } });
+  },
+  batchAppend() { this.batchPreview(true); },
+  batchToggle(e) { const key = e.currentTarget.dataset.key;
+    const rows = this.data.batch.rows.map(r => r.key === key ? { ...r, checked: !r.checked } : r);
+    this.setData({ batch: { ...this.data.batch, rows: X.validateBatchRows(rows, S.load().records, Date.now()) } }); },
+  batchRemove(e) { const key = e.currentTarget.dataset.key;
+    this.setData({ batch: { ...this.data.batch, rows: this.data.batch.rows.filter(r => r.key !== key) } }); },
+  batchApplyMilk() {
+    const b = this.data.batch;
+    const out = X.applyMilkToChecked(b.rows, b.applyMls);
+    this.setData({ batch: { ...b, rows: X.validateBatchRows(out.rows, S.load().records, Date.now()),
+      error: out.ok ? "" : out.error } });
+  },
+  confirmBatch() {
+    if (this.batchSaving || !this.data.batch) return;
+    const b = this.data.batch;
+    let rows = X.validateBatchRows(b.rows, S.load().records, Date.now());
+    const todo = rows.filter(r => r.status === "待导入");
+    if (!todo.length) { this.setData({ batch: { ...b, rows, error: "没有可导入的行，先修正标红行" } }); return; }
+    this.batchSaving = true;
+    let done = 0, failed = false;
+    try {
+      for (const row of todo) {
+        const rec = { id: S.uid(), type: "feed", ts: row.ts, kind: "奶粉", ml: row.ml,
+          minutes: 0, food: "", note: "手动批量补录", batchKey: X.batchKey(row) };
+        let skipped = false;
+        S.commitLatest(db => {
+          if (db.records.some(r => r.batchKey === rec.batchKey)) { skipped = true; return false; }
+          const again = X.validateBatchRows([row], db.records, Date.now())[0];
+          if (again.status !== "待导入") { skipped = true; return false; }
+          db.records.push(rec); db.lastFeedMl = row.ml;
+        });
+        if (!skipped) done++;
+        rows = rows.map(r => r.key === row.key ? { ...r, status: "已导入", error: "" } : r);
+      }
+    } catch (e) { failed = true; }
+    finally { this.batchSaving = false; }
+    rows = X.validateBatchRows(rows, S.load().records, Date.now());
+    this.setData({ batch: { ...b, rows, error: failed ? "中途保存失败，已导入的不会重复，修正后重试剩余行" : "",
+      msg: failed ? "" : "已导入 " + done + " 条" } });
+    wx.showToast({ title: failed ? "部分失败，可重试" : "已导入 " + done + " 条", icon: "none" });
+    this.onShow();
+    this.setData({ batch: { ...b, rows, error: failed ? "中途保存失败，已导入的不会重复，修正后重试剩余行" : "",
+      msg: failed ? "" : "已导入 " + done + " 条" } });
   },
   goModule(e) { wx.navigateTo({ url: e.currentTarget.dataset.url }); },
   goSettings() { wx.navigateTo({ url: "/pages/settings/settings" }); },

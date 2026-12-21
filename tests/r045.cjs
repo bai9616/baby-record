@@ -1,0 +1,157 @@
+// R-045 专项（虚构隔离样本）：记录校验/奶量/分类详情/批量/成长/页面撤销与补录。
+const assert = require("assert");
+const fs = require("fs"), path = require("path");
+const X = require("../miniprogram/utils/r045.js");
+const I = require("../miniprogram/utils/insights.js");
+const ts = s => new Date(s).getTime();
+const NOW = ts("2026-12-21T12:00:00");
+
+// A4 奶量：常用优先、10–300 档位、自定义 125、未记录、记忆
+const db0 = { records: [{ id: "a", type: "feed", ts: ts("2026-12-20T08:00:00"), kind: "奶粉", ml: 125 }] };
+assert.strictEqual(X.lastValidMl(db0.records, db0), 125);
+const opts = X.milkOptions(db0, [60, 90, 120, 150]);
+assert.deepStrictEqual(opts.slice(0, 5), [125, 60, 90, 120, 150]);
+assert.ok(opts.includes(10) && opts.includes(300) && opts.includes(130));
+assert.strictEqual(new Set(opts).size, opts.length);
+assert.strictEqual(X.validateCareEntry({ type: "feed", ts: NOW - 6e4, kind: "奶粉", mlMissing: true }, [], NOW).record.mlMissing, true);
+assert.strictEqual(X.validateCareEntry({ type: "feed", ts: NOW - 6e4, kind: "奶粉", ml: 125 }, [], NOW).record.ml, 125);
+assert.ok(!X.validateCareEntry({ type: "feed", ts: NOW + 6e4, kind: "奶粉", ml: 120 }, [], NOW).ok, "未来拦截");
+assert.ok(!X.validateCareEntry({ type: "feed", ts: NOW - 6e4, kind: "奶粉", ml: 0 }, [], NOW).ok);
+assert.ok(X.validateCareEntry({ type: "feed", ts: NOW - 6e4, kind: "母乳", minutes: 15 }, [], NOW).ok);
+assert.ok(!X.validateCareEntry({ type: "feed", ts: NOW - 6e4, kind: "辅食", food: " " }, [], NOW).ok);
+
+// A3 重复/睡眠倒序重叠/尿布混合别名
+const recs = [
+  { id: "f1", type: "feed", ts: ts("2026-12-20T08:00:00"), kind: "奶粉", ml: 120 },
+  { id: "f2", type: "feed", ts: ts("2026-12-20T11:00:00"), kind: "奶粉", mlMissing: true, ml: 0 },
+  { id: "f3", type: "feed", ts: ts("2026-12-20T12:00:00"), kind: "辅食", food: "米粉", ml: 999 },
+  { id: "d1", type: "diaper", ts: ts("2026-12-20T09:00:00"), kind: "尿+便" },
+  { id: "s1", type: "sleep", ts: ts("2026-12-19T23:30:00"), startTs: ts("2026-12-19T23:30:00"), endTs: ts("2026-12-20T01:30:00"), minutes: 120 },
+  { id: "s2", type: "sleep", ts: ts("2026-12-20T13:00:00"), startTs: ts("2026-12-20T13:00:00"), endTs: ts("2026-12-20T14:00:00"), minutes: 60 }
+];
+assert.ok(!X.validateCareEntry({ type: "feed", ts: recs[0].ts, kind: "奶粉", ml: 120 }, recs, NOW).ok, "重复拦截");
+assert.ok(X.validateCareEntry({ type: "feed", ts: recs[0].ts, kind: "奶粉", ml: 120 }, recs, NOW, "f1").ok, "编辑自身不算重复");
+assert.ok(!X.validateCareEntry({ type: "sleep", startTs: NOW - 36e5, endTs: NOW - 72e5 }, recs, NOW).ok, "倒序拦截");
+assert.ok(!X.validateCareEntry({ type: "sleep", startTs: ts("2026-12-20T13:30:00"), endTs: ts("2026-12-20T14:30:00") }, recs, NOW).ok, "重叠拦截");
+assert.strictEqual(X.validateCareEntry({ type: "diaper", ts: NOW - 6e4, kind: "尿+便" }, [], NOW).record.kind, "混合");
+assert.ok(!X.parseDateTime("2026-02-31", "10:00"), "非法日期拦截");
+
+// A5 分类详情：交集、间隔、缺奶量、混合一次、睡眠裁剪+睡前清醒
+let det = X.categoryDetail(recs, "feed", ts("2026-12-20T00:00:00"), ts("2026-12-21T00:00:00"));
+assert.strictEqual(det.stats.count, 2); assert.strictEqual(det.stats.ml, 120); assert.strictEqual(det.stats.missingMl, 1);
+assert.strictEqual(det.rows.find(r => r.id === "f2").intervalMin, 180);
+det = X.categoryDetail(recs, "diaper", ts("2026-12-20T00:00:00"), ts("2026-12-21T00:00:00"));
+assert.strictEqual(det.stats.count, 1); assert.strictEqual(det.stats.mixed, 1);
+det = X.categoryDetail(recs, "sleep", ts("2026-12-20T00:00:00"), ts("2026-12-21T00:00:00"));
+assert.strictEqual(det.stats.sleepMin, 90 + 60, "跨界裁剪");
+assert.strictEqual(det.rows.find(r => r.id === "s2").awakeBeforeMin, 690);
+const sum = I.daySummary(recs, "2026-12-20", NOW);
+assert.strictEqual(sum.feedCount, 2); assert.strictEqual(sum.feedMl, 120); assert.strictEqual(sum.missingMl, 1);
+assert.strictEqual(sum.diaperCounts["混合"], 1);
+
+// A6 批量：统一/逐条、勾选顺序批改、数量不符、逐行错、双去重、跨月年
+let rows = X.buildBatchRows("2026-12-20", "09:40,12:30\n15:10", "120");
+assert.deepStrictEqual(rows.map(r => r.ml), [120, 120, 120]);
+rows = X.buildBatchRows("2026-12-31", "23:50", "90,100");
+assert.ok(rows[0].error.includes("不一致"));
+rows = X.buildBatchRows("2026-12-20", "09:40 12:30 15:10", "120,90,125");
+assert.deepStrictEqual(rows.map(r => r.ml), [120, 90, 125]);
+rows[1].checked = false;
+let applied = X.applyMilkToChecked(rows, "100,110");
+assert.ok(applied.ok); assert.deepStrictEqual(applied.rows.map(r => r.ml), [100, 90, 110], "按勾选顺序");
+applied = X.applyMilkToChecked(rows, "100,110,120");
+assert.ok(!applied.ok && applied.rows[0].error, "数量不符逐行提示");
+rows = X.buildBatchRows("2026-12-20", "08:00,08:00,25:00", "120");
+rows = X.validateBatchRows(rows, recs, NOW);
+assert.strictEqual(rows[0].status, "重复", "与库内去重");
+assert.strictEqual(rows[1].status, "重复", "批内去重");
+assert.ok(rows[2].error, "非法时间逐行错");
+const imported = [{ id: "x", type: "feed", ts: ts("2026-12-20T16:00:00"), kind: "奶粉", ml: 120, batchKey: X.batchKey({ ts: ts("2026-12-20T16:00:00"), ml: 120 }) }];
+rows = X.validateBatchRows(X.buildBatchRows("2026-12-20", "16:00", "120"), imported, NOW);
+assert.strictEqual(rows[0].status, "已导入", "防重复导入/重试跳过");
+
+// B 成长校验：禁空、测量范围、体检独立、纯照片日记
+assert.ok(!X.validateGrowthEntry("diary", { ts: NOW, text: "", photoCount: 0 }, NOW).ok);
+assert.ok(X.validateGrowthEntry("diary", { ts: NOW, text: "", photoCount: 2 }, NOW).ok);
+assert.ok(!X.validateGrowthEntry("growth", { ts: NOW, height: -1 }, NOW).ok);
+assert.ok(X.validateGrowthEntry("growth", { ts: NOW, weight: 7.2 }, NOW).ok);
+assert.strictEqual(X.validateGrowthEntry("exam", { ts: NOW, text: "", photoCount: 1 }, NOW).record.type, "exam");
+assert.ok(!X.validateGrowthEntry("milestone", { ts: NOW, text: "" }, NOW).ok);
+
+// 页面冒烟：快捷撤销只删目标、补录保存并继续、批量中途失败重试不重不漏
+let storage = { "baby-record-v1": { baby: { name: "虚构", birth: "2026-10-12" }, stage: "born", records: [] } };
+let failSave = false, toasts = [];
+global.wx = { getStorageSync: k => storage[k] && JSON.parse(JSON.stringify(storage[k])),
+  setStorageSync: (k, v) => { if (failSave) throw new Error("disk full"); storage[k] = JSON.parse(JSON.stringify(v)); },
+  removeStorageSync: k => delete storage[k],
+  getFileSystemManager: () => ({ mkdirSync() {}, unlink(o) { o.success(); }, access(o) { o.success(); },
+    copyFile(o) { o.success(); } }),
+  env: { USER_DATA_PATH: "/mock" }, showToast: o => toasts.push(o.title), showModal: o => o.success({ confirm: true }),
+  navigateTo() {}, navigateBack() {}, setNavigationBarTitle() {}, pageScrollTo() {}, previewImage() {},
+  hideTabBar() {}, showTabBar() {}, hideShareMenu() {}, hideLoading() {}, showLoading() {} };
+let pageDef = null; global.Page = d => { pageDef = d; }; global.getApp = () => ({});
+function loadPage(p) { delete require.cache[require.resolve(p)]; require(p);
+  return Object.assign({}, pageDef, { data: JSON.parse(JSON.stringify(pageDef.data)),
+    setData(patch, cb) { Object.assign(this.data, patch); if (cb) cb(); } }); }
+const tl = loadPage("../miniprogram/pages/timeline/timeline.js");
+tl.onShow();
+tl.chooseFeed({ currentTarget: { dataset: { ml: 120 } } }); tl.confirmFeed();
+assert.strictEqual(storage["baby-record-v1"].records.length, 1);
+assert.strictEqual(storage["baby-record-v1"].lastFeedMl, 120, "成功才记忆奶量");
+tl.chooseDiaper({ currentTarget: { dataset: { kind: "尿" } } }); tl.confirmDiaper();
+assert.strictEqual(storage["baby-record-v1"].records.length, 2);
+tl.undoLast(); // 只撤销尿布，喂奶保留
+assert.strictEqual(storage["baby-record-v1"].records.length, 1);
+assert.strictEqual(storage["baby-record-v1"].records[0].type, "feed");
+// 补录弹窗：保存并继续保留输入，重复拦截，失败不覆盖奶量记忆
+tl.openLate({ currentTarget: { dataset: { tab: "feed" } } });
+tl.setData({ late: { ...tl.data.late, date: "2026-12-20", time: "09:40", ml: 125, customMl: "" } });
+tl.saveLate({ currentTarget: { dataset: { keep: 1 } } });
+assert.ok(tl.data.late && tl.data.late.savedMsg.includes("核对下一条"));
+assert.strictEqual(storage["baby-record-v1"].lastFeedMl, 125);
+tl.saveLate({ currentTarget: { dataset: { keep: 1 } } }); // 同时间同奶量重复
+assert.ok(tl.data.late.error.includes("相同"));
+assert.strictEqual(storage["baby-record-v1"].records.filter(r => r.ml === 125).length, 1);
+failSave = true;
+tl.setData({ late: { ...tl.data.late, time: "10:40", ml: 90 } });
+tl.saveLate({ currentTarget: { dataset: {} } });
+assert.ok(tl.data.late.error.includes("保存失败"), "失败保留输入");
+failSave = false;
+assert.strictEqual(storage["baby-record-v1"].lastFeedMl, 125, "失败不覆盖奶量记忆");
+// 批量：预览→确认→重复确认不重复；中途失败后重试不重不漏
+tl.openBatch();
+tl.setData({ batch: { ...tl.data.batch, date: "2026-12-19", times: "08:00,11:00", mls: "90,100" } });
+tl.batchPreview(false); tl.confirmBatch();
+const batchCount = () => storage["baby-record-v1"].records.filter(r => r.batchKey).length;
+assert.strictEqual(batchCount(), 2);
+tl.confirmBatch(); assert.strictEqual(batchCount(), 2, "防重复导入");
+tl.openBatch();
+tl.setData({ batch: { ...tl.data.batch, date: "2026-12-18", times: "08:00,11:00", mls: "80" } });
+tl.batchPreview(false);
+let saves = 0; const origSet = global.wx.setStorageSync;
+global.wx.setStorageSync = (k, v) => { if (++saves === 2) throw new Error("mid fail"); origSet(k, v); };
+tl.confirmBatch();
+global.wx.setStorageSync = origSet;
+assert.strictEqual(batchCount(), 3, "中途失败已写一条保留");
+tl.confirmBatch();
+assert.strictEqual(batchCount(), 4, "重试补齐且不重复");
+// 时光成长：草稿保护、体检私密、家人过滤
+const jn = loadPage("../miniprogram/pages/journey/journey.js");
+jn.onShow();
+jn.openGrowth({ currentTarget: { dataset: { kind: "exam" } } });
+jn.growthInput({ currentTarget: { dataset: { k: "text" } }, detail: { value: "满月体检正常" } });
+jn.closeGrowth();
+assert.ok(storage["baby-record-r045-draft"], "关闭保留草稿");
+jn.resumeDraft(); assert.strictEqual(jn.data.growthSheet.text, "满月体检正常");
+return jn.saveGrowth().then(() => {
+  const exam = storage["baby-record-v1"].records.find(r => r.type === "exam");
+  assert.ok(exam && exam.family !== true, "体检默认私密");
+  assert.ok(!storage["baby-record-r045-draft"], "保存后清草稿");
+  jn.setData({ family: true }); jn.draw();
+  assert.ok(!jn.data.growthList.some(r => r.id === exam.id), "私密体检不进共享");
+  // 静态：入口顺序与排除项
+  const wxml = fs.readFileSync(path.join(__dirname, "../miniprogram/pages/timeline/timeline.wxml"), "utf8");
+  assert.ok(wxml.indexOf("今日汇总") < wxml.indexOf("快速喂奶") && wxml.indexOf("快速喂奶") < wxml.indexOf("手动批量补录"));
+  assert.ok(!/截图识别|OCR|模拟数据|重置体验/.test(wxml), "不带 OCR/模拟/重置");
+  console.log("r045 ok: 记录/补录/批量/成长/撤销专项通过");
+}).catch(e => { console.error(e); process.exit(1); });

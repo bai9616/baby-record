@@ -19,8 +19,12 @@
         <input class="field" type="number" placeholder="15" bindinput="onInput" data-k="minutes" value="{{minutes}}" />
       </block>
       <block wx:elif="{{feedKind === '奶粉'}}">
-        <view class="field-label">奶量（ml）</view>
-        <input class="field" type="number" placeholder="120" bindinput="onInput" data-k="ml" value="{{ml}}" />
+        <view class="field-label">奶量（常用优先，10–300 ml 每 10 ml 一档）</view>
+        <picker mode="selector" range="{{mlOptions}}" value="{{mlIndex}}" bindchange="mlPick">
+          <view class="field">{{mlMissing ? '奶量未记录' : ml + ' ml'}} ›</view>
+        </picker>
+        <input class="field" type="number" placeholder="自定义奶量，如 125" bindinput="mlCustom" value="{{customMl}}" style="margin-top:14rpx;" />
+        <view class="hint" style="margin-top:10rpx;">不知道喝了多少时<text style="color:#A44230;font-weight:600;" bindtap="mlMissingToggle">{{mlMissing ? '取消未记录' : '选奶量未记录'}}</text>，不按 0 计算。</view>
       </block>
       <block wx:else>
         <view class="field-label">吃了什么</view>
@@ -53,17 +57,17 @@
     <block wx:if="{{type === 'diaper'}}">
       <view class="field-label">情况</view>
       <view class="seg">
-        <view class="seg-btn {{diaperKind === '尿' ? 'on' : ''}}" bindtap="setSeg" data-k="diaperKind" data-v="尿">尿</view>
-        <view class="seg-btn {{diaperKind === '便' ? 'on' : ''}}" bindtap="setSeg" data-k="diaperKind" data-v="便">便</view>
-        <view class="seg-btn {{diaperKind === '尿+便' ? 'on' : ''}}" bindtap="setSeg" data-k="diaperKind" data-v="尿+便">尿+便</view>
+        <view class="seg-btn {{diaperKind === '尿' ? 'on' : ''}}" bindtap="setSeg" data-k="diaperKind" data-v="尿">尿湿</view>
+        <view class="seg-btn {{diaperKind === '便' ? 'on' : ''}}" bindtap="setSeg" data-k="diaperKind" data-v="便">便便</view>
+        <view class="seg-btn {{diaperKind === '混合' || diaperKind === '尿+便' ? 'on' : ''}}" bindtap="setSeg" data-k="diaperKind" data-v="尿+便">混合</view>
       </view>
     </block>
 
     <block wx:if="{{type === 'growth'}}">
       <view class="field-label">身高（cm）</view>
-      <input class="field" type="digit" placeholder="65.0" bindinput="onInput" data-k="height" />
+      <input class="field" type="digit" placeholder="65.0" bindinput="onInput" data-k="height" value="{{height}}" />
       <view class="field-label">体重（kg）</view>
-      <input class="field" type="digit" placeholder="7.20" bindinput="onInput" data-k="weight" />
+      <input class="field" type="digit" placeholder="7.20" bindinput="onInput" data-k="weight" value="{{weight}}" />
     </block>
 
     <block wx:if="{{type === 'period'}}">
@@ -79,7 +83,7 @@
 
     <block wx:if="{{type === 'note'}}">
       <view class="field-label">记下这一刻</view>
-      <textarea class="field" placeholder="比如：第一次自己翻身了" bindinput="onInput" data-k="text" />
+      <textarea class="field" placeholder="比如：第一次自己翻身了" bindinput="onInput" data-k="text" value="{{text}}" />
       <view class="field-label">附一张照片（可选）</view>
       <view class="row-btn" bindtap="choosePhoto">{{tempPhoto ? '换一张照片' : '📷 选照片'}}</view>
       <image wx:if="{{tempPhoto}}" src="{{tempPhoto}}" mode="widthFix" style="width:100%;border-radius:24rpx;" />

@@ -73,3 +73,14 @@
 .fill-sleep{background:#8679CC}
 .week-value{width:49%;text-align:right;overflow-wrap:anywhere;font-weight:600}
 .week-value .hint{font-weight:400;font-size:23rpx}
+
+/* R-045 弹窗/撤销/批量：小屏可滚动，键盘遮挡时内容可滑，按钮不截字 */
+.shade{align-items:flex-end}
+.sheet{width:100%;max-height:88vh;margin:0;border-radius:36rpx 36rpx 0 0;box-sizing:border-box;padding:28rpx 30rpx calc(28rpx + env(safe-area-inset-bottom))}
+.range-row{display:flex;gap:14rpx;margin-top:14rpx}
+.range-row picker{flex:1;min-width:0}
+.err{color:#B3261E;font-size:26rpx;line-height:1.6;margin-top:14rpx;overflow-wrap:anywhere}
+.okmsg{color:#146750;font-size:26rpx;line-height:1.6;margin-top:14rpx}
+.plain-btn{background:#FFE7DC;color:#A44230;font-weight:700;text-align:center;border-radius:24rpx;padding:20rpx 30rpx}
+.undo-bar{display:flex;align-items:center;justify-content:space-between;gap:16rpx}
+.field.area{min-height:120rpx;line-height:1.6}
