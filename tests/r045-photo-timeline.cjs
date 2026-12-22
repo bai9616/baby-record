@@ -284,7 +284,11 @@ async function main() {
   assert.ok(jp.data.cards.some(c => c.date === "2026-10-12" && c.pics.some(p => p.id === "bp")),
     "跨阶段：父日记不在本站列表时照片进本站卡片");
   jp.data.stop = 3; jp.draw();
-  assert.equal(countPhoto(jp, "bp"), 1, "跨阶段照片不重复");
+  assert.ok(jp.data.cards.some(c => c.date === "2026-10-12" && c.pics.some(p => p.id === "bp")),
+    "跨阶段照片在拍摄日（出生日）卡片展示（婴儿期范围含出生日）");
+  assert.ok(!jp.data.growthList.some(r => (r.photos || []).some(p => p.id === "bp")),
+    "跨阶段照片不挂婴儿期父日记缩略图（二次复审 P1 归属口径）");
+  assert.equal(countPhoto(jp, "bp"), 1, "跨阶段照片恰好一次");
   // 仅日记日期：卡片可达、选日详情与成长列表一致
   store = baseStore(copy(db6.records));
   jp = freshJourney();
@@ -349,6 +353,65 @@ async function main() {
   assert.ok(/class="tl" wx:if="\{\{!selectedDay\}\}"/.test(wxml) || /wx:if="\{\{!selectedDay\}\}"[^>]*class="tl"/.test(wxml),
     "WXML 全部卡片选日时不渲染");
   assert.ok(/class="plain more" wx:if="\{\{more && !selectedDay\}\}"/.test(wxml), "WXML 分页按钮选日时不渲染");
+  // ---- 二次复审新增 P1（7b928cf 退回）：跨日子照片归属不随翻页改变 ----
+  // Codex 探针原样：11月1日10时起每小时一条共61条授权日记，最早 n0 关联
+  // 已授权照片，photoDate 与 ts 均为 11月4日10时。
+  const recs61 = [];
+  for (let i = 0; i < 61; i++) {
+    recs61.push({ id: "n" + i, type: "note", ts: ts("2026-11-01", "10:00") + i * 3600000,
+      text: "日记" + i, family: true });
+  }
+  recs61.push({ id: "xp61", type: "photo", parentId: "n0", ts: ts("2026-11-04", "10:00"),
+    photoDate: "2026-11-04", photoTime: "10:00", photoPath: "/x/xp61.jpg", family: true });
+  recs61.push({ id: "xp61Priv", type: "photo", parentId: "n0", ts: ts("2026-11-04", "11:00"),
+    photoDate: "2026-11-04", photoTime: "11:00", photoPath: "/x/xp61Priv.jpg", family: false });
+  const photoDayOf = (jp2, id) => {
+    const card = jp2.data.cards.find(c => c.pics.some(p => p.id === id));
+    if (card) return card.date;
+    if (((jp2.data.selDetail || {}).pics || []).some(p => p.id === id)) return jp2.data.selectedDay;
+    const owner = jp2.data.growthList.find(r => (r.photos || []).some(p => p.id === id));
+    return owner ? owner.day : null;
+  };
+  for (const fam of [false, true]) {
+    store = baseStore(copy(recs61));
+    jp = freshJourney();
+    jp.data.family = fam; jp.data.stop = 3; jp.data.current = 3; jp.data.selectedDay = "";
+    for (const limit of [30, 60, 90]) {
+      jp.data.limit = limit; jp.draw();
+      assert.equal(photoDayOf(jp, "xp61"), "2026-11-04",
+        (fam ? "家人" : "本人") + " limit=" + limit + " 跨日照片始终在拍摄日卡片（原 limit=90 漂到父日记日）");
+      assert.equal(countPhoto(jp, "xp61"), 1, "跨日照片恰好一次 limit=" + limit);
+      assert.ok(!jp.data.growthList.some(r => (r.photos || []).some(p => p.id === "xp61")),
+        "跨日照片不进父日记缩略图 limit=" + limit);
+      assert.equal(countPhoto(jp, "xp61Priv"), fam ? 0 : 1, "私密跨日照片家人不误放 limit=" + limit);
+      if (!fam) assert.equal(photoDayOf(jp, "xp61Priv"), "2026-11-04", "本人私密跨日照片在拍摄日");
+    }
+  }
+  // 选父日记原日（11-01）：跨日照片不在该日详情/缩略图；选拍摄日（11-04）：在详情一次
+  store = baseStore(copy(recs61));
+  jp = freshJourney();
+  jp.data.family = false; jp.data.stop = 3; jp.data.current = 3; jp.data.limit = 90;
+  jp.data.selectedDay = "2026-11-01"; jp.draw();
+  assert.equal(countPhoto(jp, "xp61"), 0, "选父日记日不带出跨日照片");
+  jp.data.selectedDay = "2026-11-04"; jp.draw();
+  assert.ok(jp.data.selDetail.pics.some(p => p.id === "xp61"), "选拍摄日详情含跨日照片");
+  assert.equal(countPhoto(jp, "xp61"), 1, "选拍摄日恰好一次");
+  // 跨阶段归属：父日记婴儿期、照片出生日——出生站卡片一次，婴儿期不出现（见上 bp）
+  // 改日期后重启：照片改到 11-05，重新挂载页面后归属随新拍摄日、旧日消失、仍一次
+  store = baseStore(copy(recs61));
+  const moved61 = store.records.find(r => r.id === "xp61");
+  moved61.photoDate = "2026-11-05"; moved61.ts = ts("2026-11-05", "10:00");
+  jp = freshJourney(); // 重启重算
+  jp.data.family = false; jp.data.stop = 3; jp.data.current = 3; jp.data.limit = 90; jp.data.selectedDay = "";
+  jp.draw();
+  assert.equal(photoDayOf(jp, "xp61"), "2026-11-05", "改日期重启后按新拍摄日归档");
+  assert.equal(countPhoto(jp, "xp61"), 1, "改日期重启后恰好一次");
+  assert.ok(!jp.data.cards.some(c => c.date === "2026-11-04" && c.pics.some(p => p.id === "xp61")),
+    "改日期后旧拍摄日不再展示");
+  // 模块层：父已展示也不抑制跨日照片；同日仍去重（原断言保留）
+  const g61 = T.dayGroups(baseStore(copy(recs61)), opts({ shownParentIds: ["n0"] }));
+  assert.deepEqual(g61["2026-11-04"].pics.map(p => p.id), ["xp61", "xp61Priv"],
+    "模块层父已展示时跨日照片仍进拍摄日照片墙");
   console.log("r045-photo-timeline ok");
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });

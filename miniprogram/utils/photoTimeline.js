@@ -132,12 +132,13 @@ function sortMilestones(list) {
     (rank[a.kind] - rank[b.kind]) || String(a.key).localeCompare(String(b.key)));
 }
 // 同日统一组装（去重）：
-// - 照片按拍摄时间升序；挂在日记/测量下且该父记录已在成长列表实际展示的照片
-//   不在照片墙重复。去重按实际展示集合判断（opts.shownParentIds 为页面当前
-//   成长列表页的父记录 ID 集）：父记录在分页外/跨阶段/选日外未展示时，子照片
-//   进照片墙保证可达（跨日期改图、跨阶段、仅日记日期均不漏显）；未传该参数时
-//   按父类型及权限判断（兼容旧调用）。家人面父记录未授权时，明确授权的照片
-//   仍展示，私密照片永不误放。
+// - 照片按拍摄时间升序，始终按照片拍摄日归档展示。仅当子照片拍摄日与父记录
+//   同日、且该父记录已在成长列表实际展示时，才不在照片墙重复（只在父项缩略图
+//   出现一次）；跨日子照片永不被父记录抑制、也不挂父项缩略图，归属不随翻页
+//   改变（二次复审 P1）。去重按实际展示集合判断（opts.shownParentIds 为页面
+//   当前成长列表页的父记录 ID 集）：父记录在分页外/跨阶段/选日外未展示时，
+//   同日子照片进照片墙保证可达；未传该参数时按父类型及权限判断（兼容旧调用）。
+//   家人面父记录未授权时，明确授权的照片仍展示，私密照片永不误放。
 // - logs 只放照护记录；日记/测量/体检/里程碑/已接种各有唯一展示位，不进 logs。
 // - 仅日记/测量日期也成组（本人），保证选日与卡片可达；家人面仅授权日记日期
 //   成组，私密日记日期不泄漏存在。家人组不带年龄/阶段推导（可反推生日）。
@@ -152,11 +153,14 @@ function dayGroups(db, opts) {
   const fmtTime = o.fmtTime || (ts => { const t = new Date(ts); return pad(t.getHours()) + ":" + pad(t.getMinutes()); });
   const byId = new Map(records.map(r => [r.id, r]));
   const shownIds = o.shownParentIds == null ? null : new Set(o.shownParentIds);
-  // 父记录在成长列表实际展示（日记非里程碑/测量；家人面须父记录明确授权；
-  // 传了 shownParentIds 时须在当前展示页内）时，其子照片只在缩略图出现一次。
+  const photoDay = r => isDate(r.photoDate) ? r.photoDate : dayOfTs(r.ts);
+  // 父记录与子照片同日、且父记录在成长列表实际展示（日记非里程碑/测量；
+  // 家人面须父记录明确授权；传了 shownParentIds 时须在当前展示页内）时，
+  // 其子照片只在缩略图出现一次。跨日照片不抑制，始终在拍摄日照片墙。
   const parentShown = r => {
     const p = r.parentId && byId.get(r.parentId);
     if (!p) return false;
+    if (photoDay(r) !== dayOfTs(p.ts)) return false;
     const shownKind = p.type === "growth" || (p.type === "note" && !p.milestone);
     if (!shownKind) return false;
     if (family && p.family !== true) return false;
@@ -178,7 +182,7 @@ function dayGroups(db, opts) {
     if (r.photoPath) {
       if (family && r.family !== true) continue; // 严格授权，缺失/字符串不算
       if (parentShown(r)) continue;
-      const day = get(isDate(r.photoDate) ? r.photoDate : dayOfTs(r.ts));
+      const day = get(photoDay(r));
       const pic = { id: r.id, path: r.photoPath, story: r.story || "",
         sortTime: r.photoTime == null ? fmtTime(r.ts) : r.photoTime, ts: r.ts };
       if (!family) Object.assign(pic, { time: pic.sortTime, place: r.place || "", shared: r.family === true });

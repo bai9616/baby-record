@@ -227,7 +227,9 @@ Page({
       .map(r=>({id:r.id,type:r.type,day:R.dayOf(r.ts),time:family?'':S.fmtTime(r.ts),
         title:r.type==='growth'?('📏 '+S.recordTitle(r))
           :'📖 成长日记 · '+(r.text||'照片'),
-        photos:db.records.filter(x=>x.type==='photo'&&x.parentId===r.id&&(!family||x.family===true))
+        // 缩略图仅同日子照片；跨日照片只在拍摄日照片墙展示，归属不随翻页改变
+        photos:db.records.filter(x=>x.type==='photo'&&x.parentId===r.id&&(!family||x.family===true)
+          &&(T.isDate(x.photoDate)?x.photoDate:R.dayOf(x.ts))===R.dayOf(r.ts))
           .map(x=>({id:x.id,path:x.photoPath}))}));
     // R-045-T01 同日统一组装：照片按拍摄时间升序、日记/测量/体检/接种各一处、
     // 里程碑生成展示不写库、家人严格 family===true（逻辑在 photoTimeline 独立模块）。
