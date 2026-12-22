@@ -1,0 +1,27 @@
+const fs=require('fs'),assert=require('node:assert/strict'),path=require('path')
+const app={}
+let page,url
+global.wx={env:{USER_DATA_PATH:'/fake'},getFileSystemManager:()=>({}),navigateTo:o=>url=o.url}
+global.getApp=()=>app
+global.Page=p=>page=p
+const p=path.join(__dirname,'../miniprogram/pages/journey/journey')
+require(p+'.js')
+const xml=fs.readFileSync(p+'.wxml','utf8')
+const menu=xml.split('class="jarGrow">')[1].split('</view>\n    </view>')[0]
+assert.match(menu,/bindtap="add" data-k="vaccine"/)
+assert.doesNotMatch(menu,/data-kind="milestone"/)
+assert.match(xml,/wx:for="{{growthDays}}"/)
+page.setData=d=>Object.assign(page.data,d)
+page.data.selectedDay='2026-12-01'
+page.add({currentTarget:{dataset:{k:'vaccine'}}})
+assert.equal(url,'/pages/vaccine/vaccine?day=2026-12-01')
+const rows=[{day:'2026-12-02',type:'note'},{day:'2026-12-02',type:'growth'},{day:'2026-12-01',type:'exam'}]
+page.data.growthDays=page.groupGrowthDays(rows)
+assert.deepEqual(page.data.growthDays.map(g=>[g.items.length,g.open]),[[2,true],[1,false]])
+page.toggleGrowthDay({currentTarget:{dataset:{day:'2026-12-01'}}})
+assert(page.data.growthDays[1].open)
+assert.deepEqual(page.data.growthDays.flatMap(g=>g.items),rows)
+console.log('journey menu and date grouping OK')
+
+assert.doesNotMatch(xml,/goTodos|todoCount|待办/)
+assert.match(fs.readFileSync(path.join(__dirname,'../miniprogram/pages/timeline/timeline.wxml'),'utf8'),/今日待办/)

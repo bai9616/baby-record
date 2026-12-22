@@ -1,0 +1,48 @@
+<view class="wrap">
+  <view class="card">
+    <view class="card-title">家庭空间 · 联调版</view>
+    <view class="hint">通过微信身份识别成员。仅称呼和主动发布的家庭留言用于协作。本机记录、照片和体检资料不会自动上传。请只用虚构样本测试。</view>
+    <view wx:if="{{error}}" class="hint">{{error}}</view>
+    <view class="row-btn" bindtap="tap" data-action="status">{{busy?'正在连接…':'刷新家庭状态'}}</view>
+  </view>
+  <block wx:if="{{info}}">
+    <view wx:if="{{!info.role}}" class="card">
+      <view class="card-title">家人怎么称呼你？</view>
+      <input class="field" placeholder="例如 妈妈" maxlength="12" value="{{name}}" data-k="name" bindinput="input"/>
+      <view class="primary-btn" bindtap="tap" data-action="create">创建家庭</view>
+      <view class="hint">已有家庭？请向管理员索取一次性邀请码。</view>
+      <input class="field" placeholder="粘贴 32 位邀请码" maxlength="32" data-k="code" value="{{code}}" bindinput="input"/>
+      <view class="row-btn" bindtap="tap" data-action="join">加入家庭</view>
+    </view>
+    <block wx:else>
+      <view class="card">
+        <view class="card-title">{{info.name}} · {{roles[info.role]}}</view>
+        <block wx:if="{{info.role==='admin'}}">
+          <view class="hint">记录者可发留言，观看者只能查看。邀请码 15 分钟有效，仅可用一次，请私下发送。</view>
+          <view class="row-btn" bindtap="tap" data-action="invite" data-role="writer">邀请记录者</view>
+          <view class="row-btn" bindtap="tap" data-action="invite" data-role="viewer">邀请观看者</view>
+          <text wx:if="{{info.code}}" user-select="true" style="word-break:break-all">{{info.code}}</text>
+          <view wx:if="{{info.pending}}" class="row-btn" bindtap="tap" data-action="cancelInvite">作废邀请码</view>
+          <view wx:for="{{info.members}}" wx:key="id" class="member">
+            <text>{{item.name}} · {{roles[item.role]}}</text>
+            <text wx:if="{{item.role!=='admin'}}" data-id="{{item.id}}" data-action="revoke" bindtap="tap">移除</text>
+          </view>
+        </block>
+      </view>
+      <view class="card">
+        <view class="card-title">家庭留言</view>
+        <view class="hint">手动刷新查看新留言，留言不会计入宝宝的统计。</view>
+        <block wx:if="{{info.role!=='viewer'}}">
+          <textarea class="field" maxlength="140" placeholder="写下需要交接的事情" value="{{text}}" data-k="text" bindinput="input"/>
+          <view class="primary-btn" data-action="note" bindtap="tap">发布给家人</view>
+        </block>
+        <view wx:for="{{info.notes}}" wx:key="id" class="note">
+          <view class="hint">{{item.author}} · {{item.time}}</view>
+          <view>{{item.text}}</view>
+          <view wx:if="{{info.role==='admin'}}" class="hint" data-action="withdraw" data-id="{{item.id}}" bindtap="tap">撤下留言</view>
+        </view>
+        <view wx:if="{{!info.notes.length}}" class="hint">还没有家庭留言</view>
+      </view>
+    </block>
+  </block>
+</view>

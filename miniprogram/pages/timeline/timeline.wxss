@@ -84,3 +84,26 @@
 .plain-btn{background:#FFE7DC;color:#A44230;font-weight:700;text-align:center;border-radius:24rpx;padding:20rpx 30rpx}
 .undo-bar{display:flex;align-items:center;justify-content:space-between;gap:16rpx}
 .field.area{min-height:120rpx;line-height:1.6}
+
+.jarTop{margin-bottom:20rpx}.jarTop .hint{padding:6rpx 0}.jarTop .link,.lateBtn{font-size:27rpx}
+.lateBtn{border-radius:40rpx;padding:18rpx 26rpx;background:#FFE7DC;color:#A44230;font-weight:600}
+.wrap .overview,.wrap .fast,.wrap .jarSleep{border:none;border-radius:34rpx;padding:26rpx 28rpx;margin-bottom:20rpx;box-shadow:0 4rpx 18rpx rgba(79,49,29,.045)}
+.overview .metrics{gap:12rpx;align-items:stretch;margin:16rpx 0}
+.overview .metrics>view{display:flex;flex-direction:column;justify-content:center;flex:1;border:0;border-radius:26rpx;padding:20rpx 2rpx;background:#FFE7DC;color:#A44230}
+.overview .metrics>view:nth-child(2),.jarDiaper .seg .seg-btn{background:#E7F5F0;color:#277566}
+.overview .metrics>view:last-child,.moon{background:#F0EFFD;color:#574D9C}
+.metrics .today-lbl,.metrics .unit{color:inherit}.overview .metrics .today-num,.metrics .duration{font-size:32rpx}
+.overview .sleep-line{border:0;padding:0}.recap .hint{font-size:24rpx}
+.fast .seg{margin:18rpx 0 0}.wrap .fast .seg-btn,.moon{border:0;border-radius:26rpx;display:flex;justify-content:center;align-items:center;min-height:90rpx;font-size:31rpx;font-weight:600;box-sizing:border-box}
+.fast .doses .seg-btn{background:#FFE7DC;color:#A44230}
+.wrap .fast .seg .seg-btn.on{box-shadow:inset 0 0 0 4rpx currentColor}
+.moon{margin-top:18rpx}.options .link{padding:16rpx 0 0;font-size:24rpx;color:#795E56}
+.jarFoot,.jarLinks{display:flex;justify-content:space-between;padding:0 16rpx;color:#795E56;font-size:27rpx}
+.jarFoot>view{padding:20rpx 0}.jarFoot>view:first-child{color:#A44230;font-weight:600}
+
+.milkReview{padding:20rpx;margin-top:14rpx;background:#FFF8EF;border-radius:20rpx;font-size:26rpx;line-height:1.7}.milkReview .hint{margin-top:10rpx}
+
+.quickStack{display:flex;flex-direction:column}
+.quickSortable{position:relative;flex:none;min-width:0}
+.quickGrip{display:inline-flex;align-items:center;justify-content:center;width:68rpx;height:76rpx;margin:-14rpx 0 -14rpx -18rpx;vertical-align:middle;color:#99766A;font-size:36rpx;font-weight:400}
+.quickStack .dragActive{z-index:3;box-shadow:0 10rpx 36rpx rgba(100,54,32,.22);outline:3rpx solid #FF9870}

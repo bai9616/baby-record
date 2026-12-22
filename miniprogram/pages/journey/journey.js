@@ -25,7 +25,13 @@ Page({
     if(wx.hideLoading)wx.hideLoading()
   },
   onUnload(){this.invalidateImport()},
+  toggleJar(e){
+    if(this.data.family)return
+    const panel=e.currentTarget.dataset.panel
+    this.setData({jarPanel:this.data.jarPanel===panel?'':panel})
+  },
   onShow(){
+    if(this.data.jarPanel)this.setData({jarPanel:""})
     this.refreshCleanup()
     if(this.data.family&&(this.data.drafts.length||this.data.reports.length))this.invalidateImport()
     if(!this.data.family&&(this.data.drafts.length||this.data.reports.length))return
@@ -47,7 +53,24 @@ Page({
     try{ if(sheet)wx.setStorageSync(DRAFT_KEY,sheet); else wx.removeStorageSync(DRAFT_KEY); }catch(e){}
     this.setData({hasDraft:!!sheet});
   },
+  groupGrowthDays(rows){
+    const days=[]
+    for(const row of rows){
+      let group=days[days.length-1]
+      if(!group||group.day!==row.day){
+        group={day:row.day,items:[],open:!days.length}
+        days.push(group)
+      }
+      group.items.push(row)
+    }
+    return days
+  },
+  toggleGrowthDay(e){
+    const day=e.currentTarget.dataset.day
+    this.setData({growthDays:this.data.growthDays.map(g=>g.day===day?{...g,open:!g.open}:g)})
+  },
   openGrowth(e){
+    if(this.data.jarPanel)this.setData({jarPanel:""})
     if(this.data.family)return;
     const kind=e.currentTarget.dataset.kind;
     const day=this.data.selectedDay||S.todayStr();
@@ -201,7 +224,6 @@ Page({
         this.draw();tip('已删除');
       }});
   },
-  goTodos(){wx.switchTab({url:'/pages/timeline/timeline'})},
   draw(){
     const db=S.load(),{stop,family,limit}=this.data
     const groups=R.group(db,family)
@@ -220,8 +242,6 @@ Page({
       return {...c,big,open:!!(this.data.openDays||{})[d]}
     })
     const actions=(types[stop]||[]).map(k=>({k,title:titles[k]||S.TYPES[k].label}))
-    const pending=family?[]:M.todayTodos(db,S.todayStr()).filter(t=>!t.done)
-    const focus=pending.find(t=>t.vaccine) || pending[0]
     const sel=this.data.selectedDay
     const selGroup=sel?groups[sel]:null
     const selDetail=sel?{date:sel,age:R.age(sel,db.baby.birth),
@@ -239,7 +259,7 @@ Page({
         photos:db.records.filter(x=>x.type==='photo'&&x.parentId===r.id&&(!family||x.family===true))
           .map(x=>({id:x.id,path:x.photoPath}))}));
     let hasDraft=false; try{hasDraft=!!wx.getStorageSync(DRAFT_KEY)}catch(e){}
-    this.setData({growthList,hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,more:dates.length>limit,birth:db.baby.birth,
+    this.setData({growthList,growthDays:this.groupGrowthDays(growthList),hasDraft,actions,cards,more:dates.length>limit,birth:db.baby.birth,
       empty:!cards.length,stageName:R.labels[stop]||'',selDetail,
       rangeFrom:hist?hist[0]:'',rangeTo:hist?hist[1]:today,canAdd:!!hist,
       browsing:stop!==this.data.current})
@@ -282,6 +302,8 @@ Page({
   },
   clearDay(){this.setData({selectedDay:''});this.draw()},
   add(e){
+    if(this.data.family)return
+    if(this.data.jarPanel)this.setData({jarPanel:""})
     const k=e.currentTarget.dataset.k
     const today=S.todayStr()
     // 疫苗是计划，未来日期另行保留，不受历史补录范围限制
@@ -319,6 +341,7 @@ Page({
       fail:()=>tip('复制失败，请重试')}) // 76 失败不误报，弹窗与文本保留可重试
   },
   switchRole(){
+    if(this.data.jarPanel)this.setData({jarPanel:""})
     const family=!this.data.family
     this.invalidateImport() // 进出预览都使旧导入回调失效，草稿/诊断不带进预览、退出也不复活
     if(family)wx.hideTabBar();else wx.showTabBar()
@@ -369,6 +392,7 @@ Page({
   chat(){this.pick('chat')},
   file(){this.pick('file')},
   pick(source){
+    if(this.data.jarPanel)this.setData({jarPanel:""})
     if(this.busy||this.data.family)return
     this.busy=true
     const gen=(this.importGen=(this.importGen||0)+1) // D-45 本次导入 token

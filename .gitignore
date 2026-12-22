@@ -1,0 +1,7 @@
+project.private.config.json
+node_modules/
+.env
+.env.*
+*.log
+.r046-core/
+TinyJar-1222-Review/

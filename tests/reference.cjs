@@ -1,0 +1,25 @@
+const a=require('node:assert/strict')
+const {review,overlap}=require('../miniprogram/utils/careReference')
+const now=+new Date(2026,11,22,12)
+const feed=(min,ml,kind='奶粉')=>({type:'feed',kind,ts:now-min*60000,ml})
+const db={baby:{birth:'2026-10-22'},records:[feed(0,125),feed(60,100),feed(120,125),feed(180,null),feed(240,0,'母乳'),feed(300,100,'辅食'),feed(-5,220), feed(10080,280),{type:'growth',ts:now,weight:5.8}]}
+const r=review(db,now)
+a.equal(r.age,'2 月龄');a.match(r.weight,/5.8/);a.equal(r.average,117);a.equal(r.gap,60);a.equal(r.missing,1);a.equal(r.breast,1);a.deepEqual(r.common,[125,100])
+a.equal(review({records:[]}).average,null)
+const rows=['opt_five','ipv1','dtap2','opt_hib','hepb3'].map(id=>({id,name:id,checked:true,locked:id==='ipv1'}))
+const prev=JSON.stringify(rows)
+const msg=overlap(rows)
+for(const k of ['ipv1','dtap2','opt_hib','已接种'])a.ok(msg.includes(k))
+a.ok(!msg.includes('hepb3'));a.equal(JSON.stringify(rows),prev);a.equal(overlap(rows.slice(1)),'')
+console.log('7-day review and vaccine overlap OK')
+global.wx={env:{USER_DATA_PATH:'/fake'},getFileSystemManager:()=>({})}
+const R=require('../miniprogram/utils/route')
+const photos=[8,15].map(h=>({id:String(h),type:'photo',photoPath:'/fake/'+h,photoDate:'2026-11-11',ts:+new Date(2026,10,11,h),family:h===8}))
+const sample={baby:{birth:'2026-10-11'},records:photos,vaccines:{},customVaccines:[],checkupsDone:{}}
+a.deepEqual(R.group(sample,false)['2026-11-11'].pics.map(p=>p.id),['15','8'])
+a.deepEqual(R.group(sample,true)['2026-11-11'].pics.map(p=>p.id),['8'])
+photos[0].photoDate='2026-11-10';photos[0].ts=+new Date(2026,10,10,8)
+a.equal(R.group(sample,false)['2026-11-10'].pics[0].id,'8')
+a.equal(R.group(sample,false)['2026-11-11'].pics.length,1)
+console.log('photo date sorting, reassignment, privacy OK')
+

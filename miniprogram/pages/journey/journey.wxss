@@ -90,3 +90,16 @@ input{box-sizing:border-box;width:100%}
 .gfield{background:#FFF8EF;border:1rpx solid #f3e2d8;border-radius:18rpx;padding:22rpx 16rpx;width:100%;box-sizing:border-box;font-size:30rpx}
 .garea{min-height:140rpx;line-height:1.6}
 .gerr{color:#B3261E;font-size:26rpx;line-height:1.6;margin:14rpx 0;overflow-wrap:anywhere}
+
+.jarTools,.jarMenu,.jarGrow{display:flex;align-items:center;gap:16rpx;flex-wrap:wrap;margin:18rpx 0}
+.jarTools>view,.jarGrow>view,.jarMore{font-size:28rpx;font-weight:600;text-align:center;line-height:1.45;padding:20rpx 0;color:#A44230}
+.jarTools>view{flex:1;border-radius:48rpx}
+.jarPhoto{background:#FFE7DC}
+.jarTools .jarWrite{background:#A44230;color:white}
+.jarMore{min-width:90rpx}
+.jarMenu,.jarGrow{background:white;border-radius:26rpx;padding:10rpx 16rpx;justify-content:space-around}
+.jarGrow>view{width:46%}
+.jarMenu .link{padding:16rpx 6rpx}
+.page .daybar{margin:14rpx 0}
+
+.dayHead{padding:24rpx 0;color:#A44230;font-weight:600;font-size:28rpx}.dayHead .sub{font-weight:400}

@@ -248,7 +248,10 @@ return jn.saveGrowth().then(() => {
   })().then(() => {
   // 静态：入口顺序与排除项
   const wxml = fs.readFileSync(path.join(__dirname, "../miniprogram/pages/timeline/timeline.wxml"), "utf8");
-  assert.ok(wxml.indexOf("今日汇总") < wxml.indexOf("快速喂奶") && wxml.indexOf("快速喂奶") < wxml.indexOf("手动批量补录"));
+  const markers=["今日汇总","快捷睡眠","快捷喂奶","快捷尿布","手动批量补录"].map(k=>wxml.indexOf(k))
+  assert.ok(markers.every((n,i)=>n>=0&&(!i||n>markers[i-1])))
+  assert.ok(wxml.includes('data-url="/pages/family/family"') && wxml.includes('bindtap="toggleSleep"'))
+  assert.ok(wxml.indexOf("今日汇总") < wxml.indexOf("快捷喂奶") && wxml.indexOf("快捷喂奶") < wxml.indexOf("手动批量补录"));
   assert.ok(!/截图识别|OCR|模拟数据|重置体验/.test(wxml), "不带 OCR/模拟/重置");
   console.log("r045 ok: 记录/补录/批量/成长/撤销专项通过");
   });

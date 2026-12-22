@@ -11,6 +11,7 @@
             <view class="day-title">常见自费 · 自愿选择</view>
             <view class="hint">各地免费政策不同。每项先列一剂，按门诊安排选日期，后续剂次用「添加自定义疫苗」。未定日期不进日历。五联等可能与单苗重复，请核对。</view>
           </block>
+          <view class="hint" wx:if="{{item.id==='opt_five' && overlap}}">{{overlap}}</view>
           <view class="option">
             <view class="choice" bindtap="toggleOption" data-i="{{index}}"><text class="{{item.checked?'yes':''}}">{{item.checked?'☑':'☐'}} </text>{{item.name}}</view>
             <text wx:if="{{item.locked}}">已接种</text>

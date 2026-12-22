@@ -1,0 +1,91 @@
+const crypto = require('crypto')
+const id = () => crypto.randomBytes(16).toString('hex')
+const hash = value => crypto.createHash('sha256').update(value).digest('hex')
+function check(ok, message='无权操作，请刷新') {
+  if (!ok) throw Object.assign(new Error(message), { userMessage: message })
+}
+// All membership checks and writes execute inside the same server transaction.
+exports.handle = async function (tx, identity, e, now=Date.now()) {
+  check(identity)
+  const user = hash(identity)
+  const key = 'u'+user
+  const account = await tx.get(key)
+  let gid = account && account.gid
+  let group, code
+  if (e.action === 'create' || e.action === 'join') {
+    check(!gid,'已加入家庭，请先刷新')
+    const name=String(e.name||'').trim()
+    check(name.length>0 && name.length<=12,'称呼请填 1 至 12 个字')
+    if(e.action==='create'){
+      gid=id()
+      group={members:[{user,name,role:'admin',id:id()}],notes:[]}
+    } else {
+      check(/^[a-f0-9]{32}$/.test(e.code),'请检查邀请码')
+      const token=hash(e.code)
+      const ticket=await tx.get('i'+token)
+      check(ticket && ticket.until>now,'邀请码无效或已过期')
+      gid=ticket.gid
+      group=await tx.get('g'+gid)
+      check(group && group.token===token,'邀请已失效')
+      check(group.members.length<12,'家庭人数已满')
+      check(!group.members.some(m=>m.name===name),'请换一个家庭称呼')
+      group.members.push({user,name,role:ticket.role,id:id()})
+      group.token=''
+      await tx.remove('i'+token)
+    }
+    await tx.set(key,{gid})
+  } else {
+    if(!gid && e.action==='status') return {role:''}
+    check(gid)
+    group=await tx.get('g'+gid)
+    check(group)
+  }
+  const me=group.members.find(m=>m.user===user)
+  check(me)
+  const admin=me.role==='admin'
+  switch(e.action){
+    case 'status': case 'create': case 'join': break
+    case 'invite':
+      check(admin && ['viewer','writer'].includes(e.role))
+      code=id()
+      if(group.token) await tx.remove('i'+group.token)
+      group.token=hash(code)
+      await tx.set('i'+group.token,{gid,role:e.role,until:now+900000})
+      break
+    case 'cancelInvite':
+      check(admin)
+      if(group.token) await tx.remove('i'+group.token)
+      group.token=''
+      break
+    case 'revoke': {
+      const target=group.members.find(m=>m.id===e.id)
+      check(admin && target && target.role!=='admin')
+      group.members=group.members.filter(m=>m!==target)
+      await tx.remove('u'+target.user)
+      if(group.token) await tx.remove('i'+group.token)
+      group.token=''
+      break
+    }
+    case 'note': {
+      check(admin || me.role==='writer')
+      const text=String(e.text||'').trim()
+      check(text.length>0 && text.length<=140,'请填写 1 至 140 字')
+      check(/^[0-9a-z-]{8,64}$/.test(e.requestId))
+      const nid=hash(me.id+':'+e.requestId)
+      if(!group.notes.some(n=>n.id===nid)){
+        check(group.notes.length<200,'记录已满，请管理员整理，历史记录不会自动删除')
+        group.notes.unshift({id:nid,author:me.name,text,ts:now})
+      }
+      break
+    }
+    case 'withdraw':
+      check(admin)
+      group.notes=group.notes.filter(n=>n.id!==e.id)
+      break
+    default: check(false)
+  }
+  if(e.action!=='status') await tx.set('g'+gid,group)
+  return {role:me.role,name:me.name,code:code||'',pending:admin && !!group.token,
+    members:admin?group.members.map(({id,name,role})=>({id,name,role})):[],
+    notes:group.notes}
+}

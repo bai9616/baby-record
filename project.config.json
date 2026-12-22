@@ -1,0 +1,21 @@
+{
+  "appid": "wxf4075d878f3b5820",
+  "compileType": "miniprogram",
+  "condition": {},
+  "description": "小陶罐 · 宝宝成长记录",
+  "libVersion": "3.4.0",
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "projectname": "小陶罐",
+  "setting": {
+    "enhance": true,
+    "es6": true,
+    "minified": true,
+    "postcss": true,
+    "urlCheck": true
+  },
+  "miniprogramRoot": "miniprogram/",
+  "cloudfunctionRoot": "cloudfunctions/"
+}

@@ -3,6 +3,9 @@ const S = require("../../utils/store.js");
 const V=require('../../utils/vaccinePlan')
 const R=require('../../utils/route')
 Page({
+  setOptions(options){
+    this.setData({options,overlap:require('../../utils/careReference').overlap(options)})
+  },
   choose() {
     this.planSaving=false
     const db=S.load(), plan=db.vaccinePlan
@@ -11,15 +14,15 @@ Page({
       checked:!!db.vaccines[id] || (plan?plan.ids.includes(id):m!=null),
       date:db.vaccines[id]?.date || plan?.dates[id] || V.due(db.baby.birth,m)
     }))
-    this.setData({choosing:true,options,initial:!plan})
+    this.setOptions(options);this.setData({choosing:true,initial:!plan})
   },
   toggleOption(e) {
     const i=+e.currentTarget.dataset.i, o=this.data.options[i]
-    if(!o.locked)this.setData({['options['+i+'].checked']:!o.checked})
+    if(o&&!o.locked)this.setOptions(this.data.options.map((v,n)=>n===i?{...v,checked:!o.checked}:v))
   },
   selectFree(e) {
     const all=e.currentTarget.dataset.mode==='all'
-    this.setData({options:this.data.options.map(o=>o.paid||o.locked?o:{...o,checked:all})})
+    this.setOptions(this.data.options.map(o=>o.paid||o.locked?o:{...o,checked:all}))
   },
   pickPlan(e) {
     this.setData({['options['+e.currentTarget.dataset.i+'].date']:e.detail.value})
@@ -49,7 +52,7 @@ Page({
       this.refresh()
     }
     if(ids.some(id=>['opt_five','opt_four','opt_ipv','opt_hav','opt_men'].includes(id))){
-      wx.showModal({title:'请核对接种证',content:'联合疫苗、自选单苗可能与免费剂次重叠。请按门诊方案取消重复项目，系统不会自动替换。',confirmText:'已核对',cancelText:'返回调整',
+      wx.showModal({title:'请核对接种证',content:this.data.overlap||'联合疫苗、自选单苗可能与免费剂次重叠。请按门诊方案取消重复项目，系统不会自动替换。',confirmText:'已核对',cancelText:'返回调整',
         success:r=>{if(r.confirm)commit();else this.planSaving=false},fail:()=>{this.planSaving=false}})
     }else commit()
   },
