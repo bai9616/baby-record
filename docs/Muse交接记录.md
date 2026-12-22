@@ -414,3 +414,44 @@ EXIF `OffsetTimeOriginal` 字符串跨越分块读取边界且未补全时（4Mi
 - Codex 复审重点：taskId 隔离在 A/B 乱序与换文件/隐藏/卸载下是否完备、
   旧确认作废触发面是否漏项、选择器打开期间起预览的竞态、新增错误码与
   核心实现口径、busy 取消入口真机表现。
+
+## R-046-UI-04 整改（2026-12-22，P1，待 Codex 同 SHA 复审）
+
+- 认领：R-046-UI-04，2026-12-22，经手 Muse，进行中→整改完成待复审。
+  Codex 派发提交 562fcd2（docs/R-046/UI-04.md），跟踪单 GitHub Issue #1；
+  基线 muse/r046-backup-ui c3d20ab（业务 2d7fb4f），业务提交 4ecdce5。
+  未合并 main/候选/gh-pages，未上传微信、未发布，暂缓正式接入。
+- 复现（c3d20ab，Node v24.22.1，TZ=Asia/Shanghai，虚构样本）：新增 UI-04
+  永久用例先行运行失败，首个断言「UI-04 超限清除失效忙碌状态」actual true
+  （exit 1）；与 Codex 复现一致——预览 A 进行中选 201MiB 文件仅清 diff，
+  A 未作废，晚到成功可清错回填旧 diff 并可确认。空结果、非取消失败同类。
+- 修复 miniprogram/pages/backup/backup.js：新增 pickAnomaly 统一处理超限/
+  空结果/非取消失败（及不支持选择文件）——作废旧 diff 与进行中预览、清失效
+  进度与确认状态、保留原可重试文件和准确报错，主动取消保持当前有效状态。
+  任务种类 activeTaskKind 隔离预览/导出：异常、有效换文件、改恢复密码只
+  作废预览，导出进行中进度与锁不受影响、导出成功不清除选文件报错；
+  progressKind 只清预览的失效进度。选择器代次 chooserSeq + 打开时 taskSeq
+  快照：打开后新起任务（B/导出）或旧选择器迟到、重复回调一律不生效，
+  不得作废/解锁/换掉新状态；打开时已在跑的 A 仍被异常作废，其晚到进度/
+  成功/失败经 taskId 隔离不得清错、回填、弹确认或解锁后续 B。
+- 永久回归 tests/r046-backup-ui.cjs 新增 UI-04 段（真实 Page + 模拟 wx +
+  可控 Promise，保留原错密/取消/乱序/隐藏/卸载断言）：Codex 原复现
+  （a.json、非空模拟密码、createMockBackupService({delay:10})、201MiB）、
+  空/缺失结果与非取消失败（A 进行中与已有 diff）、A 晚到成功/失败对 B
+  运行中与 B 先完成、恰好 200MiB 可选与多 1 字节超限、取消保持、过期
+  回调对 B 运行中/已完成（超限/空/失败/有效文件四类）、双选择器过期、
+  导出进行中异常/有效换文件/改恢复密码；断言无错误成功提示、无旧确认、
+  零存储写入。同一用例旧版失败、修复后通过，未降低断言。
+- 边界：仅改必要页面、测试及交接；未改 backup.js 备份核心（提交范围核对），
+  正式恢复仍 NOT_CONNECTED 未接、未启用家庭共享、未迁移历史照片、未改
+  版本号、存储键 baby-record-v1 不变，只用虚构隔离样本，零生产写入。
+- 测试：Node v24.22.1，TZ=Asia/Shanghai，node tests/r046-backup-ui.cjs
+  通过；node scripts/regression.cjs 24/25，唯一未过 journey-layout.cjs
+  本机缺 Playwright（Cannot find module 'playwright'，既有环境问题，
+  非断言失败，缺依赖不算通过）。
+- 未验：真机文件选择/取消/异常时序、选择器与预览/导出并发的真机表现、
+  差异预览真机呈现（docs/R-046/真机验收清单.md 待勾）；发布仍因实际在用
+  旧包基线未确认而阻断。
+- Codex 复审重点：过期选择器回调判定（打开后新起任务即过期、打开时在跑
+  的 A 仍作废）口径、导出进行中异常保留报错与进度语义、200MiB 边界、
+  A 晚到回调对 B 的隔离完备性。
