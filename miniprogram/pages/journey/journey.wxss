@@ -41,6 +41,7 @@ page{background:#FFF8EF;color:#4A302B}
 .dh{min-height:56rpx}
 .age{font-size:26rpx;font-weight:700;color:#A44230}
 .remind{color:#A44230;background:#FFE7DC;border-radius:20rpx;padding:16rpx 18rpx;font-size:28rpx;margin:8rpx 0}
+.milestone{display:flex;align-items:center;justify-content:space-between;gap:12rpx;color:#7D5BA6;background:#F4EEFC;border-radius:20rpx;padding:10rpx 18rpx;font-size:28rpx;font-weight:600;margin:8rpx 0}
 .picture{display:block;width:100%;border-radius:24rpx;margin-top:14rpx}
 .story,.log{line-height:1.65;word-break:break-all;padding:14rpx 0;font-size:29rpx}
 .log{border-top:1rpx solid #faf0e8}

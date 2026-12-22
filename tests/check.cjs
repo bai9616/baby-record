@@ -51,14 +51,17 @@ async function check(){
  data.records.push({type:'feed',ts:new Date('2025-10-27T12:00:00').getTime(),kind:'奶粉',ml:100})
  data.customVaccines.push({plan:'2025-10-28',name:'reminder'})
  page.draw()
- assert.equal(page.data.cards.length,2)
+ // R-045-T01 里程碑生成展示：出生/满月/周岁即使无同日记录也成卡（2 记录日+3 里程碑日）
+ assert.equal(page.data.cards.length,5)
+ assert.deepEqual(page.data.cards.filter(c=>c.milestones.length).map(c=>c.date).sort(),
+   ['2025-10-12','2025-11-12','2026-10-12'])
  assert(page.data.cards.some(c=>c.pics.length&&c.logs.length))
  assert(page.data.cards.some(c=>c.plans.length))
  page.switchRole()
  const view=JSON.stringify(page.data.cards)
  assert(view.includes('sample story')&&!/hidden|secret|奶粉|reminder|34.25000|12:34/.test(view))
  assert.equal(page.data.cards.length,1)
- assert.equal(page.data.cards[0].age,'出生第 16 天')
+ assert.equal(page.data.cards[0].age,'出生第 16 天 · 已满 0 个月') // R-045-T01 含已满月龄
  page.switchRole()
  page.edit(tap({id:data.records[0].id}));page.data.drafts[0].date='2025-10-28';await page.save()
  assert(page.data.cards.some(c=>c.date==='2025-10-28'&&c.pics.length===2))

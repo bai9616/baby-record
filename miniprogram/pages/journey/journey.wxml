@@ -12,6 +12,7 @@
         <image class="mini" src="{{item.path}}" mode="aspectFill"/>
         <view class="body">
           <text class="sub">{{item.id?'编辑照片':item.label}}</text>
+          <text class="sub" wx:if="{{item.ageLabel}}">{{item.ageLabel}}</text>
           <view class="row">
             <picker mode="date" value="{{item.date||today}}" end="{{today}}" data-i="{{index}}" data-k="date" bindchange="change">{{item.date||'请选择日期'}} ›</picker>
             <picker mode="time" value="{{item.time || '12:00'}}" data-i="{{index}}" data-k="time" bindchange="change">{{item.time||'选时间'}} ›</picker>
@@ -108,6 +109,10 @@
     </view>
     <view wx:if="{{selDetail}}" class="card daydetail">
       <view class="row dh"><text class="title">{{selDetail.date}}</text><text class="age">{{selDetail.age}}</text></view>
+      <view class="milestone" wx:for="{{selDetail.milestones}}" wx:key="key">
+        <text>{{item.title}}</text>
+        <view wx:if="{{!family && item.recordId}}"><text class="link" bindtap="editGrowth" data-id="{{item.recordId}}">编辑</text><text class="link danger" bindtap="deleteGrowth" data-id="{{item.recordId}}" style="margin-left:20rpx;">删除</text></view>
+      </view>
       <view class="remind" wx:for="{{selDetail.plans}}" wx:key="*this">💉 接种计划 · {{item}}</view>
       <view wx:for="{{selDetail.pics}}" wx:key="id" class="frame">
         <image class="picture" lazy-load mode="widthFix" src="{{item.path}}" bindtap="preview" data-id="{{item.id}}" data-path="{{item.path}}"/>
@@ -136,6 +141,10 @@
       <view class="row dh" bindtap="toggleDay" data-date="{{card.date}}">
         <text class="title">{{card.date}}</text>
         <text class="age">{{card.age}}{{card.logs.length?' · '+(card.open?'收起':'展开 '+card.logs.length+' 条'):''}}</text>
+      </view>
+      <view class="milestone" wx:for="{{card.milestones}}" wx:key="key">
+        <text>{{item.title}}</text>
+        <view wx:if="{{!family && item.recordId}}"><text class="link" bindtap="editGrowth" data-id="{{item.recordId}}">编辑</text><text class="link danger" bindtap="deleteGrowth" data-id="{{item.recordId}}" style="margin-left:20rpx;">删除</text></view>
       </view>
       <view class="remind" wx:for="{{card.plans}}" wx:key="*this">💉 接种计划 · {{item}}</view>
       <view wx:for="{{card.pics}}" wx:key="id" class="frame">

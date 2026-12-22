@@ -4,6 +4,8 @@ const P=require('../../utils/photo')
 const M=require('../../utils/remind')
 const C=require('../../utils/cleanup')
 const X=require('../../utils/r045')
+const T=require('../../utils/photoTimeline')
+const V=require('../../utils/vaccinePlan')
 const DRAFT_KEY='baby-record-r045-draft'
 const tip=title=>wx.showToast({title,icon:'none'})
 const types=[
@@ -204,19 +206,22 @@ Page({
   goTodos(){wx.switchTab({url:'/pages/timeline/timeline'})},
   draw(){
     const db=S.load(),{stop,family,limit}=this.data
-    const groups=R.group(db,family)
-    const [from,to]=range(db,stop)
-    let dates=Object.keys(groups).filter(d=>!from||(d>=from&&d<=to)).sort().reverse()
-    if(family)dates=Object.keys(groups).sort().reverse()
-    const birth=db.baby.birth, monthDay=birth?R.dayOf(S.addMonths(birth,1)):''
     const today=S.todayStr()
-    // Keep distant future appointments below today's records.
-    dates=dates.filter(d=>d===today).concat(dates.filter(d=>d>today).reverse(),dates.filter(d=>d<today))
-    const cards=dates.slice(0,limit).map(d=>{
+    // R-045-T01 同日统一组装：照片按拍摄时间升序、日记/测量/体检/接种各一处、
+    // 里程碑生成展示不写库、家人严格 family===true（逻辑在 photoTimeline 独立模块）
+    const groups=T.dayGroups(db,{family,today,events:V.events(db),
+      vaccineNames:Object.fromEntries(S.VACCINES.map(v=>[v[0],v[2]])),
+      checkupNames:Object.fromEntries(S.CHECKUP_NODES.map(v=>[v[0],v[2]])),
+      title:r=>S.recordTitle(r),fmtTime:ts=>S.fmtTime(ts)})
+    const [from,to]=range(db,stop)
+    let dates=Object.keys(groups).filter(d=>!from||(d>=from&&d<=to))
+    if(family)dates=Object.keys(groups)
+    dates=T.orderDates(dates,today)
+    const win=T.pageWindow(dates,limit)
+    const cards=win.dates.map(d=>{
       const c=groups[d]
-      // 大事节点放大：出生当天、满月、打疫苗/体检那天
-      const big=d===birth||d===monthDay||c.plans.length>0
-        ||c.logs.some(l=>l.includes('已接种')||l.includes('体检'))
+      // 大事节点放大：有里程碑（出生/满月/周岁/体检/接种/旧里程碑）或接种计划那天
+      const big=c.milestones.length>0||c.plans.length>0
       return {...c,big,open:!!(this.data.openDays||{})[d]}
     })
     const actions=(types[stop]||[]).map(k=>({k,title:titles[k]||S.TYPES[k].label}))
@@ -224,22 +229,25 @@ Page({
     const focus=pending.find(t=>t.vaccine) || pending[0]
     const sel=this.data.selectedDay
     const selGroup=sel?groups[sel]:null
-    const selDetail=sel?{date:sel,age:R.age(sel,db.baby.birth),
-      pics:selGroup?selGroup.pics:[],logs:selGroup?selGroup.logs:[],plans:selGroup?selGroup.plans:[]}:null
+    const selDetail=sel?{date:sel,age:selGroup?selGroup.age:T.draftLabel(sel,db.baby.birth,db.due),
+      pics:selGroup?selGroup.pics:[],logs:selGroup?selGroup.logs:[],plans:selGroup?selGroup.plans:[],
+      milestones:selGroup?selGroup.milestones:[]}:null
     // R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（如未来阶段）禁用实际补录
     const hist=this.histRange(db,stop)
-    const growthList=db.records.filter(r=>['note','growth','exam'].includes(r.type)
+    // R-045-T01 成长列表只放日记/测量；体检与旧里程碑在同日卡片里程碑处展示一次
+    //（带编辑/删除入口），避免同日重复。家人面日记严格 family===true。
+    const growthList=db.records.filter(r=>(r.type==='growth'||(r.type==='note'&&!r.milestone))
       &&(!family||r.family===true)
       &&(!from||(R.dayOf(r.ts)>=from&&R.dayOf(r.ts)<=to))
       &&(!sel||R.dayOf(r.ts)===sel))
       .slice().sort((a,b)=>b.ts-a.ts).slice(0,30)
       .map(r=>({id:r.id,type:r.type,day:R.dayOf(r.ts),time:S.fmtTime(r.ts),
-        title:r.type==='exam'?('🩺 体检'+(r.text?' · '+r.text:'')):r.type==='growth'?('📏 '+S.recordTitle(r))
-          :(r.milestone?'⭐ 里程碑 · ':'📖 成长日记 · ')+(r.text||'照片'),
+        title:r.type==='growth'?('📏 '+S.recordTitle(r))
+          :'📖 成长日记 · '+(r.text||'照片'),
         photos:db.records.filter(x=>x.type==='photo'&&x.parentId===r.id&&(!family||x.family===true))
           .map(x=>({id:x.id,path:x.photoPath}))}));
     let hasDraft=false; try{hasDraft=!!wx.getStorageSync(DRAFT_KEY)}catch(e){}
-    this.setData({growthList,hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,more:dates.length>limit,birth:db.baby.birth,
+    this.setData({growthList,hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,more:win.more,birth:db.baby.birth,
       empty:!cards.length,stageName:R.labels[stop]||'',selDetail,
       rangeFrom:hist?hist[0]:'',rangeTo:hist?hist[1]:today,canAdd:!!hist,
       browsing:stop!==this.data.current})
@@ -342,6 +350,10 @@ Page({
   },
   updateDrafts(drafts,reports=this.data.reports){
     if(this.data.family){drafts=[];reports=[]} // D-45 预览隔离：私密草稿与诊断一律不进家人预览
+    // R-045-T01 草稿按拍摄/指定日期预填阶段+已满月龄+出生天数供核对；
+    // 无日期（元数据缺失/时区不明）不编造、不静默用导入日，仍待核对。
+    const db=S.load()
+    drafts=drafts.map(d=>({...d,ageLabel:d.date?T.draftLabel(d.date,db.baby.birth,db.due):''}))
     const readyCount=drafts.filter(d=>d.ready||d.id).length
     this.setData({drafts,reports,readyCount,pendingCount:drafts.length-readyCount,
       skipped:reports.length,today:S.todayStr()})
@@ -522,7 +534,8 @@ Page({
     // 收集按记录 ID 的增量变更，全部处理完再重新读取最新库提交增量，
     // 保护期间并发新增/修改/删除的数据（旧版在此丢失并发新增的 90mL 喂奶）。
     // D-42b 逐张隔离：一张失败只留该张草稿，好图照常入库，重试不重复。
-    const changes=[],failed=[],created=[],dates=new Set()
+    const changes=[],failed=[],created=[]
+    let appliedDrafts=[] // R-045-T01 只统计真正提交成功的日期/照片
     const editFields=['ts','photoDate','photoTime','place','gps','family','story']
     const fingerprint=r=>r?JSON.stringify(editFields.map(k=>r[k]??null)):''
     const baseDb=S.load() // 仅取编辑对象指纹，不作提交底本
@@ -553,7 +566,6 @@ Page({
           changes.push({kind:'new',draft:p,record:{id,photoPath,photoId:id,type:'photo',
             photoHash:p.hash,photoRawTime:p.rawTime||'',photoTzOffset:p.tzOffset||'',ts,...fields}})
         }
-        dates.add(p.date)
       }catch(e){
         if(photoPath){created.splice(created.indexOf(photoPath),1);S.deletePhotoFile(photoPath)}
         failed.push(p)
@@ -576,7 +588,7 @@ Page({
         }
       }
       if(applied.length){
-        try{S.save(db);saved=applied.length}
+        try{S.save(db);saved=applied.length;appliedDrafts=applied.map(c=>c.draft)}
         catch(e){
           // 写库失败：本次新写副本全清理，全部草稿保留可重试，不提示成功
           created.forEach(x=>S.deletePhotoFile(x))
@@ -588,13 +600,25 @@ Page({
     }
     wx.hideLoading();if(gen===this.importGen)this.busy=false
     const remain=pending.concat(failed)
+    const summary=T.importSummary(appliedDrafts)
     this.updateDrafts(remain,[])
-    this.setData({limit:30});this.draw()
+    // R-045-T01 全部保存成功后回看最新拍摄日：跨阶段只切浏览站，不改当前阶段；
+    // 仍有待核对/失败草稿时留在确认页重试，不跳转。
+    if(saved&&!remain.length&&summary.latestDate){
+      const db=S.load(),[from,to]=range(db,this.data.stop)
+      const patch={limit:30,selectedDay:summary.latestDate}
+      if(from&&(summary.latestDate<from||summary.latestDate>to)){
+        const stop=T.stageOf(summary.latestDate,db.baby.birth,db.due)
+        if(stop!=null)patch.stop=stop
+      }
+      this.setData(patch)
+    }else this.setData({limit:30})
+    this.draw()
     if(remain.length)wx.pageScrollTo({scrollTop:0,duration:0})
     if(saved&&failed.length)tip('已保存 '+saved+' 张，'+failed.length+' 张保存失败保留草稿，可重试')
     else if(failed.some(d=>d.conflict==='no-base'))tip('照片编辑信息不完整，未覆盖已有记录；请关闭后重新打开这张照片再编辑')
     else if(failed.some(d=>d.conflict))tip('照片已被修改或删除，未覆盖对方结果；重新打开可加载最新内容')
-    else if(saved)tip('已归入 '+dates.size+' 天'+(pending.length?'，还有 '+pending.length+' 张待核对':''))
+    else if(saved)tip('已归入 '+summary.days+' 天'+(pending.length?'，还有 '+pending.length+' 张待核对':''))
     else tip('保存失败，请检查空间或改选 JPEG')
   }
 })

@@ -238,7 +238,9 @@ return jn.saveGrowth().then(() => {
     assert.deepStrictEqual(sharedPhotos, ["p047"], "共享预览仅含共享照片");
     const sharedPics = jn.data.cards.flatMap(c => (c.pics || []).map(p => p.id));
     assert.ok(!sharedPics.includes("p045") && !sharedPics.includes("p046"), "共享时光面不含私密照片");
-    assert.ok(sharedPics.includes("p047"), "共享时光面含共享照片");
+    // R-045-T01 同日去重：共享照片挂在已展示的共享日记下，只在成长列表缩略图
+    // 出现一次（上一断言），时光卡片照片墙不重复展示同一张。
+    assert.ok(!sharedPics.includes("p047"), "共享照片不在卡片照片墙与日记缩略图重复");
     jn.setData({ family: false });
     // 照片被删期间保存：不复活已删照片
     jn.editGrowth({ currentTarget: { dataset: { id: "n045" } } });
