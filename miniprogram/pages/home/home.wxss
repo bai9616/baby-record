@@ -1,2 +1,2 @@
-.tinyjar-brand { display: flex; align-items: center; margin: 0 0 24rpx; color: #73544a; font-size: 28rpx; }
+.tinyjar-brand { display: flex; align-items: center; margin: 0 0 24rpx; color: #795E56; font-size: 28rpx; }
 .tinyjar-brand image { width: 84rpx; height: 84rpx; margin-right: 20rpx; border-radius: 22rpx; }

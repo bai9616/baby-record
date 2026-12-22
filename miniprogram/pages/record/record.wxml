@@ -2,7 +2,7 @@
   <block wx:if="{{type === 'kick'}}">
     <view class="hint" style="text-align:center;">宝宝每动一次（连续动算一次），点一下大按钮。\n一般 1 小时 ≥3 次、2 小时 ≥6 次为正常。</view>
     <view bindtap="kickTap"
-      style="width:300rpx;height:300rpx;border-radius:50%;background:#e56b9a;color:#fff; margin:60rpx auto;display:flex;align-items:center;justify-content:center; font-size:44rpx;font-weight:700;">{{kickCount}} 次</view>
+      style="width:300rpx;height:300rpx;border-radius:50%;background:#B03A6B;color:#fff; margin:60rpx auto;display:flex;align-items:center;justify-content:center; font-size:44rpx;font-weight:700;">{{kickCount}} 次</view>
     <view class="primary-btn" bindtap="submit">保存这次胎动</view>
   </block>
 
@@ -31,7 +31,7 @@
     <block wx:if="{{type === 'sleep'}}">
       <view class="field-label">开始睡</view>
       <view style="display:flex;gap:16rpx;">
-        <picker mode="date" value="{{startDate}}" bindchange="onInput" data-k="startDate" style="flex:1;">
+        <picker mode="date" value="{{startDate}}" start="{{rangeFrom}}" end="{{rangeTo}}" bindchange="onInput" data-k="startDate" style="flex:1;">
           <view class="field">{{startDate}}</view>
         </picker>
         <picker mode="time" value="{{startTime}}" bindchange="onInput" data-k="startTime" style="flex:1;">
@@ -40,7 +40,7 @@
       </view>
       <view class="field-label">醒了</view>
       <view style="display:flex;gap:16rpx;">
-        <picker mode="date" value="{{endDate}}" bindchange="onInput" data-k="endDate" style="flex:1;">
+        <picker mode="date" value="{{endDate}}" start="{{rangeFrom}}" end="{{sleepEndMax}}" bindchange="onInput" data-k="endDate" style="flex:1;">
           <view class="field">{{endDate}}</view>
         </picker>
         <picker mode="time" value="{{endTime}}" bindchange="onInput" data-k="endTime" style="flex:1;">
@@ -111,7 +111,7 @@
 
     <block wx:if="{{type !== 'sleep'}}">
     <view class="field-label">日期</view>
-    <picker mode="date" value="{{date}}" bindchange="onInput" data-k="date">
+    <picker mode="date" value="{{date}}" start="{{rangeFrom}}" end="{{rangeTo}}" bindchange="onInput" data-k="date">
       <view class="field">{{date}}</view>
     </picker>
     <view class="field-label">时间</view>

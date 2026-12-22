@@ -29,6 +29,15 @@ function dayOfDate(d) {
 return d.getFullYear() + "-" + S.pad(d.getMonth() + 1) + "-" + S.pad(d.getDate());
 }
 
+// 每月锚点：按出生日原始锚点逐月算，目标月无该日取月末，下月恢复锚点日
+// （1/31 出生：2/28 或 2/29、3/31；跨年同理）。addMonths 本身即月末钳制。
+function monthlyDue(birth, today) {
+if (!birth || !today || today <= birth) return false;
+const b = new Date(birth + "T00:00:00"), t = new Date(today + "T00:00:00");
+const months = (t.getFullYear() - b.getFullYear()) * 12 + (t.getMonth() - b.getMonth());
+if (months < 1) return false;
+return dayOfDate(S.addMonths(birth, months)) === today;
+}
 // 婴儿期月龄建议模板（需求记录附录）：建议不是医嘱，每条可关（db.suggestionOff）。
 // 只在婴儿期（出生后 12 个月内）出现；其他阶段建议后续收集再加。
 function suggestions(db, today) {
@@ -44,7 +53,7 @@ if (days >= 183 && days < 274) add("food", "辅食 1–2 次/天", "");
 if (days >= 274) add("food", "辅食 2–3 次/天", "");
 if (days >= 183) add("teeth", "清洁牙齿（纱布/指套牙刷，早晚）", "");
 add("safe-sleep", "安全睡眠：仰睡、床面无松软物品", "21:00");
-if (today.slice(8) === birth.slice(8)) add("monthly", "每月成长照 + 记身高体重", "");
+if (monthlyDue(birth, today)) add("monthly", "每月成长照 + 记身高体重", "");
 // 儿保：节点在 3 天内（含已到日子未记）
 for (const [id, months, name] of S.CHECKUP_NODES) {
 if (db.checkupsDone[id] && db.checkupsDone[id].date) continue;
@@ -54,19 +63,25 @@ if (due <= addDays(today, 3)) { add("checkup-" + id, "儿保：" + name + "（�
 return out;
 }
 
-// 今日待办 = 自定义提醒 + 月龄建议，带打勾状态，按时间排（无时间的在后）
-function todayTodos(db, today) {
+// 第十轮5：统一待办来源——记录首页/家庭交接/提醒中心共用 reminderItems，
+// 改期(snoozeUntil)后的自定义提醒日期为改期日，今天不再出现。
+function reminderItems(db, today) {
 const done = db.reminderDone || {};
-const custom = (db.reminders || []).map(r => ({ key: "custom-" + r.id, id: r.id, title: r.title, time: r.time || "", custom: true}));
+const custom = (db.reminders || []).map(r => ({ key: "custom-" + r.id, id: r.id, title: r.title, time: r.time || "", custom: true,
+  date: r.snoozeUntil && r.snoozeUntil > today ? r.snoozeUntil : today }));
 const vaccines = require('./vaccinePlan').events(db).filter(e=>!e.done &&
   e.date>=addDays(today,-7) && e.date<=addDays(today,7) &&
   (db.vaccinePlan || e.kind==='custom' || ageDays(db.baby.birth,today)<366))
   .map(e=>({key:'vaccine-'+e.id+'-'+e.date,vaccine:true,date:e.date,
     title:(e.date<today?'待核对':e.date===today?'今日计划':'临近')+' · '+e.name+' '+e.date}))
   .filter(e=>!db.suggestionOff[e.key] && !db.suggestionOff[e.key.slice(0,-11)])
-return vaccines.concat(custom,suggestions(db, today))
+return vaccines.concat(custom,suggestions(db, today).map(t => Object.assign({ date: today }, t)))
 .map(t => Object.assign({}, t, { done:!!done[today + "|" + t.key]}))
 .sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
+}
+// 今日待办 = 统一来源中日期不晚于今天的（已延期自定义提醒不出现）
+function todayTodos(db, today) {
+return reminderItems(db, today).filter(t => !t.custom || t.date <= today);
 }
 
 function feedbackText(pageName, text, now) {
@@ -77,4 +92,4 @@ return "" + (text || "").trim()
 + "\n页面：" + pageName + " · 版本 " + S.VERSION + " · " + stamp;
 }
 
-module.exports = { requestSubscribe, suggestions, todayTodos, feedbackText, ageDays};
+module.exports = { requestSubscribe, suggestions, todayTodos, reminderItems, feedbackText, ageDays, monthlyDue};

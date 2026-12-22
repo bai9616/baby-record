@@ -48,4 +48,40 @@ function calendar(ym,groups){
   }
   return cells
 }
-module.exports={labels,stage,current,dayOf,age,group,calendar}
+function addDays(d,n){const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+n);return dayOf(t)}
+// 阶段日期范围 [from,to]（含两端）。婴儿期到周岁当天，幼儿期周岁次日到3岁当天。
+function stageRange(db,stop){
+  const b=db.baby.birth
+  if(stop===2)return b?[b,b]:[null,null]
+  if(!b)return stop===0?['0000-01-01',db.due?addDays(db.due,-280):'9999-12-31']:['0000-01-01','9999-12-31']
+  if(stop===0)return ['0000-01-01',addDays(b,-281)]
+  if(stop===1)return [addDays(b,-280),addDays(b,-1)]
+  if(stop===3)return [b,dayOf(S.addMonths(b,12))]
+  if(stop===4)return [addDays(dayOf(S.addMonths(b,12)),1),dayOf(S.addMonths(b,36))]
+  return [addDays(dayOf(S.addMonths(b,36)),1),'9999-12-31']
+}
+// R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（未来阶段）返回 null。
+// stop 是浏览站点（非持久当前站），时光页与记录表单共用同一口径重算。
+function histRange(db,stop,today){
+  const [from,to]=stageRange(db,stop)
+  const hi0=today||S.todayStr()
+  const lo=from&&from>'0000-01-01'?from:'0000-01-01'
+  const hi=to&&to<hi0?to:hi0
+  return lo<=hi?[lo,hi]:null
+}
+// R-021 删除单张照片的计划：独立照片记录整条删；里程碑等记录只去掉照片字段保留文字。
+// 文件仅在没有其他记录共用同一路径时才删。返回 {records, fileToDelete}，原 db 不变。
+function planPhotoDelete(db,id){
+  const rec=db.records.find(r=>r.id===id)
+  if(!rec||!rec.photoPath)return null
+  const shared=db.records.some(r=>r.id!==id&&r.photoPath===rec.photoPath)
+  let records
+  if(rec.type==='photo')records=db.records.filter(r=>r.id!==id)
+  else records=db.records.map(r=>{
+    if(r.id!==id)return r
+    const c={...r};delete c.photoId;delete c.photoPath;delete c.photoHash;delete c.photoDate;delete c.photoTime;delete c.family
+    return c
+  })
+  return {records,fileToDelete:shared?null:rec.photoPath}
+}
+module.exports={labels,stage,current,dayOf,age,group,calendar,addDays,stageRange,histRange,planPhotoDelete}

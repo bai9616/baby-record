@@ -1,6 +1,6 @@
 // 数据层：与网页版相同的数据结构，全部存本机
 const KEY = "baby-record-v1";
-const VERSION = "1.0.7"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
+const VERSION = "1.0.8"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
 
 function load() {
   let d = wx.getStorageSync(KEY) || {};
@@ -22,6 +22,23 @@ function load() {
   return d;
 }
 function save(db) { wx.setStorageSync(KEY, db); }
+// 完整业务状态指纹（R-020-D）：稳定序列化全部字段——记录内容、睡眠起点、
+// 宝宝资料、疫苗计划、设置等任何变化都改变指纹，不能只比数量和 ID。
+function stableStringify(v) {
+  if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
+  if (Array.isArray(v)) return "[" + v.map(stableStringify).join(",") + "]";
+  return "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + stableStringify(v[k])).join(",") + "}";
+}
+function stateFingerprint(db) { return stableStringify(db || {}); }
+// 统一最新库增量提交（第四轮设计落地的小步）：重读最新库后由 mutator 做
+// 增量变更并同步保存；mutator 返回 false 表示中止不写。异步等待（await/modal）
+// 必须在调用前完成，绝不持有旧库跨异步整表保存。详见 docs/第四轮整改交接.md。
+function commitLatest(mutator) {
+  const db = load();
+  if (mutator(db) === false) return null;
+  save(db);
+  return db;
+}
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function pad(n) { return String(n).padStart(2, "0"); }
 function fmtTime(ts) { const d = new Date(ts); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
@@ -53,7 +70,7 @@ function cycleInfo(db) {
   return { last, next, ovu, fertileStart };
 }
 const TYPES = {
-  photo:{ico:"📷",label:"照片",color:"#16876d"},
+  photo:{ico:"📷",label:"照片",color:"#A44230"},
   feed: { ico: "🍼", label: "喂奶", color: "#e8836b" },
   sleep: { ico: "😴", label: "睡眠", color: "#7b8cde" },
   diaper: { ico: "🧷", label: "尿布", color: "#e0a83c" },
@@ -139,7 +156,15 @@ const CHECKUP_NODES = [
   ["c24",24,"24 月龄体检"],["c36",36,"3 岁体检"],["c48",48,"4 岁体检"],
   ["c60",60,"5 岁体检"],["c72",72,"6 岁体检"]
 ];
-function addMonths(d, m) { const x = new Date(d); x.setMonth(x.getMonth() + m); return x; }
+function addMonths(d, m) {
+  // 月末钳制：1月31日+1月=2月28/29日，不溢到3月（满月/周岁边界 R-028）
+  const x = new Date(typeof d === "string" ? d + "T00:00:00" : d);
+  const day = x.getDate();
+  x.setDate(1); x.setMonth(x.getMonth() + m);
+  const last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate();
+  x.setDate(Math.min(day, last));
+  return x;
+}
 
 const FSM = wx.getFileSystemManager();
 function photoDir() {
@@ -156,7 +181,23 @@ function savePhotoFile(tempPath) {
   });
 }
 function deletePhotoFile(path) {
-  if (path) FSM.unlink({ filePath: path, fail: () => {} });
+  return new Promise(resolve => {
+    if (!path) return resolve(false);
+    FSM.unlink({ filePath: path, success: () => resolve(true),
+      // 文件已不存在视为已清理（上次删成功但队列移除未落盘、重启复现时不无限重试）
+      fail: e => resolve(/no such file|not exist/i.test((e && e.errMsg) || "")) });
+  });
+}
+function photoFileExists(path) {
+  // true=文件仍在，false=明确已不存在，null=无法确认（清理队列据此决定去留，R-021-01）
+  return new Promise(resolve => {
+    if (!path || !FSM.access) return resolve(null);
+    try {
+      FSM.access({ path,
+        success: () => resolve(true),
+        fail: e => resolve(/no such file|not exist/i.test((e && e.errMsg) || "") ? false : null) });
+    } catch (e) { resolve(null); }
+  });
 }
 function readPhotoBase64(path) {
   return new Promise(resolve => {
@@ -165,11 +206,12 @@ function readPhotoBase64(path) {
   });
 }
 function writePhotoBase64(id, dataUrl) {
-  return new Promise(resolve => {
+  // 失败必须 reject，恢复流程靠它判断是否中止（R-020）
+  return new Promise((resolve, reject) => {
     const dest = photoDir() + "/" + id + ".jpg";
     FSM.writeFile({ filePath: dest, data: dataUrl.replace(/^data:image\/\w+;base64,/, ""),
-      encoding: "base64", success: () => resolve(dest), fail: () => resolve(null) });
+      encoding: "base64", success: () => resolve(dest), fail: reject });
   });
 }
 
-module.exports = { VERSION, KEY, load, save, uid, fmtDuration, sleepMinutesOnDay, savePhotoFile, deletePhotoFile, readPhotoBase64, writePhotoBase64, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };
+module.exports = { VERSION, KEY, load, save, stableStringify, stateFingerprint, commitLatest, uid, fmtDuration, sleepMinutesOnDay, savePhotoFile, deletePhotoFile, photoFileExists, readPhotoBase64, writePhotoBase64, pad, fmtTime, fmtDate, fmtDay, todayStr, pregWeek, cycleInfo, TYPES, recordTitle, decorate, BAG_ITEMS, MONTH_TIPS, VACCINES, CHECKUP_NODES, addMonths };

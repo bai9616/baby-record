@@ -4,6 +4,7 @@ const V=require('../../utils/vaccinePlan')
 const R=require('../../utils/route')
 Page({
   choose() {
+    this.planSaving=false
     const db=S.load(), plan=db.vaccinePlan
     const options=V.catalog.map(([id,m,name])=>({
       id,name,paid:m==null,locked:!!db.vaccines[id],
@@ -23,8 +24,9 @@ Page({
   pickPlan(e) {
     this.setData({['options['+e.currentTarget.dataset.i+'].date']:e.detail.value})
   },
-  cancelPlan(){this.setData({choosing:false})},
+  cancelPlan(){this.planSaving=false;this.setData({choosing:false})},
   savePlan() {
+    if(this.planSaving)return // 第五轮：确认弹窗期间连点不重复弹/重复提交
     const db=S.load(), ids=[], dates={}
     for(const o of this.data.options){
       if(!o.checked)continue
@@ -36,14 +38,19 @@ Page({
       if(o.date && o.date<db.baby.birth)return wx.showToast({title:'计划早于出生日期',icon:'none'})
       if(o.date && o.date!==V.due(db.baby.birth,V.catalog.find(v=>v[0]===o.id)[1]))dates[o.id]=o.date
     }
+    this.planSaving=true
     const commit=()=>{
-      db.vaccinePlan={ids,dates}
-      S.save(db)
+      try{
+        // R-010-D 同类风险：确认弹窗期间可能有并发写入，提交时重读最新库只改计划字段
+        const fresh=S.load();fresh.vaccinePlan={ids,dates}
+        S.save(fresh)
+      }catch(e){this.planSaving=false;return wx.showToast({title:'保存失败，请重试',icon:'none'})}
       this.setData({choosing:false,ym:"",selected:""})
       this.refresh()
     }
     if(ids.some(id=>['opt_five','opt_four','opt_ipv','opt_hav','opt_men'].includes(id))){
-      wx.showModal({title:'请核对接种证',content:'联合疫苗、自选单苗可能与免费剂次重叠。请按门诊方案取消重复项目，系统不会自动替换。',confirmText:'已核对',cancelText:'返回调整',success:r=>{if(r.confirm)commit()}})
+      wx.showModal({title:'请核对接种证',content:'联合疫苗、自选单苗可能与免费剂次重叠。请按门诊方案取消重复项目，系统不会自动替换。',confirmText:'已核对',cancelText:'返回调整',
+        success:r=>{if(r.confirm)commit();else this.planSaving=false},fail:()=>{this.planSaving=false}})
     }else commit()
   },
   changeMonth(e){
@@ -89,7 +96,7 @@ Page({
       const rec=db.vaccines[id]
       const label=date || '待定日期'
       const item={id,name,done,status:done?'已打':!date?'待定':date<today?'未登记':'计划',
-        color:done?'#14755e':'#a55532',sub:(paid?'自选':'免费')+' · '+(done?[rec.date,rec.place,rec.note].filter(Boolean).join(' · '):note||'参考日期')}
+        color:done?'#14755e':'#A44230',sub:(paid?'自选':'免费')+' · '+(done?[rec.date,rec.place,rec.note].filter(Boolean).join(' · '):note||'参考日期')}
       const g=groups[groups.length-1]
       if(g && g.label===label)g.items.push(item)
       else groups.push({label,items:[item]})
@@ -107,12 +114,13 @@ Page({
         id, name, done: !!rec,
         sub: rec ? rec.date + (rec.note ? " · " + rec.note : "") : S.fmtDate(due),
         status: rec ? "已做" : (now >= due ? "待做" : "未到"),
-        color: rec ? "#4caf7d" : (now >= due ? "#e0a83c" : "#9a7f78")
+        color: rec ? "#14755E" : (now >= due ? "#A44230" : "#795E56")
       };
     });
     this.setData({ born: true, groups, customs, checkups, editing: null });
   },
   tapVaccine(e) {
+    this.editSaving=false
     const db = S.load(); const id = e.currentTarget.dataset.id;
     const v = V.catalog.find(x => x[0] === id);
     const rec = db.vaccines[id] || {};
@@ -123,6 +131,7 @@ Page({
     }});
   },
   tapCustom(e) {
+    this.editSaving=false
     const db = S.load(); const id = e.currentTarget.dataset.id || "";
     const c = db.customVaccines.find(x => x.id === id) || {};
     this.setData({ editing: {
@@ -132,6 +141,7 @@ Page({
     }});
   },
   tapCheckup(e) {
+    this.editSaving=false
     const db = S.load(); const id = e.currentTarget.dataset.id;
     const n = S.CHECKUP_NODES.find(x => x[0] === id);
     const rec = db.checkupsDone[id] || {};
@@ -145,8 +155,9 @@ Page({
     const ed = Object.assign({}, this.data.editing, { [e.currentTarget.dataset.k]: e.detail.value });
     this.setData({ editing: ed });
   },
-  cancelEdit() { this.setData({ editing: null }); },
+  cancelEdit() { this.editSaving=false; this.setData({ editing: null }); },
   saveEdit() {
+    if (this.editSaving || !this.data.editing) return; // 第五轮：连点只保存一次（自定义疫苗不重复新增）
     const db = S.load(); const ed = this.data.editing;
     if(ed.date && (ed.date> S.todayStr() || ed.date<db.baby.birth))return wx.showToast({title:'实际日期超出范围',icon:'none'})
     if(ed.plan && ed.plan<db.baby.birth)return wx.showToast({title:'计划早于出生日期',icon:'none'})
@@ -163,13 +174,23 @@ Page({
       if (ed.id) Object.assign(db.customVaccines.find(x => x.id === ed.id), data);
       else db.customVaccines.push(Object.assign({ id: S.uid() }, data));
     }
-    S.save(db); this.setData({ym:(ed.date||ed.plan||S.todayStr()).slice(0,7),selected:""}); this.refresh();
+    this.editSaving = true;
+    try { S.save(db); } catch (e) {
+      this.editSaving = false;
+      return wx.showToast({title:'保存失败，请重试',icon:'none'});
+    }
+    this.setData({ym:(ed.date||ed.plan||S.todayStr()).slice(0,7),selected:""}); this.refresh();
   },
   unmark() {
+    if (this.editSaving || !this.data.editing) return;
     const db = S.load(); const ed = this.data.editing;
     if (ed.kind === "vaccine") delete db.vaccines[ed.id];
     else if (ed.kind === "checkup") delete db.checkupsDone[ed.id];
     else db.customVaccines = db.customVaccines.filter(x => x.id !== ed.id);
-    S.save(db); this.setData({ym:(ed.date||ed.plan||S.todayStr()).slice(0,7),selected:""}); this.refresh();
+    this.editSaving = true;
+    try { S.save(db); } catch (e) {
+      this.editSaving = false;
+      return wx.showToast({title:'保存失败，请重试',icon:'none'});
+    } this.setData({ym:(ed.date||ed.plan||S.todayStr()).slice(0,7),selected:""}); this.refresh();
   }
 });

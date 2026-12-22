@@ -2,6 +2,7 @@ const S=require('../../utils/store')
 const R=require('../../utils/route')
 const P=require('../../utils/photo')
 const M=require('../../utils/remind')
+const C=require('../../utils/cleanup')
 const tip=title=>wx.showToast({title,icon:'none'})
 const types=[
   ['period','note'],['checkup','kick','note'],['growth','note'],['feed','diaper','vaccine','sleep','growth','note'],
@@ -9,27 +10,32 @@ const types=[
 ]
 const titles={note:'成长日记',vaccine:'疫苗体检'}
 const emojis=['🌱','🤰','🎂','🍼','🧸','🎒']
-function addDays(d,n){const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+n);return R.dayOf(t)}
-function range(db,stop){
-  const b=db.baby.birth
-  if(stop===2)return b?[b,b]:[null,null]
-  if(!b)return stop===0?['0000-01-01',db.due?addDays(db.due,-280):'9999-12-31']:['0000-01-01','9999-12-31']
-  if(stop===0)return ['0000-01-01',addDays(b,-281)]
-  if(stop===1)return [addDays(b,-280),addDays(b,-1)]
-  if(stop===3)return [b,R.dayOf(S.addMonths(b,12))]
-  if(stop===4)return [addDays(R.dayOf(S.addMonths(b,12)),1),R.dayOf(S.addMonths(b,36))]
-  return [addDays(R.dayOf(S.addMonths(b,36)),1),'9999-12-31']
-}
+const range=R.stageRange
 Page({
-  data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false},
-  onLoad(){wx.hideShareMenu()},
+  data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:30,first:false,pendingCleanups:[],pendingCleanup:'',cleanupSaveFailed:false},
+  onLoad(){wx.hideShareMenu();this.refreshCleanup()}, // R-021-01 重启读回待清理队列，提供重试入口
+  // D-45 导入代次：切家人预览/取消/卸载都递增代次，旧导入/保存回调凭旧 token 一律失效，
+  // 不得把含坐标/故事的私密草稿或诊断写回（尤其家人预览）。不是仅隐藏按钮。
+  invalidateImport(){
+    this.importGen=(this.importGen||0)+1
+    this.busy=false
+    this.setData({drafts:[],reports:[],readyCount:0,pendingCount:0,skipped:0})
+    if(wx.hideLoading)wx.hideLoading()
+  },
+  onUnload(){this.invalidateImport()},
   onShow(){
-    if(this.data.drafts.length||this.data.reports.length)return
+    this.refreshCleanup()
+    if(this.data.family&&(this.data.drafts.length||this.data.reports.length))this.invalidateImport()
+    if(!this.data.family&&(this.data.drafts.length||this.data.reports.length))return
     const db=S.load(),today=S.todayStr()
     const current=R.current(db)
     const first=current<0
-    const stop=first?-1:(this.data.stop<0?current:this.data.stop)
-    this.setData({current,stop,today,first,scrollTo:'st'+Math.max(stop,0)})
+    // R-028 回看不改当前阶段：每次进入默认当前阶段；只有从补录页返回才保留浏览位置（R-029 返回原日）
+    const keep=this.keepBrowse&&!first
+    this.keepBrowse=false
+    const stop=first?-1:(keep?this.data.stop:current)
+    this.setData({current,stop,today,first,scrollTo:'st'+Math.max(stop,0),
+      selectedDay:keep?this.data.selectedDay:''})
     this.draw()
   },
   goTodos(){wx.switchTab({url:'/pages/timeline/timeline'})},
@@ -53,8 +59,16 @@ Page({
     const actions=(types[stop]||[]).map(k=>({k,title:titles[k]||S.TYPES[k].label}))
     const pending=family?[]:M.todayTodos(db,S.todayStr()).filter(t=>!t.done)
     const focus=pending.find(t=>t.vaccine) || pending[0]
+    const sel=this.data.selectedDay
+    const selGroup=sel?groups[sel]:null
+    const selDetail=sel?{date:sel,age:R.age(sel,db.baby.birth),
+      pics:selGroup?selGroup.pics:[],logs:selGroup?selGroup.logs:[],plans:selGroup?selGroup.plans:[]}:null
+    // R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（如未来阶段）禁用实际补录
+    const hist=this.histRange(db,stop)
     this.setData({todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,more:dates.length>limit,birth:db.baby.birth,
-      empty:!cards.length,stageName:R.labels[stop]||''})
+      empty:!cards.length,stageName:R.labels[stop]||'',selDetail,
+      rangeFrom:hist?hist[0]:'',rangeTo:hist?hist[1]:today,canAdd:!!hist,
+      browsing:stop!==this.data.current})
   },
   station(e){
     const stop=+e.currentTarget.dataset.i
@@ -66,19 +80,56 @@ Page({
   confirmBirth(){
     if(!this.data.picked)return tip('请先选择出生日期')
     const db=S.load();db.baby.birth=this.data.picked;S.save(db)
-    this.setData({birthday:false});this.visit(this.data.pending)
+    this.setData({birthday:false})
+    if(this.data.first)this.setCurrent(this.data.pending)
+    else this.visit(this.data.pending)
   },
   visit(stop){
-    const db=S.load();db.stop=stop;db.stage=R.stage(stop);S.save(db)
-    this.setData({stop,current:stop,first:false,limit:30,scrollTo:'st'+stop})
+    // R-028 只是回看：不写持久状态。首次选站走 setCurrent。
+    if(this.data.first){this.setCurrent(stop);return}
+    this.setData({stop,limit:30,scrollTo:'st'+stop,selectedDay:''})
     this.draw();wx.pageScrollTo({scrollTop:0,duration:200})
   },
+  setCurrent(stop){
+    const db=S.load();db.stop=stop;db.stage=R.stage(stop);S.save(db)
+    this.setData({stop,current:stop,first:false,limit:30,scrollTo:'st'+stop,selectedDay:''})
+    this.draw();wx.pageScrollTo({scrollTop:0,duration:200})
+  },
+  makeCurrent(){this.setCurrent(this.data.stop);tip('已设为当前阶段')},
+  // R-029-01 历史范围：阶段起止与今天取交集，空区间返回 null（与记录表单共用 route 口径）
+  histRange(db,stop){return R.histRange(db,stop)},
+  pickDay(e){
+    // R-029 在所浏览阶段内选任意日期（含无记录日），看当天详情；R-029-01 选择时校验不跨阶段、不进未来
+    const d=e.detail.value
+    if(!d)return
+    const hist=this.histRange(S.load(),this.data.stop)
+    if(!hist||d<hist[0]||d>hist[1])return tip('只能选这个阶段内、今天以前的日期')
+    this.setData({selectedDay:d});this.draw()
+  },
+  clearDay(){this.setData({selectedDay:''});this.draw()},
   add(e){
     const k=e.currentTarget.dataset.k
-    if(k==='vaccine'){getApp().activeDay=S.todayStr();wx.navigateTo({url:'/pages/vaccine/vaccine'});return}
-    wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+S.todayStr()})
+    const today=S.todayStr()
+    // 疫苗是计划，未来日期另行保留，不受历史补录范围限制
+    if(k==='vaccine'){
+      const day=this.data.selectedDay||today
+      this.keepBrowse=true
+      getApp().activeDay=day;wx.navigateTo({url:'/pages/vaccine/vaccine?day='+day});return
+    }
+    // R-029-01 跳转时校验：空区间禁用；今天不在本站时必须先选合法日期
+    const hist=this.histRange(S.load(),this.data.stop)
+    if(!hist)return tip('这个阶段还没到，不能补录')
+    let day=this.data.selectedDay
+    if(!day){
+      if(today<hist[0]||today>hist[1])return tip('请先选一个日期再补录')
+      day=today
+    }
+    if(day<hist[0]||day>hist[1])return tip('只能补录这个阶段内、今天以前的日期')
+    this.keepBrowse=true
+    // R-029-01（第二次整改）把浏览站点（非持久当前站）传给表单，表单内改日期/保存都按该站重算拦截
+    wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+day+'&stop='+this.data.stop})
   },
-  goSettings(){wx.navigateTo({url:'/pages/settings/settings'})},
+  goSettings(){this.keepBrowse=true;wx.navigateTo({url:'/pages/settings/settings'})}, // 78 返回保留回看站/选中日
   toggleDay(e){
     const d=e.currentTarget.dataset.date, openDays={...(this.data.openDays||{})}
     openDays[d]=!openDays[d]; this.setData({openDays}); this.draw()
@@ -90,26 +141,39 @@ Page({
     const text=(this.data.feedbackText||'').trim()
     if(!text)return tip('写一句话再复制')
     wx.setClipboardData({data:M.feedbackText('时光页',text),
-      success:()=>{this.setData({feedback:false});tip('已复制，粘贴发微信就行')}})
+      success:()=>{this.setData({feedback:false});tip('已复制，粘贴发微信就行')},
+      fail:()=>tip('复制失败，请重试')}) // 76 失败不误报，弹窗与文本保留可重试
   },
   switchRole(){
     const family=!this.data.family
+    this.invalidateImport() // 进出预览都使旧导入回调失效，草稿/诊断不带进预览、退出也不复活
     if(family)wx.hideTabBar();else wx.showTabBar()
     this.setData({family,limit:30});this.draw()
     wx.pageScrollTo({scrollTop:0,duration:0})
   },
   older(){this.setData({limit:this.data.limit+30});this.draw()},
   preview(e){
+    // 第十一轮同类审计：家人预览大图按最新库复验，改私密后旧卡片不得再打开；
+    // 预览列表也只含最新仍家人可见的照片。自己看时保持原行为。
+    if(this.data.family){
+      const db=S.load(),id=e.currentTarget.dataset.id
+      const rec=(db.records||[]).find(r=>r.id===id)
+      if(!rec||!rec.photoPath||rec.family!==true){tip('这张已改私密或失效');this.draw();return}
+      const urls=(db.records||[]).filter(r=>r.photoPath&&r.family===true).map(r=>r.photoPath)
+      wx.previewImage({urls,current:rec.photoPath});return
+    }
     const urls=[].concat(...this.data.cards.map(c=>c.pics.map(p=>p.path)))
     const current=e.currentTarget.dataset.path
     if(urls.includes(current))wx.previewImage({urls,current})
   },
   updateDrafts(drafts,reports=this.data.reports){
+    if(this.data.family){drafts=[];reports=[]} // D-45 预览隔离：私密草稿与诊断一律不进家人预览
     const readyCount=drafts.filter(d=>d.ready||d.id).length
     this.setData({drafts,reports,readyCount,pendingCount:drafts.length-readyCount,
       skipped:reports.length,today:S.todayStr()})
   },
   diagnose(e){
+    if(this.data.family)return // D-45 诊断含坐标等私密信息，预览中不可见不可复制
     const {i,duplicate}=e.currentTarget.dataset
     const row=duplicate?this.data.reports[i]:this.data.drafts[i]
     if(!row)return
@@ -118,12 +182,12 @@ Page({
       success:r=>{if(r.confirm)wx.setClipboardData({data:content,fail:()=>tip('复制失败，请重试')})}})
   },
   accept(e){
-    if(this.busy)return
+    if(this.busy||this.data.family)return
     const d=this.data.drafts[e.currentTarget.dataset.i]
     if(d.date){d.ready=true;d.label='已确认日期';this.updateDrafts(this.data.drafts)}
   },
   batchDay(e){
-    if(this.busy)return
+    if(this.busy||this.data.family)return
     const date=e.detail.value
     if(!date||date>S.todayStr())return
     this.updateDrafts(this.data.drafts.map(d=>d.ready||d.id?d:{...d,date,ready:true,label:'批量指定日期'}))
@@ -133,42 +197,51 @@ Page({
   pick(source){
     if(this.busy||this.data.family)return
     this.busy=true
+    const gen=(this.importGen=(this.importGen||0)+1) // D-45 本次导入 token
+    const alive=()=>gen===this.importGen&&!this.data.family
     const callbacks={
       success:async res=>{
-        const rejected={unsupported:0,unreadable:0}
+        if(!alive())return // 已切预览/取消/卸载/被新一批取代：迟到回调直接丢弃
+        const rejected={unsupported:0,unreadable:0,corrupt:0}
         wx.showLoading({title:'读取拍摄日期',mask:true})
         try{
           const seen=new Set(S.load().records.map(r=>r.photoHash).filter(Boolean)),drafts=[],reports=[]
           for(const f of res.tempFiles){
-            if(source==='file'){
-              const issue=await P.checkFile(f)
-              if(issue){rejected[issue]++;continue}
-            }
+            // D-41/D-42a 三入口统一内容与解码检查：伪装/截断/解码失败不进草稿，
+            // 坏图只跳过自身，同批好图继续导入（D-45 代次守卫保留）
+            const issue=await P.checkFile(f)
+            if(!alive())return
+            if(issue){rejected[issue]++;continue}
             const item=await P.inspect({...f,tempFilePath:f.tempFilePath||f.path},S.todayStr(),
               source==='chat'?'聊天图片':source==='file'?'聊天文件':'相册或拍照')
+            if(!alive())return
             if(item.hash&&seen.has(item.hash)){reports.push({report:item.report});continue}
             if(item.hash)seen.add(item.hash)
             drafts.push(item)
           }
+          if(!alive())return
           this.updateDrafts(drafts,reports)
           wx.pageScrollTo({scrollTop:0,duration:0})
         }catch(_){
+          if(!alive())return
           wx.hideLoading();this.busy=false
           return tip('读取异常，请单独选择一张照片重试')
         }
-        this.busy=false;wx.hideLoading()
+        if(gen===this.importGen)this.busy=false
+        wx.hideLoading()
         const reasons=[]
         if(rejected.unsupported)reasons.push(rejected.unsupported+' 个文件未识别为支持的图片。支持 JPEG、PNG、HEIC、HEIF、WebP。')
+        if(rejected.corrupt)reasons.push(rejected.corrupt+' 个文件图片已损坏或不完整，已跳过，请换原图重试。')
         if(rejected.unreadable)reasons.push(rejected.unreadable+' 个文件无法读取，请先在微信聊天里打开文件并下载完整后重试。')
         if(reasons.length)wx.showModal({title:'已跳过部分文件',content:reasons.join('\n'),showCancel:false})
 
-      },fail:e=>{this.busy=false;if(!/cancel/.test(e.errMsg))tip('未能选择照片，请检查授权')}}
+      },fail:e=>{if(!alive())return;this.busy=false;if(!/cancel/.test(e.errMsg))tip('未能选择照片，请检查授权')}}
     if(source==='chat')wx.chooseMessageFile({count:9,type:'image',...callbacks})
     else if(source==='file')wx.chooseMessageFile({count:9,type:'all',...callbacks})
     else wx.chooseMedia({count:9,mediaType:['image'],sourceType:['album','camera'],sizeType:['original'],...callbacks})
   },
   change(e){
-    if(this.busy)return
+    if(this.busy||this.data.family)return
     const {i,k}=e.currentTarget.dataset
     if(k==='date'){
       const d=this.data.drafts[i]
@@ -176,14 +249,92 @@ Page({
       this.updateDrafts(this.data.drafts)
     }else this.setData({['drafts['+i+'].'+k]:e.detail.value})
   },
-  remove(e){if(!this.busy)this.updateDrafts(this.data.drafts.filter((_,i)=>i!==+e.currentTarget.dataset.i))},
-  cancel(){if(!this.busy)this.updateDrafts([],[])},
+  remove(e){if(!this.busy&&!this.data.family)this.updateDrafts(this.data.drafts.filter((_,i)=>i!==+e.currentTarget.dataset.i))},
+  cancel(){this.invalidateImport()}, // D-45 取消（含导入进行中）使旧回调失效并清草稿/诊断
   edit(e){
     const r=S.load().records.find(r=>r.id===e.currentTarget.dataset.id)
     if(!r||this.data.family)return
+    // 编辑基线在进入编辑时锁定：冲突后直接重试不得自动刷新基线静默覆盖对方修改；
+    // 重新加载（再次 edit）才刷新基线，取消/移除为明确放弃。
+    const editFields=['ts','photoDate','photoTime','place','gps','family','story']
+    const base=JSON.stringify(editFields.map(k=>r[k]??null))
     this.setData({skipped:0,readyCount:1,pendingCount:0,reports:[],drafts:[{id:r.id,path:r.photoPath,date:r.photoDate||R.dayOf(r.ts),time:r.photoTime??S.fmtTime(r.ts),
-      place:r.place||'',gps:r.gps||'',keep:!!r.gps,shared:!!r.family,story:r.story||'',auto:true}]})
+      place:r.place||'',gps:r.gps||'',keep:!!r.gps,shared:!!r.family,story:r.story||'',auto:true,base}]})
     wx.pageScrollTo({scrollTop:0,duration:0})
+  },
+  deletePhoto(){
+    const d=this.data.drafts[0]
+    if(this.busy||this.deletingPhoto||!d||!d.id)return // 第五轮：连点不重复弹删除确认
+    this.deletingPhoto=true
+    wx.showModal({title:'删除这张照片？',
+      content:'只删小程序里的副本，不删手机相册原件；同日照护记录不受影响。',
+      confirmText:'继续',confirmColor:'#d93a2b',
+      fail:()=>{this.deletingPhoto=false},
+      success:r=>{
+        if(!r.confirm){this.deletingPhoto=false;return} // 取消：无变化，释放可再删
+        wx.showModal({title:'真的删除？',content:'删完不能恢复（相册原件还在）。',
+          confirmText:'删除',confirmColor:'#d93a2b',
+          success:async r2=>{
+            if(!r2.confirm){this.deletingPhoto=false;return}
+            const db=S.load()
+            const plan=R.planPhotoDelete(db,d.id)
+            if(!plan){this.deletingPhoto=false;return tip('照片不存在')}
+            try{
+              db.records=plan.records;S.save(db)
+            }catch(e){this.deletingPhoto=false;return tip('删除失败，请重试')} // 保存失败可重试，草稿保留
+            this.updateDrafts([],[]);this.draw()
+            // R-021-01 首次删除同样先核对归属（与重试一致）：非自有照片路径不触发删除、
+            // 也不入队（记录已删，异常路径文件不动）；目录未知不删，入队待目录可知时重试
+            if(plan.fileToDelete&&C.photoDir(wx.env.USER_DATA_PATH)&&!C.isOwnPhoto(plan.fileToDelete,wx.env.USER_DATA_PATH)){
+              this.deletingPhoto=false;return tip('已删除')
+            }
+            // R-021-01 等文件删除结果：失败不提示已删除，保留路径可重试（共用文件 plan 已排除）
+            if(plan.fileToDelete&&(!C.photoDir(wx.env.USER_DATA_PATH)||!(await S.deletePhotoFile(plan.fileToDelete)))){
+              C.enqueue(plan.fileToDelete) // 持久化多项队列，连续失败不互相覆盖
+              this.refreshCleanup()
+              // R-021-01 落盘失败明确提示：任务只在内存，先别关闭小程序，点重试当次清理
+              const saveFailed=C.isSaveFailed()
+              wx.showModal({title:'记录已删，副本未清理',
+                content:saveFailed
+                  ?'照片文件没删掉，待清理任务保存失败（可能空间不足），先别关闭小程序，点重试再清理一次。'
+                  :'照片文件没删掉，点重试再清理一次。',
+                confirmText:'重试清理',cancelText:'稍后',
+                success:r3=>{if(r3.confirm)this.retryCleanup()}})
+              this.deletingPhoto=false;return
+            }
+            this.deletingPhoto=false;tip('已删除')
+          }})
+      }})
+  },
+  // R-021-01 待清理队列读回（重启/切页后仍在；落盘失败时内存任务也在），pendingCleanup 保留首项兼容旧界面判断
+  refreshCleanup(){
+    const list=C.loadQueue().map(x=>x.path)
+    this.setData({pendingCleanups:list,pendingCleanup:list[0]||'',cleanupSaveFailed:C.isSaveFailed()})
+    return list
+  },
+  // R-021-01 逐项重试：删前核对自有照片目录与共用引用，非自有路径不删并作废；
+  // 成功逐项移除；重复点击不并发重复删
+  async retryCleanup(){
+    if(this.cleanupBusy)return
+    if(!this.refreshCleanup().length)return
+    this.cleanupBusy=true
+    try{
+      const out=await C.retryAll({
+        deleteFile:p=>S.deletePhotoFile(p),
+        // 删除失败核对文件是否还在：已不存在视为清理完成（队列移除未落盘重启复现也不卡住）
+        fileExists:p=>S.photoFileExists(p),
+        isReferenced:p=>S.load().records.some(r=>r.photoPath===p),
+        userDataPath:wx.env.USER_DATA_PATH
+      })
+      this.refreshCleanup()
+      const cleaned=out.removed.length+(out.gone?out.gone.length:0)
+      if(out.saveFailed&&out.remaining.length)tip('待清理任务保存失败，先别关闭小程序，可稍后再试')
+      // 文件已清理但队列未保存：明说重启后可能再提示，不让用户找不存在的重试入口
+      else if(out.saveFailed)tip('副本已清理，清理记录保存失败，重启后可能再提示一次')
+      else if(!out.remaining.length)tip(out.rejected.length?'副本已清理，已跳过非照片路径':'副本已清理')
+      else if(cleaned)tip('已清理 '+cleaned+' 张，还有 '+out.remaining.length+' 张未清理')
+      else tip('副本仍未清理，可稍后再试')
+    }finally{this.cleanupBusy=false}
   },
   async save(){
     if(this.busy||this.data.family)return
@@ -191,31 +342,85 @@ Page({
     if(!selected.length)return tip('请先选择或确认日期')
     const pending=this.data.drafts.filter(d=>!d.ready&&!d.id)
     this.busy=true
-    const created=[],db=S.load(),dates=new Set()
+    const gen=(this.importGen=(this.importGen||0)+1) // D-45 保存同样受代次约束
+    const alive=()=>gen===this.importGen&&!this.data.family
+    // R-010-D 照片处理是异步的：处理期间绝不持有旧库整表保存。先逐张处理图片、
+    // 收集按记录 ID 的增量变更，全部处理完再重新读取最新库提交增量，
+    // 保护期间并发新增/修改/删除的数据（旧版在此丢失并发新增的 90mL 喂奶）。
+    // D-42b 逐张隔离：一张失败只留该张草稿，好图照常入库，重试不重复。
+    const changes=[],failed=[],created=[],dates=new Set()
+    const editFields=['ts','photoDate','photoTime','place','gps','family','story']
+    const fingerprint=r=>r?JSON.stringify(editFields.map(k=>r[k]??null)):''
+    const baseDb=S.load() // 仅取编辑对象指纹，不作提交底本
     wx.showLoading({title:'保存到本机',mask:true})
-    try{
-      for(const p of selected){
+    for(const p of selected){
+      let photoPath=''
+      try{
         if(!p.date||p.date>S.todayStr())throw Error('date')
         const ts=new Date(p.date+'T'+(p.time||'00:00')+':00').getTime()
-        let r=db.records.find(r=>r.id===p.id)
-        if(!p.id){
-          const id=S.uid(),photoPath=await P.savePixels(p.path,id)
+        const fields={photoDate:p.date,photoTime:p.time,place:(p.place||'').trim(),
+          gps:p.keep?p.gps:'',family:p.shared,story:(p.story||'').trim()}
+        if(p.id){
+          const base=baseDb.records.find(r=>r.id===p.id)
+          if(!base){p.conflict='deleted';throw Error('missing')}
+          // 第五轮 P2：草稿缺失原始基线（旧草稿/异常恢复）禁止拿当前库现取
+          // 指纹冒充基线直接覆盖已有记录；留草稿并提示重新加载（再次 edit）。
+          if(typeof p.base!=='string'||!p.base){p.conflict='no-base';throw Error('no-base')}
+          if(base.type==='photo')fields.ts=ts
+          changes.push({kind:'edit',id:p.id,fields,base:p.base,draft:p})
+        }else{
+          const id=S.uid();photoPath=await P.savePixels(p.path,id)
           created.push(photoPath)
-          r={id,photoPath,photoId:id,type:'photo',photoHash:p.hash};db.records.push(r)
+          if(!alive()){ // 已切预览/取消/卸载：不提交，清理本次全部副本，静默失效
+            created.forEach(x=>S.deletePhotoFile(x))
+            wx.hideLoading();if(gen===this.importGen)this.busy=false
+            return
+          }
+          changes.push({kind:'new',draft:p,record:{id,photoPath,photoId:id,type:'photo',
+            photoHash:p.hash,photoRawTime:p.rawTime||'',photoTzOffset:p.tzOffset||'',ts,...fields}})
         }
-        if(r.type==='photo')r.ts=ts
-        Object.assign(r,{photoDate:p.date,photoTime:p.time,place:p.place.trim(),gps:p.keep?p.gps:'',family:p.shared,story:p.story.trim()})
         dates.add(p.date)
+      }catch(e){
+        if(photoPath){created.splice(created.indexOf(photoPath),1);S.deletePhotoFile(photoPath)}
+        failed.push(p)
       }
-      S.save(db)
-    }catch(e){
-      created.forEach(S.deletePhotoFile)
-      wx.hideLoading();this.busy=false
-      return tip(e.message==='date'?'请核对照片日期':'保存失败，请检查空间或改选 JPEG')
     }
-    wx.hideLoading();this.busy=false;this.updateDrafts(pending,[])
+    if(!alive()){created.forEach(x=>S.deletePhotoFile(x));wx.hideLoading();if(gen===this.importGen)this.busy=false;return}
+    // 提交：重新读取最新库，按 ID 应用增量；编辑对象被并发删除不复活、
+    // 被并发修改不覆盖（该张留草稿重试），并发新增/删除其他记录原样保留。
+    let saved=0
+    if(changes.length){
+      const db=S.load(),applied=[]
+      for(const c of changes){
+        if(c.kind==='new'){
+          if(!db.records.some(r=>r.id===c.record.id))db.records.push(c.record)
+          applied.push(c)
+        }else{
+          const cur=db.records.find(r=>r.id===c.id)
+          if(!cur||fingerprint(cur)!==c.base){c.draft.conflict=!cur?'deleted':'modified';failed.push(c.draft);continue}
+          Object.assign(cur,c.fields);applied.push(c)
+        }
+      }
+      if(applied.length){
+        try{S.save(db);saved=applied.length}
+        catch(e){
+          // 写库失败：本次新写副本全清理，全部草稿保留可重试，不提示成功
+          created.forEach(x=>S.deletePhotoFile(x))
+          wx.hideLoading();if(gen===this.importGen)this.busy=false
+          this.updateDrafts(pending.concat(selected),[])
+          return tip('保存失败，请检查空间后重试')
+        }
+      }
+    }
+    wx.hideLoading();if(gen===this.importGen)this.busy=false
+    const remain=pending.concat(failed)
+    this.updateDrafts(remain,[])
     this.setData({limit:30});this.draw()
-    if(pending.length)wx.pageScrollTo({scrollTop:0,duration:0})
-    tip('已归入 '+dates.size+' 天'+(pending.length?'，还有 '+pending.length+' 张待核对':''))
+    if(remain.length)wx.pageScrollTo({scrollTop:0,duration:0})
+    if(saved&&failed.length)tip('已保存 '+saved+' 张，'+failed.length+' 张保存失败保留草稿，可重试')
+    else if(failed.some(d=>d.conflict==='no-base'))tip('照片编辑信息不完整，未覆盖已有记录；请关闭后重新打开这张照片再编辑')
+    else if(failed.some(d=>d.conflict))tip('照片已被修改或删除，未覆盖对方结果；重新打开可加载最新内容')
+    else if(saved)tip('已归入 '+dates.size+' 天'+(pending.length?'，还有 '+pending.length+' 张待核对':''))
+    else tip('保存失败，请检查空间或改选 JPEG')
   }
 })

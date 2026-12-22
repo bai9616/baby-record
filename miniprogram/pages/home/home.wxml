@@ -59,7 +59,7 @@
   <!-- 已出生 -->
   <block wx:else>
     <view class="card hero" wx:if="{{ageText}}">
-      <view class="hero-sub" style="font-size:32rpx;color:#3d2c29;">{{ageText}}</view>
+      <view class="hero-sub" style="font-size:32rpx;color:#4A302B;">{{ageText}}</view>
     </view>
     <view class="card">
       <view class="card-title">快速记录</view>
@@ -82,7 +82,7 @@
     <view class="card" wx:if="{{nextVaccine}}" bindtap="goVaccine">
       <view class="card-title">💉 下一针</view>
       <view style="font-size:34rpx;font-weight:700;">{{nextVaccine.name}}
-        <text style="color:#9a7f78;font-weight:400;font-size:26rpx;">  {{nextVaccine.sub}}</text></view>
+        <text style="color:#795E56;font-weight:400;font-size:26rpx;">  {{nextVaccine.sub}}</text></view>
     </view>
     <view class="card">
       <view class="card-title">最近一条</view>
