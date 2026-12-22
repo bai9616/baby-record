@@ -367,3 +367,13 @@ EXIF `OffsetTimeOriginal` 字符串跨越分块读取边界且未补全时（4Mi
 - 冲突位置（PF 本机 TinyJar-1222-Review 未提交改动）：journey.js draw()/switchRole()/preview()/resumeDraft()；journey.wxml .tl 与分页按钮守卫、选日空提示；photoTimeline.js dayGroups；tests/r045-photo-timeline.cjs、tests/check.cjs。缺本机候选版，组合未验；未覆盖本地目录、未回退界面。
 - 未验：微信真机文件选择/拍摄元数据（选图剥 HEIF 仍待真机落拍摄日）、真机渲染/小屏、与本机候选版组合、实际截图（以永久用例与可复现探针代替）。发布仍因实际在用旧包基线未确认而阻断。
 - 请 Codex 同 SHA 独立复审：重点 31 天分页本人/家人、去重实际展示集合口径、家人模型无年龄/阶段/生日/私密日期、选日互斥与回到全部恢复分页。
+
+## R-045-T01 二次复审 P1 整改（2026-12-23，Issue #2 二次复审退回）
+
+- 分支 muse/r045-photo-timeline（基线交接 7b928cf、业务 baf005a，已核远端头未变）；整改业务提交 195e9a25478ab98d99804a2c77ddbd73895b4ffb，交接提交为本提交。未动 main/integration/tinyjar/archive/*/候选/gh-pages/muse/r046-backup-ui，未合并、未上传微信、未发布、未迁移历史数据、未启用云同步。存储键 baby-record-v1 不变，生成展示不写库，零数据迁移。
+- 旧版复现（7b928cf，虚构样本，Node v24.22.1、TZ=Asia/Shanghai）：Codex 探针 61 条每小时授权日记、n0 关联 11月4日授权照片，limit=30/60 时照片在 11月4日卡片，limit=90 父日记进入成长列表后照片被抑制、改挂 11月1日父日记缩略图；新增永久用例先行失败（跨阶段/跨日归属断言）。
+- 修复：photoTimeline.dayGroups 去重仅当子照片拍摄日与父记录同日且父记录实际展示时才抑制照片墙；跨日子照片永不被父记录抑制，始终在拍摄日照片墙。journey draw() 成长列表缩略图仅同日子照片，跨日照片不挂父项。编辑日记表单仍列全部关联照片（可编辑跨日附件），展示与编辑口径分离。家人严格 family===true 与私密不误放保留。
+- 测试：tests/r045-photo-timeline.cjs 新增二次复审永久用例（61 条探针本人/家人 limit 30/60/90 归属与次数、私密跨日不误放、选父日 11-01 不带出/选拍摄日 11-04 详情一次、跨阶段出生日卡片归属、改日期 11-05 重启重算、模块层父已展示不抑制跨日），修复后通过；原同日去重断言保留，跨阶段断言按新归属口径更严。node scripts/regression.cjs 24/25，唯一未过 journey-layout.cjs 本机缺 Playwright（Cannot find module 'playwright'，既有环境问题，缺依赖不算通过）。
+- 冲突位置（PF 本机/integration 未提交或新基线改动）：journey.js draw() 成长列表组装、photoTimeline.js dayGroups、tests/r045-photo-timeline.cjs。缺本机候选版，组合未验；未覆盖本地目录、未回退界面。
+- 未验：微信真机渲染/拍摄元数据、与 integration/tinyjar 新基线及本机候选版组合、实际截图（以永久用例代替）。发布仍因实际在用旧包基线未确认而阻断。
+- 请 Codex 同 SHA 独立复审：重点 61 条探针三档 limit 本人/家人归属与次数、选原日/新日、跨阶段、改日期重启、私密跨日不误放。
