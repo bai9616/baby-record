@@ -51,6 +51,10 @@ async function check(){
  data.records.push({type:'feed',ts:new Date('2025-10-27T12:00:00').getTime(),kind:'奶粉',ml:100})
  data.customVaccines.push({plan:'2025-10-28',name:'reminder'})
  page.draw()
+ // R-045-T01 复审整改 P2：导入后落在选日详情，全部卡片互斥不渲染；回到全部恢复
+ assert.equal(page.data.cards.length,0)
+ assert.ok(page.data.selDetail&&page.data.selDetail.pics.length>=1)
+ page.clearDay()
  // R-045-T01 里程碑生成展示：出生/满月/周岁即使无同日记录也成卡（2 记录日+3 里程碑日）
  assert.equal(page.data.cards.length,5)
  assert.deepEqual(page.data.cards.filter(c=>c.milestones.length).map(c=>c.date).sort(),
@@ -61,9 +65,13 @@ async function check(){
  const view=JSON.stringify(page.data.cards)
  assert(view.includes('sample story')&&!/hidden|secret|奶粉|reminder|34.25000|12:34/.test(view))
  assert.equal(page.data.cards.length,1)
- assert.equal(page.data.cards[0].age,'出生第 16 天 · 已满 0 个月') // R-045-T01 含已满月龄
+ assert.equal(page.data.cards[0].age,'') // R-045-T01 复审整改：家人卡片不带年龄（结合日期可反推生日）
+ assert.ok(!/出生第|已满|2025-10-12/.test(JSON.stringify(page.data.cards)))
  page.switchRole()
  page.edit(tap({id:data.records[0].id}));page.data.drafts[0].date='2025-10-28';await page.save()
+ assert.equal(page.data.selDetail.date,'2025-10-28') // 改日期后回看新拍摄日详情
+ assert.equal(page.data.selDetail.pics.length,2)
+ page.clearDay()
  assert(page.data.cards.some(c=>c.date==='2025-10-28'&&c.pics.length===2))
  console.log('PASS: date/GPS, damaged EXIF, age, stage, record link, duplicates, save, stage list, reminder, viewer privacy and regrouping')
 }

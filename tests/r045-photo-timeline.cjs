@@ -105,6 +105,28 @@ g = T.dayGroups(db5, opts({ events: [{ name: "乙肝②", date: "2026-12-25", do
   { name: "已打苗", date: "2026-12-20", done: true, kind: "vaccine" }] }))["2026-12-25"];
 assert.deepEqual(g.plans, ["乙肝②"]);
 
+// 复审整改（0a53292 退回）：家人模型不带年龄/推导阶段；去重按实际展示集合；
+// 仅日记日期成组可达，私密日记日期不进家人面
+g = T.dayGroups(db2, opts({ family: true }))["2026-11-12"];
+assert.equal(g.age, "", "家人卡片不带年龄（可反推生日）");
+assert.equal(g.ageInfo, null, "家人模型不带年龄/阶段推导字段");
+assert.ok(!/出生第|已满|婴儿期|2026-10-12/.test(JSON.stringify(g)), "家人组不泄漏生日推导信息");
+g = T.dayGroups(db2, opts({ shownParentIds: [] }))["2026-11-12"];
+assert.deepEqual(g.pics.map(p => p.id), ["p1", "np1", "p2"],
+  "父日记未实际展示（分页外/跨阶段/选日外）时子照片进照片墙，不漏显");
+g = T.dayGroups(db2, opts({ shownParentIds: ["n1"] }))["2026-11-12"];
+assert.deepEqual(g.pics.map(p => p.id), ["p1", "p2"], "父日记已展示时子照片只在缩略图出现一次");
+const db6 = { baby: { birth: "2026-10-12" }, due: "", records: [
+  { id: "dOnly", type: "note", ts: ts("2026-11-20", "10:00"), text: "仅日记的一天", family: true },
+  { id: "dPriv", type: "note", ts: ts("2026-11-21", "10:00"), text: "私密日记XYZ", family: false }
+], vaccines: {}, customVaccines: [], checkupsDone: {}, vaccinePlan: null };
+assert.ok(T.dayGroups(db6, opts())["2026-11-20"], "仅日记日期本人成组可达");
+assert.ok(T.dayGroups(db6, opts())["2026-11-21"], "私密日记日期本人成组");
+const famGroups6 = T.dayGroups(db6, opts({ family: true }));
+assert.ok(famGroups6["2026-11-20"], "授权日记日期家人成组");
+assert.ok(!famGroups6["2026-11-21"], "私密日记日期不进家人面（不泄漏日期存在）");
+assert.ok(!JSON.stringify(famGroups6).includes("私密日记XYZ"), "家人不带私密日记内容");
+
 // 日期排序与分页（>30 天翻页、重启重算一致）
 const dates = T.orderDates(["2026-12-20", "2026-12-22", "2026-12-25", "2026-12-21", "2026-12-24"], "2026-12-22");
 assert.deepEqual(dates, ["2026-12-22", "2026-12-25", "2026-12-24", "2026-12-21", "2026-12-20"]);
@@ -196,6 +218,137 @@ async function main() {
   assert.ok(toasts.some(t => t.includes("已保存 1 张") && t.includes("1 张保存失败")), "部分失败如实统计: " + toasts.join("/"));
   assert.equal(jp.data.drafts.length, 1, "失败草稿保留重试");
   assert.equal(store.records.find(r => r.id === "p1").photoDate, "2026-11-12", "冲突不覆盖并发修改");
+
+  // ---- 复审整改三项（0a53292 退回，先复现后修复）----
+  const countPhoto = (jp2, id) =>
+    jp2.data.cards.flatMap(c => c.pics.map(p => p.id)).filter(x => x === id).length +
+    jp2.data.growthList.flatMap(r => (r.photos || []).map(p => p.id)).filter(x => x === id).length +
+    ((jp2.data.selDetail || {}).pics || []).map(p => p.id).filter(x => x === id).length;
+  const baseStore = records => ({ baby: { name: "虚构宝宝", birth: "2026-10-12" }, stage: "born", stop: 3,
+    due: "", lmp: "", records, vaccines: {}, customVaccines: [], checkupsDone: {},
+    vaccinePlan: { ids: [], dates: {} }, reminders: [], reminderDone: {} });
+
+  // 1) P1 分页漏显：31 天授权日记，最早日记挂授权照片（Codex 探针原样）
+  const recs31 = [];
+  for (let i = 0; i < 31; i++) {
+    const d = T.addDays("2026-11-01", i);
+    recs31.push({ id: "d" + i, type: "note", ts: ts(d, "10:00"), text: "日记" + i, family: true });
+  }
+  recs31.push({ id: "early", type: "photo", parentId: "d0", ts: ts("2026-11-01", "10:01"),
+    photoDate: "2026-11-01", photoTime: "10:01", photoPath: "/x/early.jpg", family: true });
+  recs31.push({ id: "earlyPriv", type: "photo", parentId: "d0", ts: ts("2026-11-01", "10:02"),
+    photoDate: "2026-11-01", photoTime: "10:02", photoPath: "/x/earlyPriv.jpg", family: false });
+  store = baseStore(copy(recs31));
+  jp = freshJourney();
+  jp.data.family = false; jp.data.stop = 3; jp.data.current = 3; jp.data.limit = 60; jp.data.selectedDay = "";
+  jp.draw();
+  assert.equal(jp.data.growthList.length, 31, "limit=60 成长记录 31 条可达（原固定 30 条漏显）");
+  assert.equal(countPhoto(jp, "early"), 1, "最早照片恰好展示一次");
+  assert.equal(countPhoto(jp, "earlyPriv"), 1, "本人可见私密照片一次");
+  jp.data.limit = 30; jp.draw();
+  assert.equal(jp.data.growthList.length, 30);
+  assert.equal(jp.data.more, true, "成长记录还有下一页时 more=true（原 more=false 无入口）");
+  jp.older();
+  assert.equal(jp.data.growthList.length, 31, "翻页后成长记录齐全");
+  assert.equal(countPhoto(jp, "early"), 1, "翻页后最早照片可达且不重复");
+  // 家人面同探针：31 条、最早授权照片可达、私密照片不误放、无年龄
+  jp.switchRole();
+  assert.equal(jp.data.family, true);
+  jp.data.limit = 60; jp.draw();
+  assert.equal(jp.data.growthList.length, 31, "家人 limit=60 成长记录 31 条");
+  assert.equal(countPhoto(jp, "early"), 1, "家人最早授权照片可达一次");
+  assert.equal(countPhoto(jp, "earlyPriv"), 0, "家人不误放私密照片");
+  assert.ok(!/出生第|已满/.test(JSON.stringify(jp.data.cards)), "家人卡片无年龄");
+  jp.switchRole();
+
+  // 跨日期改图：日记 11-12、照片改到 11-13；选 11-13 照片在详情，全部视图只出现一次
+  store = baseStore([
+    { id: "nd", type: "note", ts: ts("2026-11-12", "10:00"), text: "跨日日记", family: true },
+    { id: "xp", type: "photo", parentId: "nd", ts: ts("2026-11-13", "09:00"),
+      photoDate: "2026-11-13", photoTime: "09:00", photoPath: "/x/xp.jpg", family: true }]);
+  jp = freshJourney();
+  jp.data.family = false; jp.data.stop = 3; jp.data.current = 3; jp.data.limit = 30; jp.data.selectedDay = "";
+  jp.draw();
+  assert.equal(countPhoto(jp, "xp"), 1, "跨日期照片全部视图恰好一次");
+  jp.data.selectedDay = "2026-11-13"; jp.draw();
+  assert.ok(jp.data.selDetail.pics.some(p => p.id === "xp"), "选照片所在日详情可达（父日记不在选日列表）");
+  assert.equal(countPhoto(jp, "xp"), 1, "选日视图不重复");
+  // 跨阶段：照片在出生日、父日记在婴儿期；浏览出生站照片进卡片，浏览婴儿期只在缩略图
+  store = baseStore([
+    { id: "nd2", type: "note", ts: ts("2026-11-12", "10:00"), text: "婴儿期日记", family: true },
+    { id: "bp", type: "photo", parentId: "nd2", ts: ts("2026-10-12", "09:00"),
+      photoDate: "2026-10-12", photoTime: "09:00", photoPath: "/x/bp.jpg", family: true }]);
+  jp = freshJourney();
+  jp.data.family = false; jp.data.current = 3; jp.data.limit = 30; jp.data.selectedDay = "";
+  jp.data.stop = 2; jp.draw();
+  assert.ok(jp.data.cards.some(c => c.date === "2026-10-12" && c.pics.some(p => p.id === "bp")),
+    "跨阶段：父日记不在本站列表时照片进本站卡片");
+  jp.data.stop = 3; jp.draw();
+  assert.equal(countPhoto(jp, "bp"), 1, "跨阶段照片不重复");
+  // 仅日记日期：卡片可达、选日详情与成长列表一致
+  store = baseStore(copy(db6.records));
+  jp = freshJourney();
+  jp.data.family = false; jp.data.stop = 3; jp.data.current = 3; jp.data.limit = 30; jp.data.selectedDay = "";
+  jp.draw();
+  assert.ok(jp.data.cards.some(c => c.date === "2026-11-20"), "仅日记日期卡片可达");
+  jp.data.selectedDay = "2026-11-20"; jp.draw();
+  assert.ok(jp.data.growthList.some(r => r.id === "dOnly"), "选仅日记日成长列表含该日记");
+
+  // 2) P1 家人隐私 + 3) P2 选日重复（沿用 db2）
+  store = baseStore(copy(db2.records));
+  store.vaccines = { hepb2: { date: "2026-11-12" } };
+  store.checkupsDone = { c1: { date: "2026-11-12" } };
+  store.vaccinePlan = { ids: ["hepb2"], dates: {} };
+  store.records.push({ id: "privD", type: "note", ts: ts("2026-11-20", "10:00"), text: "私密日记XYZ", family: false },
+    { id: "privP", type: "photo", parentId: "privD", ts: ts("2026-11-20", "10:01"),
+      photoDate: "2026-11-20", photoTime: "10:01", photoPath: "/x/privP.jpg", family: false });
+  jp = freshJourney();
+  jp.data.family = false; jp.data.stop = 3; jp.data.current = 3; jp.data.limit = 30;
+  jp.data.selectedDay = "2026-11-12"; jp.draw();
+  assert.ok(jp.data.selDetail.age.includes("出生第 32 天"), "本人选日详情含年龄");
+  // P2：选日与全部互斥，照片/里程碑/日志只显示一次
+  assert.equal(jp.data.cards.length, 0, "选日视图不渲染全部卡片（原 p1 双处重复）");
+  assert.equal(jp.data.more, false, "选日视图无分页按钮");
+  assert.equal(countPhoto(jp, "p1"), 1, "p1 只显示一次");
+  assert.equal(countPhoto(jp, "np1"), 1, "日记子照片只显示一次");
+  assert.equal(jp.data.selDetail.milestones.filter(m => m.kind === "fullMonth").length, 1, "里程碑只显示一次");
+  assert.deepEqual(jp.data.selDetail.logs, ["08:00  奶粉 120 ml"], "日志只显示一次");
+  jp.clearDay();
+  assert.ok(jp.data.cards.length > 0, "回到全部恢复卡片分页");
+  assert.equal(countPhoto(jp, "p1"), 1, "回到全部 p1 仍只一次");
+  jp.data.limit = 1; jp.draw();
+  assert.equal(jp.data.more, true, "全部视图小 limit 时 more=true");
+  jp.data.selectedDay = "2026-11-12"; jp.draw();
+  assert.equal(jp.data.more, false, "选日视图 more=false");
+  assert.ok(jp.data.growthList.some(r => r.id === "n1") && jp.data.growthList.some(r => r.id === "g1"),
+    "选日成长记录不被全部视图 limit 截断");
+  jp.data.limit = 30;
+  // P1：选日后进家人预览，年龄/选日详情/私密日期全清理
+  jp.switchRole();
+  assert.equal(jp.data.selectedDay, "", "切换家人清理选日");
+  assert.equal(jp.data.selDetail, null, "切换家人清理选日详情");
+  const famView = JSON.stringify({ cards: jp.data.cards, growthList: jp.data.growthList,
+    selDetail: jp.data.selDetail, stageName: jp.data.stageName, birth: jp.data.birth });
+  assert.ok(!/出生第|已满|婴儿期|2026-10-12|私密日记XYZ|2026-11-20|privP/.test(famView),
+    "家人模型无年龄/推导阶段/生日/私密日期残留: " + famView.slice(0, 200));
+  // 无共享内容私密日期：本人选该日后切家人，同样不残留
+  jp.switchRole();
+  jp.data.selectedDay = "2026-11-20"; jp.draw();
+  assert.ok(jp.data.growthList.some(r => r.id === "privD"), "本人可选私密日查看");
+  jp.switchRole();
+  assert.equal(jp.data.selDetail, null);
+  assert.ok(!JSON.stringify(jp.data.cards).includes("2026-11-20"), "私密日期家人卡片不残留");
+  assert.ok(!JSON.stringify(jp.data.growthList).includes("私密日记XYZ"), "私密日记家人列表不残留");
+  // 退出家人本人正常查看
+  jp.switchRole();
+  jp.data.selectedDay = "2026-11-12"; jp.draw();
+  assert.ok(jp.data.selDetail.age.includes("出生第 32 天"), "退出家人本人年龄正常");
+  assert.equal(countPhoto(jp, "p1"), 1);
+  // WXML 静态：全部卡片与分页按钮在选日时不渲染
+  const wxml = require("node:fs").readFileSync(__dirname + "/../miniprogram/pages/journey/journey.wxml", "utf8");
+  assert.ok(/class="tl" wx:if="\{\{!selectedDay\}\}"/.test(wxml) || /wx:if="\{\{!selectedDay\}\}"[^>]*class="tl"/.test(wxml),
+    "WXML 全部卡片选日时不渲染");
+  assert.ok(/class="plain more" wx:if="\{\{more && !selectedDay\}\}"/.test(wxml), "WXML 分页按钮选日时不渲染");
   console.log("r045-photo-timeline ok");
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });

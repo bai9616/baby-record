@@ -132,11 +132,17 @@ function sortMilestones(list) {
     (rank[a.kind] - rank[b.kind]) || String(a.key).localeCompare(String(b.key)));
 }
 // 同日统一组装（去重）：
-// - 照片按拍摄时间升序；挂在日记/测量下且该父记录已在成长列表展示的照片不在
-//   照片墙重复（家人面父记录未授权时，明确授权的照片仍展示）。
+// - 照片按拍摄时间升序；挂在日记/测量下且该父记录已在成长列表实际展示的照片
+//   不在照片墙重复。去重按实际展示集合判断（opts.shownParentIds 为页面当前
+//   成长列表页的父记录 ID 集）：父记录在分页外/跨阶段/选日外未展示时，子照片
+//   进照片墙保证可达（跨日期改图、跨阶段、仅日记日期均不漏显）；未传该参数时
+//   按父类型及权限判断（兼容旧调用）。家人面父记录未授权时，明确授权的照片
+//   仍展示，私密照片永不误放。
 // - logs 只放照护记录；日记/测量/体检/里程碑/已接种各有唯一展示位，不进 logs。
+// - 仅日记/测量日期也成组（本人），保证选日与卡片可达；家人面仅授权日记日期
+//   成组，私密日记日期不泄漏存在。家人组不带年龄/阶段推导（可反推生日）。
 // opts: {family, today, events(疫苗事件含 done/plan), vaccineNames, checkupNames,
-//        title(record)->string, fmtTime(ts)->string}
+//        shownParentIds, title(record)->string, fmtTime(ts)->string}
 const CARE_LOG_TYPES = ["feed", "diaper", "sleep", "period", "checkup", "kick", "birth"];
 function dayGroups(db, opts) {
   const o = opts || {}, family = !!o.family;
@@ -145,18 +151,29 @@ function dayGroups(db, opts) {
   const title = o.title || (r => r.text || r.type || "");
   const fmtTime = o.fmtTime || (ts => { const t = new Date(ts); return pad(t.getHours()) + ":" + pad(t.getMinutes()); });
   const byId = new Map(records.map(r => [r.id, r]));
-  // 父记录在成长列表展示（日记非里程碑/测量；家人面须父记录明确授权）时，
-  // 其子照片只在成长列表缩略图出现一次。
+  const shownIds = o.shownParentIds == null ? null : new Set(o.shownParentIds);
+  // 父记录在成长列表实际展示（日记非里程碑/测量；家人面须父记录明确授权；
+  // 传了 shownParentIds 时须在当前展示页内）时，其子照片只在缩略图出现一次。
   const parentShown = r => {
     const p = r.parentId && byId.get(r.parentId);
     if (!p) return false;
     const shownKind = p.type === "growth" || (p.type === "note" && !p.milestone);
     if (!shownKind) return false;
-    return !family || p.family === true;
+    if (family && p.family !== true) return false;
+    return shownIds ? shownIds.has(p.id) : true;
   };
   const groups = {};
-  const get = d => groups[d] || (groups[d] = { date: d, age: "", ageInfo: ageInfo(d, birth, due),
+  // 家人组不带年龄/阶段推导字段（结合日期可反推未授权生日）。
+  const get = d => groups[d] || (groups[d] = { date: d, age: "",
+    ageInfo: family ? null : ageInfo(d, birth, due),
     pics: [], logs: [], plans: [], milestones: [] });
+  // 仅日记/测量日期成组可达；家人面仅授权日记，私密日期不泄漏。
+  for (const r of records) {
+    if (r.type === "growth" || (r.type === "note" && !r.milestone)) {
+      if (family && !(r.type === "note" && r.family === true)) continue;
+      get(dayOfTs(r.ts));
+    }
+  }
   for (const r of records) {
     if (r.photoPath) {
       if (family && r.family !== true) continue; // 严格授权，缺失/字符串不算
