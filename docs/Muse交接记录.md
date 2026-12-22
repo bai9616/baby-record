@@ -357,3 +357,13 @@ EXIF `OffsetTimeOriginal` 字符串跨越分块读取边界且未补全时（4Mi
 - 测试：Node v24.22.1，TZ=Asia/Shanghai。新增 tests/r045-photo-timeline.cjs 先在基线页面接线处失败（同日倒序 p2,np1,p1），修复后通过；覆盖月底/闰日、阶段边界、无生日不编造、里程碑生成与不猜测、乱序批量升序、私密混合、改日期重排、分页、部分失败与并发编辑冲突、跨阶段导入回看、家人严格授权。node scripts/regression.cjs 24/25，唯一未过 journey-layout.cjs 本机缺 Playwright（既有环境问题，缺依赖不算通过）。
 - 未验：真机相册/聊天/文件入口拍摄元数据（微信选图剥 HEIF 仍待真机落拍摄日验证）、真机时光页渲染与里程碑行小屏表现、与 PF 本机候选版组合、实际截图（以可复现步骤与永久用例代替）。发布仍因实际在用旧包基线未确认而阻断。
 - 请 Codex 同 SHA 独立复审：重点同日去重口径（日记子照片只在成长列表、体检/旧里程碑移至里程碑行）、家人面生成项全排除、满月/周岁钳制、跨阶段回看不改当前阶段。
+
+## R-045-T01 复审整改（2026-12-22，Issue #2 评论 7955443622 退回）
+
+- 分支 muse/r045-photo-timeline（基线交接 0a53292，已核远端头未变）；整改业务提交 baf005a75ac00f1f6b60d0d636208d5e71129ee6，交接提交为本提交。未动 main/候选/gh-pages/muse/r046-backup-ui，未合并、未上传微信、未发布、未迁移历史数据、未启用云同步。存储键 baby-record-v1 不变，生成展示不写库，零数据迁移。保留疫苗独立入口与时光去待办规则（本轮未动 actions/待办逻辑）。
+- 旧版复现（0a53292，虚构样本，Node v24.22.1、TZ=Asia/Shanghai）：①出生 2026-10-12、11月1日起连续31天授权日记、最早日记挂授权照片，limit=60 时 growthList=30、more=false、最早照片 cards 与 growthList 均找不到；②选 2026-11-12 后切家人，selectedDay 残留、selDetail.age=「婴儿期 · 出生第 32 天 · 已满 1 个月」；③选日视图 cards 仍渲染（探针 cards=2），p1 在 selDetail.pics 与 cards 双处。新增永久用例先行失败（家人卡片年龄断言 actual「出生第 32 天 · 已满 1 个月」）。
+- 修复：①photoTimeline.dayGroups 新增 shownParentIds（页面当前成长列表页父记录集），去重按实际展示集合判断；仅日记/测量日期成组（家人仅授权日记，私密日期不泄漏）。journey draw() 成长记录随 limit 翻页、more 含成长分页、选日成长记录全量当天、家人成长列表不按浏览阶段过滤。跨日期改图/跨阶段/仅日记日期均可达且恰好一次，私密照片不误放。②家人组 age=''、ageInfo=null；draw() 家人 selDetail=null、selectedDay 清空、stageName/birth/actions/canAdd/hasDraft 不带本人信息、成长列表不带时刻；switchRole 清理选日/展开日/成长表单/反馈，resumeDraft 家人面拦截。③选日时 cards=[]、more=false，WXML .tl 与分页按钮加 !selectedDay 守卫；回到全部恢复分页；preview 大图列表含选日详情与成长缩略图。check.cjs 家人年龄、选日互斥断言按新口径更新（更严，未降强度）。
+- 测试：tests/r045-photo-timeline.cjs 新增复审三项永久用例（31天分页本人/家人、翻页、跨日期改图、跨阶段、仅日记日期、私密不误放、家人年龄/私密日期不残留、退出本人正常、选日互斥与回到全部、WXML 静态守卫），修复后通过。node scripts/regression.cjs 24/25，唯一未过 journey-layout.cjs 本机缺 Playwright（Cannot find module 'playwright'，既有环境问题，缺依赖不算通过；Codex 环境此前 25/25）。
+- 冲突位置（PF 本机 TinyJar-1222-Review 未提交改动）：journey.js draw()/switchRole()/preview()/resumeDraft()；journey.wxml .tl 与分页按钮守卫、选日空提示；photoTimeline.js dayGroups；tests/r045-photo-timeline.cjs、tests/check.cjs。缺本机候选版，组合未验；未覆盖本地目录、未回退界面。
+- 未验：微信真机文件选择/拍摄元数据（选图剥 HEIF 仍待真机落拍摄日）、真机渲染/小屏、与本机候选版组合、实际截图（以永久用例与可复现探针代替）。发布仍因实际在用旧包基线未确认而阻断。
+- 请 Codex 同 SHA 独立复审：重点 31 天分页本人/家人、去重实际展示集合口径、家人模型无年龄/阶段/生日/私密日期、选日互斥与回到全部恢复分页。
