@@ -49,13 +49,14 @@
   <block wx:else>
     <view class="row head">
       <view class="brand">{{family?'家人相册':'时光'}}</view>
-      <view class="headbtns">
+      <text wx:if="{{family}}" class="link" bindtap="switchRole">退出预览</text>
+      <view wx:else class="jarMore" data-panel="more" bindtap="toggleJar">{{jarPanel==='more'?'收起':'更多'}}</view>
+    </view>
+      <view class="jarMenu" wx:if="{{!family && jarPanel==='more'}}">
         <text class="link" wx:if="{{!family}}" bindtap="openFeedback">反馈</text>
         <text class="link" bindtap="switchRole">{{family?'退出预览':'家人预览'}}</text>
-        <text class="gear" wx:if="{{!family}}" bindtap="goSettings">⚙</text>
+        <text class="link" wx:if="{{!family}}" bindtap="goSettings">设置</text>
       </view>
-    </view>
-
     <scroll-view wx:if="{{!family}}" class="railwrap" scroll-x scroll-into-view="{{scrollTo}}" scroll-with-animation>
       <view class="rail">
         <view wx:for="{{labels}}" wx:key="*this" id="st{{index}}" data-i="{{index}}"
@@ -66,27 +67,31 @@
       </view>
     </scroll-view>
 
-    <view wx:if="{{!family}}" class="importrow">
+    <view wx:if="{{!family}}" class="jarTools">
+      <view class="jarPhoto" data-panel="photos" bindtap="toggleJar">{{jarPanel==='photos'?'收起':'＋ 加照片'}}</view>
+      <view class="jarWrite" data-panel="growth" bindtap="toggleJar">{{jarPanel==='growth'?'收起':'＋ 记成长'}}</view>
+    </view>
+    <view wx:if="{{!family && jarPanel==='photos'}}" class="importrow">
       <button class="orange" bindtap="pick">导入照片</button>
       <button class="plain" bindtap="chat">从聊天选图</button>
       <button class="plain" bindtap="file">从文件导入</button>
     </view>
 
 
-    <view wx:if="{{!family}}" class="growth-entries">
-      <view class="gentry" bindtap="openGrowth" data-kind="diary"><text class="gtitle">成长日记 ＋</text><text class="sub">用照片和文字，留住今天的第一次</text></view>
-      <view class="gentry" bindtap="openGrowth" data-kind="growth"><text class="gtitle">身高体重 ＋</text><text class="sub">记录每一次测量</text></view>
-      <view class="gentry" bindtap="openGrowth" data-kind="milestone"><text class="gtitle">成长里程碑 ＋</text><text class="sub">翻身、抓握、第一声</text></view>
-      <view class="gentry" bindtap="openGrowth" data-kind="exam"><text class="gtitle">体检记录 ＋</text><text class="sub">独立记录与报告照片，默认仅自己可见</text></view>
+    <view wx:if="{{!family && jarPanel==='growth'}}" class="jarGrow">
+      <view bindtap="openGrowth" data-kind="diary">成长日记</view>
+      <view bindtap="openGrowth" data-kind="growth">身高体重</view>
+      <view bindtap="add" data-k="vaccine">疫苗接种</view>
+      <view bindtap="openGrowth" data-kind="exam">体检记录</view>
     </view>
     <view wx:if="{{!family && hasDraft && !growthSheet}}" class="browsebar">
-      <text>有一份未保存的成长草稿</text>
+      <text>成长草稿</text>
       <view><text class="link" bindtap="resumeDraft">继续填写</text><text class="link" bindtap="discardDraft" style="margin-left:20rpx;">放弃草稿</text></view>
     </view>
     <view wx:if="{{growthList.length}}" class="card">
-      <view class="title">成长记录</view>
-      <view wx:for="{{growthList}}" wx:key="id" class="growth-item">
-        <view class="row"><text>{{item.title}}</text><text class="sub">{{item.day}} {{item.time}}</text></view>
+      <view class="title">成长里程碑</view>
+      <block wx:for="{{growthDays}}" wx:key="day" wx:for-item="group"><view class="row dayHead" bindtap="toggleGrowthDay" data-day="{{group.day}}"><text>●　{{group.day}}</text><text class="sub">{{group.items.length}} 条 {{group.open?"⌃":"⌄"}}</text></view><block wx:if="{{group.open}}"><view wx:for="{{group.items}}" wx:key="id" class="growth-item">
+        <view class="row"><text>{{item.title}}</text><text class="sub">{{item.time}}</text></view>
         <view class="thumbs" wx:if="{{item.photos.length}}">
           <image wx:for="{{item.photos}}" wx:key="id" wx:for-item="ph" class="thumb" mode="aspectFill" src="{{ph.path}}" bindtap="preview" data-id="{{ph.id}}" data-path="{{ph.path}}"/>
         </view>
@@ -94,7 +99,7 @@
           <text class="link" bindtap="editGrowth" data-id="{{item.id}}">编辑</text>
           <text class="link danger" bindtap="deleteGrowth" data-id="{{item.id}}">删除</text>
         </view>
-      </view>
+      </view></block></block>
     </view>
     <view wx:if="{{!family && browsing}}" class="browsebar">
       <text>正在回看{{stageName}}，当前阶段不变</text>
@@ -102,7 +107,7 @@
     </view>
     <view wx:if="{{!family}}" class="daybar">
       <picker mode="date" value="{{selectedDay||today}}" start="{{rangeFrom}}" end="{{rangeTo}}" bindchange="pickDay">
-        <text class="link">{{selectedDay?('已选 '+selectedDay):'选日期查看 / 补录'}} ›</text>
+        <text class="link">{{selectedDay?('已选 '+selectedDay):'按日期查看或补录'}} ›</text>
       </picker>
       <text wx:if="{{selectedDay}}" class="link" bindtap="clearDay">回到全部</text>
     </view>
@@ -116,19 +121,15 @@
           <text class="link" data-id="{{item.id}}" bindtap="edit">编辑</text></view>
       </view>
       <view wx:for="{{selDetail.logs}}" wx:key="index" class="log">{{item}}</view>
-      <view class="sub" wx:if="{{!selDetail.pics.length && !selDetail.logs.length && !selDetail.plans.length}}">这一天还没有记录，用上面的按钮补录，默认记到这一天。</view>
+      <view class="sub" wx:if="{{!selDetail.pics.length && !selDetail.logs.length && !selDetail.plans.length}}">这一天还没有记录，用下方按钮补录，默认记到这一天。</view>
     </view>
     <view wx:if="{{!family && !canAdd}}" class="sub">这个阶段还没到，暂时不能补录（疫苗计划可看未来安排）。</view>
     <view wx:if="{{!family && pendingCleanups.length}}" class="sub">有 {{pendingCleanups.length}} 张照片副本未清理。<text class="link" bindtap="retryCleanup">重试清理</text></view>
     <view wx:if="{{!family && cleanupSaveFailed && pendingCleanups.length}}" class="sub">待清理任务保存失败（可能空间不足），先别关闭小程序，点上方重试清理。</view>
-    <view wx:if="{{!family && actions.length}}" class="actions">
+    <view wx:if="{{!family && selectedDay && actions.length}}" class="actions">
       <view wx:for="{{actions}}" wx:key="k" class="act-{{item.k}}" bindtap="add" data-k="{{item.k}}">{{item.title}}</view>
     </view>
 
-    <view wx:if="{{!family && todoCount}}" class="pending" bindtap="goTodos">
-      <view>今日待办 · {{todoCount}} 项未完成　›</view>
-      <view class="hint">{{focus}}</view>
-    </view>
     <view class="card welcome" wx:if="{{empty}}">{{family?'还没有选给家人看的照片':'还没有记录，导入照片或记一笔吧'}}</view>
 
     <view class="tl">

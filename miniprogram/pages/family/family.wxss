@@ -1,0 +1,1 @@
+.member{display:flex;justify-content:space-between;padding:24rpx 0;border-bottom:1rpx solid #F3E2D8}.member text{color:#A44230}.hint{margin:18rpx 0;line-height:1.65}

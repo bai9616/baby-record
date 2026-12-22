@@ -39,14 +39,16 @@ function careWeek(records, days) {
   return { rows, total };
 }
 
+const Quick=require("../../utils/quickOrder.js")
 Page({
+  ...Quick.methods,
   switchTrend(e) { this.setData({ trendTab: e.currentTarget.dataset.tab }); },
   openTrend(e) {
     this.setData({ panel: "trend", trendTab: e.currentTarget.dataset.tab }, () => {
       wx.pageScrollTo({ selector: "#week-summary", duration: 200 });
     });
   },
-  data: { panel: "", trendTab: "milk", showCustom: false, groups: [], todos: [], selectedDay: "", isToday: true, summary: null,
+  data: { movingQuick:'', quickStyle:Quick.layout(Quick.defaults), panel: "", trendTab: "milk", showCustom: false, groups: [], todos: [], selectedDay: "", isToday: true, summary: null,
     undo: null, lastFeedMl: null, lastWake: "", detail: null, late: null, batch: null,
     feedPresets: I.DEFAULT_FEED_PRESETS, pendingFeed: 0, customFeed: "", editingPresets: false,
     presetText: "", pendingDiaper: "", pendingFeedDay: "", pendingDiaperDay: "", sleepDN: null, sleepTrend: [], quick: [
@@ -54,12 +56,19 @@ Page({
     { k: "sleep", ico: "😴", label: "睡眠" }, { k: "growth", ico: "📏", label: "身高体重" },
     { k: "note", ico: "⭐", label: "里程碑" }, { k: "vaccine", ico: "💉", label: "疫苗体检" }
   ] },
+  showMilkReview(){
+    const r=require('../../utils/careReference').review(S.load())
+    this.setData({milkReview:this.data.milkReview?null:r})
+  },
+  toggleExtras() { this.setData({ extras: !(this.data.extras || this.data.panel), panel: "" }); },
   togglePanel(e) {
     const key = e.currentTarget.dataset.panel;
     this.setData({ panel: this.data.panel === key ? "" : key });
   },
   toggleCustom() { this.setData({ showCustom: !this.data.showCustom }); },
   onShow() {
+    this.loadQuickOrder();
+    if(this.data.milkReview)this.setData({milkReview:null});
     this.refreshSleepTimer();
     const db = S.load(), today = S.todayStr();
     const app = typeof getApp === "function" ? getApp() : null; const selectedDay = (app && app.recordDay) || this.data.selectedDay || today;
@@ -113,8 +122,8 @@ Page({
     }, 60000);
   },
   clearSleepTimer() { if (this.sleepTimer) { clearInterval(this.sleepTimer); this.sleepTimer = null; } },
-  onHide() { this.clearSleepTimer(); },
-  onUnload() { this.clearSleepTimer(); },
+  onHide() { this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
+  onUnload() { this.cancelQuick(); this.clearSleepTimer(); },
   toggleSleep(e) {
     if (this.data.selectedDay && this.data.selectedDay !== S.todayStr()) {
       wx.showToast({ title: "补录日不能实时计时，回今天再操作", icon: "none" }); return; }

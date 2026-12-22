@@ -1,0 +1,19 @@
+<view class="wrap">
+ <view class="card">
+  <view class="card-title">家庭空间 · 本地预览</view>
+  <view class="hint">以下为示例家庭。切换身份可查看权限，退出页面后重置。此版不登录、不发邀请、不上传记录。</view>
+  <view class="seg"><view wx:for="{{roles}}" wx:key="*this" wx:for-index="i" class="seg-btn {{index===i?'on':''}}" data-i="{{i}}" bindtap="select">{{item}}</view></view>
+  <view class="hint">{{rights[index]}}</view>
+ </view>
+ <view class="card" wx:if="{{index===0}}">
+  <view class="card-title">家庭成员</view>
+  <view class="member">妈妈<text>管理员</text></view>
+  <view class="member">爸爸<text>记录者</text></view>
+  <view class="member">奶奶<text bindtap="change">{{hiddenMember?'恢复示例成员':'观看者 · 移除'}}</text></view>
+  <view class="hint" wx:if="{{hiddenMember}}">已撤销奶奶的示例访问权限。</view>
+  <view class="row-btn" bindtap="invite">{{inviting?'收起':'邀请家人'}}</view>
+  <view class="hint" wx:if="{{inviting}}">联调版可选择记录者或观看者，生成 15 分钟有效的一次性邀请码。本地预览不生成真实邀请码。</view>
+ </view>
+ <view class="card"><view class="card-title">家庭留言</view><view>爸爸 · 示例</view><view class="hint">外出包里的尿布已经补好了。</view>
+ <view wx:if="{{index!==2}}" class="hint">连接家庭服务后可发布留言。</view></view>
+</view>
