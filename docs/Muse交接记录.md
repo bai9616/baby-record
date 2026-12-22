@@ -346,3 +346,14 @@ EXIF `OffsetTimeOriginal` 字符串跨越分块读取边界且未补全时（4Mi
   键盘弹窗；待 Codex 同 SHA 独立复审（重点：连续多次编辑、混合权限、
   旧草稿、共享预览四类新用例与 saveGrowth 不再级联的语义——日记共享开关
   不再同步已有照片，如需批量改照片权限应另设明确操作入口）。
+
+## R-045-T01 相册按拍摄时间归档、成长里程碑与同日展示（2026-12-22，Issue #2）
+
+- 分支 muse/r045-photo-timeline（基线 muse/r045-record-journey 3c90815，已核远端头未变）；模块提交 159d0a54f8c759660a2e19e4b6f026f82ec03532，页面接线 e071a7d6764719b224fd1feb4850b3a4dc150362，交接提交为本提交。未动 main/候选/gh-pages/muse/r046-backup-ui，未合并、未上传微信、未发布、未迁移历史数据、未启用云同步。存储键 baby-record-v1 不变，生成里程碑不写库，零数据迁移。
+- 已有能力（核对后未重做）：三入口导入、EXIF/XMP 自动预填、元数据缺失/时区 pending 手动核对（不静默用导入日）、批量指定、hash 去重、失败留草稿重试、导入代次隔离、日期筛选/回到全部、30 天翻页、疫苗独立入口、成长草稿/编辑/删除、家人大图严格复验。
+- 基线实测缺口（虚构样本，3c90815）：同日照片顺序 p2,p1 倒序；logs 含日记/测量/体检且体检出现两次（独立记录+儿保节点），与成长列表重复；age 只有「出生第 32 天」无已满月龄/阶段；无 milestones 生成；导入后不回看跨阶段拍摄日；成功天数按预提交集合统计。
+- 修复：新增独立模块 miniprogram/utils/photoTimeline.js（ageInfo/stageOf/fullMonths 月底闰日钳制、milestones 生成、dayGroups 同日去重、orderDates/pageWindow、importSummary）；接线 journey.js draw/updateDrafts/save、journey.wxml 草稿年龄行与里程碑行（旧里程碑/体检保留编辑删除）、journey.wxss .milestone。家人面生成里程碑不带出（体检/接种/生日推导），仅旧里程碑 family===true；照片排序内部字段不进展示对象。
+- 冲突位置（PF 本机 TinyJar-1222-Review 未提交界面/家庭/排序改动）：journey.js draw()、updateDrafts、save() 尾部；journey.wxml 草稿卡与卡片/详情里程碑行；journey.wxss .milestone；tests/check.cjs、tests/r045.cjs 断言（按去重/里程碑成卡更新，未降强度）。新模块为新文件。缺本机候选版，组合未验；未覆盖本地目录、未回退界面、不要求重传家庭数据。
+- 测试：Node v24.22.1，TZ=Asia/Shanghai。新增 tests/r045-photo-timeline.cjs 先在基线页面接线处失败（同日倒序 p2,np1,p1），修复后通过；覆盖月底/闰日、阶段边界、无生日不编造、里程碑生成与不猜测、乱序批量升序、私密混合、改日期重排、分页、部分失败与并发编辑冲突、跨阶段导入回看、家人严格授权。node scripts/regression.cjs 24/25，唯一未过 journey-layout.cjs 本机缺 Playwright（既有环境问题，缺依赖不算通过）。
+- 未验：真机相册/聊天/文件入口拍摄元数据（微信选图剥 HEIF 仍待真机落拍摄日验证）、真机时光页渲染与里程碑行小屏表现、与 PF 本机候选版组合、实际截图（以可复现步骤与永久用例代替）。发布仍因实际在用旧包基线未确认而阻断。
+- 请 Codex 同 SHA 独立复审：重点同日去重口径（日记子照片只在成长列表、体检/旧里程碑移至里程碑行）、家人面生成项全排除、满月/周岁钳制、跨阶段回看不改当前阶段。
