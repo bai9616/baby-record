@@ -27,8 +27,13 @@ function local(){
   return typeof v==='string'&&/^[0-9a-f]{32}$/.test(v)?v:''
 }
 async function call(action,extra={}){
-  if(!initialized){wx.cloud.init({env:'tinyjar-d8gjp06be73af6f64',traceUser:false});initialized=true}
-  const {result}=await wx.cloud.callFunction({name:'tinyFamily',data:{action,...extra}})
+  let result
+  try {
+    if(!initialized){wx.cloud.init({env:'tinyjar-d8gjp06be73af6f64',traceUser:false});initialized=true}
+    ;({result}=await wx.cloud.callFunction({name:'tinyFamily',data:{action,...extra}}))
+  } catch (_) {
+    throw Error('家庭服务暂时连不上，请稍后刷新')
+  }
   if(!result||result.error)throw Error(result?.error||'无法连接家庭服务')
   return result
 }

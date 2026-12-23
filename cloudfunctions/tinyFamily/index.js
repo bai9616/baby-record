@@ -1,3 +1,10 @@
+// Node 16 exposes Web Streams via stream/web. The SDK's XML parser needs them on load.
+if(typeof globalThis.WritableStream==='undefined'){
+  const streams=require('stream/web')
+  for(const key of ['WritableStream','ReadableStream','TransformStream']){
+    if(!globalThis[key])globalThis[key]=streams[key]
+  }
+}
 const cloud=require('wx-server-sdk')
 const {handle}=require('./core')
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})

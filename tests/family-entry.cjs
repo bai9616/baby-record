@@ -15,7 +15,7 @@ const cloud={
 }
 const api={}
 require('node:vm').runInNewContext(fs.readFileSync(__dirname+'/../cloudfunctions/tinyFamily/index.js','utf8'),{
- exports:api,require:k=>k==='wx-server-sdk'?cloud:{handle},process:{env:{}}
+ exports:api,require:k=>k==='stream/web'?require(k):k==='wx-server-sdk'?cloud:{handle},process:{env:{}}
 })
 ;(async()=>{
  const identity=cloud.getWXContext
