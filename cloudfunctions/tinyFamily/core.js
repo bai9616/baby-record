@@ -81,6 +81,9 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
   }
   let token
   switch(e.action){
+    case 'startSleep': case 'endSleep':
+      await team.timer(tx,gid,group,me,e,now)
+      break
     case 'record':
       await team.record(tx,gid,group,me,e,now)
       team.mark(source,dayStart(e.row.ts))
@@ -113,6 +116,7 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
       check(e.from===from,'日期已变化，请重新同步')
       let daily
       try{daily=clean(e.daily,from,now)}catch(_){check(false,'数据超出范围，请检查日期、时间和记录')}
+      check(!source.timer||!daily.sleeping,'个人与家庭计时冲突，请先核对')
       group.daily={...daily,from,at:now}
       source.version++
       break
@@ -162,7 +166,8 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
   const allowed=admin || (me.role==='viewer' && me.approved===true)
   let daily=allowed && active && group.daily && group.daily.at>=today?group.daily:null
   if(allowed&&active)daily=await team.view(tx,gid,active,today,daily,me)
-  return {member:me.id,epoch:active?.epoch||'',write:me.write===true,daily,approved:allowed,enabled:!!active,serverTime:now,
+  if(allowed&&active?.timer)daily={...(daily||{rows:[],from:Math.max(today,active.since),at:now}),sleeping:active.timer.start}
+  return {timer:allowed&&!!active?.timer,timerVersion:active?.timerVersion||0,member:me.id,epoch:active?.epoch||'',write:me.write===true,daily,approved:allowed,enabled:!!active,serverTime:now,
     ...(token?{token}:{}),
     ...(bound && active?{from:Math.max(today,active.since),version:active.version}:{}),
     role:me.role,name:me.name,code:code||'',pending:admin && !!group.token,
