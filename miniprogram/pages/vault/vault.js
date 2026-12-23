@@ -3,10 +3,18 @@ const api=(name,args)=>new Promise((resolve,reject)=>wx[name]({...args,success:r
 const random=async length=>new Uint8Array((await api('getRandomValues',{length})).randomValues)
 Page({
  data:{pw:'',repeat:'',busy:false,msg:'',preview:null},
- onShow(){this.visible=true},
+ onShow(){
+   this.visible=true
+   try{
+     const archives=Object.values(S.load().familyArchives||{})
+     const H=require('../../utils/history')
+     const lines=archives.flatMap(a=>a.rows.slice().sort((x,y)=>y.ts-x.ts).map(r=>H.date(r.ts)+' '+H.describe([r])[0]).concat(a.sleep?['备份时睡眠中 · '+new Date(a.sleep).toLocaleString()]:[]))
+     this.setData({archived:lines})
+   }catch(_){this.setData({archived:[]})}
+ },
  onHide(){this.reset()},
  onUnload(){this.reset()},
- reset(){this.visible=false;this.job=null;this.pending=null;this.setData({pw:'',repeat:'',preview:null,busy:false})},
+ reset(){this.setData({archived:[]});this.visible=false;this.job=null;this.pending=null;this.setData({pw:'',repeat:'',preview:null,busy:false})},
  input(e){this.pending=null;this.setData({[e.currentTarget.dataset.k]:e.detail.value,preview:null})},
  async run(task){
    if(this.job)return
@@ -22,6 +30,7 @@ Page({
      if(!pw||pw!==repeat)throw Error('请填写两次相同密码')
      const db=S.load(),base=V.fingerprint(db)
      const {payload}=await B.buildFullBackup(db,S.readPhotoBase64)
+     payload.meta.family=await V.familyArchive(alive)
      payload.meta.created=Date.now()
      const id=Array.from(await random(16),b=>b.toString(16).padStart(2,'0')).join('')
      const set=V.volumes(payload,id)
@@ -39,7 +48,9 @@ Page({
        await api('shareFileMessage',{filePath,fileName})
      }finally{try{fs.unlinkSync(filePath)}catch(_){}}
      }
-     if(alive()){V.guard(base);this.setData({msg:'请确认全部 '+set.count+' 卷均已保存，并选回验证。'})}
+     if(alive()){
+       if(payload.meta.family&&V.fingerprint(await V.familyArchive(alive))!==V.fingerprint(payload.meta.family))throw Error('家庭资料已变化，请重新导出')
+       V.guard(base);this.setData({msg:'请确认全部 '+set.count+' 卷均已保存，并选回验证。'})}
    })
  },
  pick(){
@@ -63,19 +74,22 @@ Page({
      await V.stage(p,base,false,alive)
      if(!alive())return
      V.guard(base)
-     const identical=base===V.fingerprint(p.db)
+     const sameLocal=base===V.fingerprint(p.db)
+     const identical=sameLocal&&(!p.meta.family||!!require('../../utils/familySync').local()||!!db.familyArchives?.[V.fingerprint(p.meta.family)])
      if(identical){
        const copy=await B.buildFullBackup(db,S.readPhotoBase64)
        B.verifyPhotoManifest(copy.payload)
        if(S.stableStringify(copy.payload.photos)!==S.stableStringify(p.photos))throw Error('照片内容不同，请重新备份')
        if(!alive())return
        V.guard(base)
+       if(require('../../utils/familySync').local()&&V.fingerprint(await V.familyArchive(alive))!==V.fingerprint(p.meta.family||null))throw Error('云端共同记录已变化，请重新导出')
+       V.guard(base)
        wx.setStorageSync('tinyjar-verified-v1',base)
      }
-     const safe=wx.getStorageSync('tinyjar-verified-v1')===base||!wx.getStorageInfoSync().keys.includes(S.KEY)
+     const safe=sameLocal||wx.getStorageSync('tinyjar-verified-v1')===base||!wx.getStorageInfoSync().keys.includes(S.KEY)
      const info=B.inspectBackup(p.db)
-     this.pending=!identical&&safe?{p,base}:null
-     this.setData({pw:'',repeat:'',msg:identical?'已验证，和当前资料完全一致，无需恢复。':safe?'试恢复通过，确认后才会替换本机资料。':'请先导出本机完整备份并选回验证，再选择目标文件。',preview:{...V.diff(db,p.db),...info,created:new Date(p.meta.created).toLocaleString(),ready:!!this.pending}})
+     this.pending=!identical&&safe?{p,base,sameLocal}:null
+     this.setData({pw:'',repeat:'',msg:identical?'已验证，和当前资料完全一致，无需恢复。':safe?'试恢复通过，确认后才会替换本机资料。':'请先导出本机完整备份并选回验证，再选择目标文件。',preview:{team:p.meta.family?.rows?.length||0,...V.diff(db,p.db),...info,created:new Date(p.meta.created).toLocaleString(),ready:!!this.pending}})
    })
  },
  restore(){
@@ -85,8 +99,12 @@ Page({
    return this.run(async alive=>{
      const answer=await api('showModal',{title:'确认替换全部本机资料？',content:'包括档案、设置、记录和照片引用。本机独有记录不会合并。请确保原备份可用。',confirmText:'确认替换'})
      if(!answer.confirm||!alive()){if(alive())this.setData({msg:'已取消，原数据未动'});return}
-     await V.stage(pending.p,pending.base,true,alive)
-     if(alive())this.setData({msg:'恢复完成，请核对档案和照片。'})
+     if(pending.sameLocal){
+       V.guard(pending.base)
+       const a=pending.p.meta.family
+       S.commitLatest(db=>{db.familyArchives={...db.familyArchives,[V.fingerprint(a)]:a}})
+     }else await V.stage(pending.p,pending.base,true,alive)
+     if(alive()){this.onShow();this.setData({msg:'恢复完成，请核对档案和照片。'})}
    })
  }
 })

@@ -48,6 +48,15 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
   const source=group.source
   const today=dayStart(now)
   const bound=admin && source && typeof e.token==='string' && hash(e.token)===source.digest
+  if(e.action==='archive'){
+    check(bound&&source.epoch,'仅管理员原设备可导出')
+    const rev=source.archiveRev||0,days=source.days||[]
+    if(e.rev!==undefined)check(e.rev===rev&&e.epoch===source.epoch,'家庭资料已变化，请重新导出')
+    if(e.day===undefined)return {days,epoch:source.epoch,rev,sleep:source.timer?.start||null}
+    check(days.includes(e.day))
+    const doc=await tx.get(team.key(gid,source.epoch,e.day))
+    return {rows:(doc?.items||[]).filter(i=>!i.deleted).map(i=>({...i.row,ref:hash(i.id),version:i.v}))}
+  }
   if(['history','publishDay','withdrawDay'].includes(e.action)){
     check(source?.epoch&&e.epoch===source.epoch&&(admin||(me.role==='viewer'&&me.approved===true)))
     const day=e.day
@@ -74,6 +83,7 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
   switch(e.action){
     case 'record':
       await team.record(tx,gid,group,me,e,now)
+      team.mark(source,dayStart(e.row.ts))
       break
     case 'grant': {
       const target=group.members.find(m=>m.id===e.id)

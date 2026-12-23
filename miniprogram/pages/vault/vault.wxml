@@ -1,7 +1,7 @@
 <view class="wrap">
  <view class="card">
   <view class="card-title">加密完整备份</view>
-  <view class="hint">含档案、记录、照片、疫苗、睡眠和设置。仅限本人保管，密码丢失无法找回。大文件自动分卷，必须保存全部分卷。</view>
+  <view class="hint">管理员原设备开启共享时会额外导出云端共同记录，恢复为离线档案，不恢复权限。含档案、记录、照片、疫苗、睡眠和设置。仅限本人保管，密码丢失无法找回。大文件自动分卷，必须保存全部分卷。</view>
   <input class="field" password disabled="{{busy}}" placeholder="备份密码（至少 10 个字符）" data-k="pw" value="{{pw}}" bindinput="input" maxlength="128"/>
   <input class="field" password disabled="{{busy}}" placeholder="导出时再次输入，恢复时留空" data-k="repeat" value="{{repeat}}" bindinput="input" maxlength="128"/>
   <button disabled="{{busy}}" class="orange" bindtap="exportFile">导出完整文件</button>
@@ -11,8 +11,9 @@
  </view>
  <view wx:if="{{preview}}" class="card">
   <view class="card-title">{{preview.created}}</view>
-  <view>记录 {{preview.recordCount}} 条 · 原图 {{preview.fileCount}} 张 · 引用 {{preview.referenceCount}} 处</view>
+  <view>云端共同记录 {{preview.team}} 条 · 本机记录 {{preview.recordCount}} 条 · 原图 {{preview.fileCount}} 张 · 引用 {{preview.referenceCount}} 处</view>
   <view class="hint">新增 {{preview.added}} · 相同 {{preview.same}} · 冲突 {{preview.conflict}} · 仅本机 {{preview.missing}}</view>
   <button wx:if="{{preview.ready}}" disabled="{{busy}}" bindtap="restore">替换本机全部资料</button>
  </view>
+ <view class="card" wx:if="{{archived.length}}"><view class="card-title">已恢复的家庭档案（仅本机）</view><view wx:for="{{archived}}" wx:key="index">{{item}}</view></view>
 </view>

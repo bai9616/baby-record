@@ -49,4 +49,9 @@ async function view(tx,gid,s,day,base,me){
  })
  return {...base,rows:[...(base?.rows||[]),...rows],at:Math.max(base?.at||0,doc.at),from:Math.max(day,s.since)}
 }
-module.exports={record,view,key}
+function mark(s,day){
+  if(!s.days)s.days=[]
+  if(!s.days.includes(day))s.days.push(day)
+  s.archiveRev=(s.archiveRev||0)+1
+}
+module.exports={record,view,key,mark}

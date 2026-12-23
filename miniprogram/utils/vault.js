@@ -84,6 +84,21 @@ function diff(a,b){
 function guard(base){
   if(fingerprint(S.load())!==base)throw Error('本机数据已变化，请重新校验')
 }
+async function familyArchive(alive){
+  const F=require('./familySync'),token=F.local()
+  if(!token)return null
+  const state=await F.call('archive',{token})
+  const {epoch,rev,days,sleep}=state
+  if(!Array.isArray(days)||!epoch)throw Error('云端暂不支持完整备份')
+  const rows=[]
+  for(const day of days){
+    if(!alive()||token!==F.local())throw Error('共享状态变化')
+    const part=await F.call('archive',{token,epoch,rev,day})
+    rows.push(...part.rows)
+  }
+  await F.call('archive',{token,epoch,rev})
+  return {rows,sleep,rev}
+}
 async function stage(payload,base,commit,alive){
   B.verifyPhotoManifest(payload)
   guard(base)
@@ -104,6 +119,11 @@ async function stage(payload,base,commit,alive){
         guard(base)
         if(commit){
           if(require('./familySync').local())throw Error('请先停止本机家庭共享再恢复')
+          if(payload.meta?.family){
+            const a=payload.meta.family
+            if(!Array.isArray(a.rows))throw Error('家庭档案损坏')
+            db.familyArchives={...db.familyArchives,[fingerprint(a)]:a}
+          }
           S.save(db)
           temp.length=0
         }
@@ -111,4 +131,4 @@ async function stage(payload,base,commit,alive){
     })
   }finally{for(const p of temp)await S.deletePhotoFile(p).catch(()=>{})}
 }
-module.exports={encrypt,decrypt,volumes,collect,MAX,open,seal,diff,stage,fingerprint,guard}
+module.exports={familyArchive,encrypt,decrypt,volumes,collect,MAX,open,seal,diff,stage,fingerprint,guard}

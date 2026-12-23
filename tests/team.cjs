@@ -17,9 +17,17 @@ const call=(u,action,p={})=>handle(tx,u,{action,...p},now)
  await call('b','record',data)
  const {daily}=await call('a','status')
  assert.equal(daily.rows.length,1)
+ const archive=await call('a','archive',{token:owner.token})
+ assert.equal(archive.days.length,1)
+ const q={token:owner.token,rev:archive.rev,epoch,day:archive.days[0]}
+ await assert.rejects(call('b','archive',q))
+ const exported=await call('a','archive',q)
+ assert.equal(exported.rows[0].ml,80)
+ assert(!JSON.stringify(exported).includes(member))
  const {id,v}=daily.rows[0]
  const edit={...data,id,v,request:'feed0002',row:{...data.row,ml:90}}
  await call('b','record',edit)
+ await assert.rejects(call('a','archive',q))
  await assert.rejects(call('b','record',{...edit,request:'feed0003'}))
  const sync=await call('a','sync',{token:owner.token,from:now-43200000,version:0,daily:{rows:[]}})
  assert.equal(sync.daily.rows[0].ml,90)
