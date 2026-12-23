@@ -36,5 +36,8 @@ require('node:vm').runInNewContext(fs.readFileSync(__dirname+'/../cloudfunctions
  assert(!('notes' in pending))
  assert.equal([...mem.values()].find(v=>v.members).notes[0].text,'private')
  assert.ok((await api.main({action:'enable',role:'admin'})).error)
+ const saved=[...mem.values()].find(v=>v.members)
+ saved._openid='client'
+ assert.ok((await api.main({action:'status'})).error)
  console.log('family entrypoint scope OK')
 })().catch(e=>{console.error(e);process.exitCode=1})

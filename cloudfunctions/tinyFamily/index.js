@@ -1,25 +1,34 @@
 const cloud=require('wx-server-sdk')
 const {handle}=require('./core')
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})
-// 1.0.4 仅开放本人同步和家人只读。旧留言留在原库，不返回客户端。
+// 1.0.4 成员操作由服务端逐项鉴权。旧留言留在原库，不返回客户端。
 const actions=new Set(['startSleep','endSleep','archive','history','publishDay','withdrawDay','record','grant','create','join','status','invite','cancelInvite','approve','revoke','enable','disable','sync'])
 exports.main=async(event)=>{
   const {OPENID,APPID}=cloud.getWXContext()
   if(!OPENID || !APPID || APPID!==(process.env.TINYJAR_APPID || 'wxf4075d878f3b5820')) return {error:'请先配置小程序身份'}
-  if(!actions.has(event?.action)||(event.action==='invite'&&event.role!=='viewer'))return {error:'仅支持家庭只读共享'}
+  if(!actions.has(event?.action)||(event.action==='invite'&&event.role!=='viewer'))return {error:'不支持该家庭操作'}
   try{
     const result=await cloud.database().runTransaction(async t=>{
       const doc=k=>t.collection('tinyjar_private').doc(k)
-      return handle({
+      // 先读后写，事务内读到本次改动，拒绝客户端直接创建的文档。
+      const changes=new Map()
+      const response=await handle({
         async get(k){
+          if(changes.has(k))return changes.get(k)
           const r=await doc(k).get()
           if(!r.data)return null
+          if(Object.prototype.hasOwnProperty.call(r.data,'_openid'))throw Error('unexpected document owner')
           const {_id,...data}=r.data
           return data
         },
-        set:(k,data)=>doc(k).set({data}),
-        remove:k=>doc(k).remove()
+        set:async(k,data)=>{changes.set(k,data)},
+        remove:async k=>{changes.set(k,null)}
       },APPID+':'+OPENID,event)
+      for(const [k,data] of changes){
+        if(data===null)await doc(k).remove()
+        else await doc(k).set({data})
+      }
+      return response
     })
     delete result.notes
     return result
