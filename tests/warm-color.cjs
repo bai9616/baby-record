@@ -73,8 +73,8 @@ for (const [label, hex] of [['未到', '#795E56'], ['待做', '#A44230'], ['已�
 console.log('warm-color R-034-02 ok')
 
 // R-034-01 底部导航选中态：两项实心/描边两态图标，去色靠形状区分
-assert.strictEqual(app.tabBar.list.length, 2, 'tabBar 保留两项')
-assert.deepStrictEqual(app.tabBar.list.map(i => i.text), ['时光', '记录'], 'tabBar 顺序不变')
+assert.strictEqual(app.tabBar.list.length, 3, 'tabBar 三项')
+assert.deepStrictEqual(app.tabBar.list.map(i => i.text), ['时光', '记录', '我的'], 'tabBar 顺序不变')
 for (const item of app.tabBar.list) {
   assert.ok(item.iconPath, item.text + ' 须有 iconPath（未选中描边）')
   assert.ok(item.selectedIconPath, item.text + ' 须有 selectedIconPath（选中实心）')

@@ -12,7 +12,8 @@
     "pages/family/family",
     "pages/history/history",
     "pages/vault/vault",
-    "pages/backup/backup"
+    "pages/backup/backup",
+    "pages/me/me"
   ],
   "sitemapLocation": "sitemap.json",
   "style": "v2",
@@ -32,6 +33,12 @@
         "text": "记录",
         "iconPath": "images/tab-record.png",
         "selectedIconPath": "images/tab-record-active.png"
+      },
+      {
+        "pagePath": "pages/me/me",
+        "text": "我的",
+        "iconPath": "images/tab-me.png",
+        "selectedIconPath": "images/tab-me-active.png"
       }
     ],
     "selectedColor": "#A44230"

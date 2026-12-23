@@ -1,0 +1,11 @@
+<view class="wrap">
+  <view class="hero-big">{{name || '我的'}}</view>
+  <view class="hint">当前微信 · {{status}}</view>
+  <view class="card">
+    <navigator url="/pages/family/family">家庭空间 <text>成员与共享 ›</text></navigator>
+    <navigator url="/pages/settings/settings">档案与设置 <text>{{baby}} ›</text></navigator>
+    <navigator url="/pages/vaccine/vaccine">接种计划 <text>方案与日历 ›</text></navigator>
+    <navigator url="/pages/vault/vault">完整备份与恢复 <text>加密 ›</text></navigator>
+  </view>
+  <view class="hint">家庭称呼在创建或加入家庭时填写。切换微信前请妥善保管本机数据。</view>
+</view>

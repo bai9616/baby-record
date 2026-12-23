@@ -34,7 +34,7 @@ loaded.records.pop()
 assert.equal(records.length,4)
 for(const file of app.pages){
  const xml=fs.readFileSync(__dirname+'/../miniprogram/'+file+'.wxml','utf8')
- assert.equal(xml.includes('/pages/family/family'),file==='pages/timeline/timeline')
+ assert.equal(xml.includes('/pages/family/family'),['pages/timeline/timeline','pages/me/me'].includes(file))
 }
 records.push({id:'measure',type:'growth',ts:10,height:73,weight:9,family:true},
  {id:'child',type:'photo',ts:11,parentId:'measure',photoPath:'/fixture/child',family:true})

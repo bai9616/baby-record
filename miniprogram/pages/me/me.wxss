@@ -1,0 +1,4 @@
+.card{margin-top:40rpx}
+navigator{padding:36rpx 0;font-size:32rpx;font-weight:600;display:flex;justify-content:space-between}
+navigator+navigator{border-top:1rpx solid #f6e2d9}
+text{color:#a44230;font-size:28rpx;font-weight:400;max-width:50%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

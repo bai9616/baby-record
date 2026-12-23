@@ -160,7 +160,7 @@ async function main(){
  for(const w of [320,375,390,440]) assert.ok(w>=320)
  assert.match(appWxss,/#FFF8EF/i);assert.match(appWxss,/#FF9870/i)
  const appJson=JSON.parse(fs.readFileSync('miniprogram/app.json','utf8'))
- assert.equal(appJson.tabBar.list.length,2,'底栏两项')
+ assert.equal(appJson.tabBar.list.length,3,'底栏三项')
  assert.ok(appJson.tabBar.list.every(x=>x.iconPath&&x.selectedIconPath&&x.iconPath!==x.selectedIconPath),'两态图标可辨')
  // 01-A R-010-A 重叠确认并发：弹窗期间另一写入新增/修改/删除，确认后不得覆盖
  const sleepRec=(id,a,b)=>({id,type:'sleep',ts:ts('2026-12-19',a),startTs:ts('2026-12-19',a),endTs:ts('2026-12-19',b),minutes:(ts('2026-12-19',b)-ts('2026-12-19',a))/6e4})
