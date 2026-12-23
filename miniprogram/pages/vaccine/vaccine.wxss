@@ -9,3 +9,5 @@
 .cell{padding-top:12rpx;border-radius:18rpx}
 .sel{background:#FFE7DC;outline:2rpx solid #A44230}
 .marks{font-size:18rpx;height:28rpx}
+
+.modes{display:flex;background:#fff1e6;border-radius:24rpx;padding:6rpx;margin:24rpx 0}.modes view{flex:1;text-align:center;font-size:26rpx;padding:20rpx 0;border-radius:20rpx}.modes .picked{color:white;background:#a44230}

@@ -1,13 +1,17 @@
 const S = require('./store')
 const paid = [
   ['five','五联'],['four','四联'],['hib','Hib'],['pcv','肺炎球菌结合'],
+  ['pcv13','13价肺炎球菌结合'],['ppv23','23价肺炎球菌多糖'],
+  ['rota1','单价口服轮状'],['rota5','五价口服轮状'],['rota6','六价口服轮状'],
   ['rota','轮状病毒'],['var','水痘'],['flu','流感'],['ev71','手足口（EV71）'],
   ['men','流脑结合'],['ipv','单独 IPV（自选）'],['hav','甲肝灭活（自选）']
 ].map(([key,name]) => ['opt_'+key,null,name,'按接种门诊安排填写日期'])
 const catalog = S.VACCINES.concat(paid)
 function due(birth, months) {
-  if (!birth || months == null) return ''
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || months == null) return ''
   const [y,m,d] = birth.split('-').map(Number)
+  const birthDate=new Date(y,m-1,d)
+  if(birthDate.getMonth()!==m-1||birthDate.getDate()!==d)return ''
   const t = new Date(y,m-1+months,1)
   t.setDate(Math.min(d,new Date(y,m+months,0).getDate()))
   return t.getFullYear()+'-'+S.pad(t.getMonth()+1)+'-'+S.pad(t.getDate())

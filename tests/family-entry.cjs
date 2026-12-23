@@ -41,3 +41,20 @@ require('node:vm').runInNewContext(fs.readFileSync(__dirname+'/../cloudfunctions
  assert.ok((await api.main({action:'status'})).error)
  console.log('family entrypoint scope OK')
 })().catch(e=>{console.error(e);process.exitCode=1})
+
+async function verifyMe(){
+  let page
+  const family={call:async()=>({role:'viewer',approved:true,write:true,name:'测试'})}
+  require('node:vm').runInNewContext(fs.readFileSync(__dirname+'/../miniprogram/pages/me/me.js','utf8'),{
+    Page:p=>page=p,require:k=>k.endsWith('familySync')?family:{load:()=>({baby:{name:'样本'}})}
+  })
+  page.setData=patch=>Object.assign(page.data,patch)
+  await page.onShow()
+  assert.equal(page.data.status,'家庭记录者')
+  family.call=async()=>{throw Error('internal')}
+  await page.onShow()
+  assert.equal(page.data.name,'')
+  assert.equal(page.data.baby,'样本')
+  assert.match(page.data.status,/本机功能/)
+}
+verifyMe().catch(e=>{console.error(e);process.exitCode=1})

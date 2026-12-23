@@ -3,21 +3,44 @@ const S = require("../../utils/store.js");
 const V=require('../../utils/vaccinePlan')
 const R=require('../../utils/route')
 Page({
+  selectMode(e) {
+    const mode=e.currentTarget.dataset.mode
+    if(mode===this.data.mode||this.planSaving)return
+    this.setData({mode})
+    this.setOptions(this.data.options.map(o=>o.locked?o:{...o,
+      checked:mode==='custom'?false:o.paid?(mode==='mixed'&&o.checked):true}))
+  },
+  regionChanged(e){this.setData({region:e.detail.value})},
+  source(e){wx.setClipboardData({data:e.currentTarget.dataset.url})},
   setOptions(options){
+    const byMonth={}
+    options.forEach((o,i)=>{
+      if(o.paid&&!o.locked&&this.data.mode==='free')return
+      const month=o.date?o.date.slice(0,7):'待门诊确认'
+      if(!byMonth[month])byMonth[month]=[]
+      byMonth[month].push({...o,i})
+    })
+    const months=Object.keys(byMonth).sort((a,b)=>a===b?0:a==='待门诊确认'?-1:b==='待门诊确认'?1:a.localeCompare(b)).map(label=>({label,items:byMonth[label]}))
+    this.setData({months})
+
     this.setData({options,overlap:require('../../utils/careReference').overlap(options)})
   },
   choose() {
     this.planSaving=false
     const db=S.load(), plan=db.vaccinePlan
+    const ids=plan?.ids || Object.keys(plan||{})
+    this.snapshot=JSON.stringify([db.baby.birth,plan,db.vaccines])
+    this.setData({mode:plan?.mode || (plan?'custom':'free'),region:plan?.region || []})
     const options=V.catalog.map(([id,m,name])=>({
       id,name,paid:m==null,locked:!!db.vaccines[id],
-      checked:!!db.vaccines[id] || (plan?plan.ids.includes(id):m!=null),
-      date:db.vaccines[id]?.date || plan?.dates[id] || V.due(db.baby.birth,m)
+      checked:!!db.vaccines[id] || (plan?ids.includes(id):m!=null),
+      date:db.vaccines[id]?.date || plan?.dates?.[id] || (typeof plan?.[id]==='string'?plan[id]:'') || V.due(db.baby.birth,m)
     }))
     this.setOptions(options);this.setData({choosing:true,initial:!plan})
   },
   toggleOption(e) {
     const i=+e.currentTarget.dataset.i, o=this.data.options[i]
+    if(o&&!o.locked&&o.paid&&this.data.mode==='free')this.setData({mode:'mixed'})
     if(o&&!o.locked)this.setOptions(this.data.options.map((v,n)=>n===i?{...v,checked:!o.checked}:v))
   },
   selectFree(e) {
@@ -25,7 +48,8 @@ Page({
     this.setOptions(this.data.options.map(o=>o.paid||o.locked?o:{...o,checked:all}))
   },
   pickPlan(e) {
-    this.setData({['options['+e.currentTarget.dataset.i+'].date']:e.detail.value})
+    const i=Number(e.currentTarget.dataset.i)
+    this.setOptions(this.data.options.map((o,n)=>n===i&&!o.locked?{...o,date:e.detail.value}:o))
   },
   cancelPlan(){this.planSaving=false;this.setData({choosing:false})},
   savePlan() {
@@ -35,7 +59,7 @@ Page({
       if(!o.checked)continue
       ids.push(o.id)
       if(o.locked) {
-        if(db.vaccinePlan?.dates[o.id])dates[o.id]=db.vaccinePlan.dates[o.id]
+        if(db.vaccinePlan?.dates?.[o.id])dates[o.id]=db.vaccinePlan.dates[o.id]
         continue
       }
       if(o.date && o.date<db.baby.birth)return wx.showToast({title:'计划早于出生日期',icon:'none'})
@@ -45,14 +69,23 @@ Page({
     const commit=()=>{
       try{
         // R-010-D 同类风险：确认弹窗期间可能有并发写入，提交时重读最新库只改计划字段
-        const fresh=S.load();fresh.vaccinePlan={ids,dates}
+        const fresh=S.load()
+        if(this.snapshot!==JSON.stringify([fresh.baby.birth,fresh.vaccinePlan,fresh.vaccines])){
+          this.planSaving=false
+          return wx.showToast({title:'资料已变化，请重新打开方案',icon:'none'})
+        }
+        const prev=fresh.vaccinePlan||{}
+        const known=new Set(this.data.options.map(o=>o.id))
+        for(const id of prev.ids||[])if(!known.has(id))ids.push(id)
+        for(const id of Object.keys(prev.dates||{}))if(!known.has(id))dates[id]=prev.dates[id]
+        fresh.vaccinePlan={...prev,ids,dates,mode:this.data.mode,region:this.data.region}
         S.save(fresh)
       }catch(e){this.planSaving=false;return wx.showToast({title:'保存失败，请重试',icon:'none'})}
       this.setData({choosing:false,ym:"",selected:""})
       this.refresh()
     }
-    if(ids.some(id=>['opt_five','opt_four','opt_ipv','opt_hav','opt_men'].includes(id))){
-      wx.showModal({title:'请核对接种证',content:this.data.overlap||'联合疫苗、自选单苗可能与免费剂次重叠。请按门诊方案取消重复项目，系统不会自动替换。',confirmText:'已核对',cancelText:'返回调整',
+    if(this.data.options.some(o=>!o.checked&&db.vaccinePlan?.ids?.includes(o.id)) || ids.some(id=>['opt_five','opt_four','opt_ipv','opt_hav','opt_men'].includes(id))){
+      wx.showModal({title:'请核对接种证',content:'未勾选的计划将移出日历，已接种和手填预约保留。'+(this.data.overlap||'联合疫苗、自选单苗可能与免费剂次重叠。请按门诊方案取消重复项目，系统不会自动替换。'),confirmText:'已核对',cancelText:'返回调整',
         success:r=>{if(r.confirm)commit();else this.planSaving=false},fail:()=>{this.planSaving=false}})
     }else commit()
   },
@@ -115,7 +148,7 @@ Page({
       const due = S.addMonths(birth, months);
       return {
         id, name, done: !!rec,
-        sub: rec ? rec.date + (rec.note ? " · " + rec.note : "") : S.fmtDate(due),
+        sub: rec ? rec.date + (rec.note ? " · " + rec.note : "") : (isNaN(+due)?'请补充出生日期':S.fmtDate(due)),
         status: rec ? "已做" : (now >= due ? "待做" : "未到"),
         color: rec ? "#14755E" : (now >= due ? "#A44230" : "#795E56")
       };

@@ -3,20 +3,24 @@
     <block wx:if="{{choosing}}">
       <view class="card">
         <view class="hero-big">选择接种计划</view>
-        <view class="hint">按接种证勾选。日期仅供参考，可点日期调整。取消选择只移除计划，保留已接种记录和手填预约。</view>
-        <view class="day-title">免费 · 0–6 岁常用方案参考</view>
-        <view class="tools"><text bindtap="selectFree" data-mode="all">全选免费</text><text bindtap="selectFree" data-mode="none">清空未打项</text></view>
-        <block wx:for="{{options}}" wx:key="id">
-          <block wx:if="{{item.id === 'opt_five'}}">
-            <view class="day-title">常见自费 · 自愿选择</view>
-            <view class="hint">各地免费政策不同。每项先列一剂，按门诊安排选日期，后续剂次用「添加自定义疫苗」。未定日期不进日历。五联等可能与单苗重复，请核对。</view>
-          </block>
-          <view class="hint" wx:if="{{item.id==='opt_five' && overlap}}">{{overlap}}</view>
-          <view class="option">
-            <view class="choice" bindtap="toggleOption" data-i="{{index}}"><text class="{{item.checked?'yes':''}}">{{item.checked?'☑':'☐'}} </text>{{item.name}}</view>
+        <picker mode="region" value="{{region}}" bindchange="regionChanged"><view class="hint">实际接种地 · {{region[0]||'请选择'}} {{region[1]}} {{region[2]}} ›</view></picker>
+        <view class="modes">
+          <view wx:for="{{['全免费','免费＋自费','自定义']}}" wx:key="*this" data-mode="{{['free','mixed','custom'][index]}}" class="{{mode===['free','mixed','custom'][index]?'picked':''}}" bindtap="selectMode">{{item}}</view>
+        </view>
+        <view class="hint">0–6 岁国家免疫规划参考。{{mode==='custom'?'自定义从已接种项开始，按接种证勾选。':mode==='free'?'默认选择免费项目。':'自费项目请按门诊安排勾选并填写日期。'}} 切换方案后保存才生效。</view>
+        <view class="hint">地区仅作记录。免费范围、适龄、间隔及补种以当地门诊为准。出生日期不完整时不推算接种日。</view>
+        <view class="tools"><text bindtap="source" data-url="https://www.chinacdc.cn/jkyj/mygh02/yfjzfw/mycx/202607/t20260709_1837982.html">复制国家程序链接</text><text bindtap="source" data-url="https://www.spph-sx.com/info/2702/53225.htm">复制西安门诊公示</text></view>
+        <view class="hint" wx:if="{{mode!=='free'}}">自费每项仅列一剂，后续用「添加自定义疫苗」。不同价型、四联、五联与单苗可能重叠，不能自行替代。未定日期不进日历。</view>
+        <view class="hint" wx:if="{{overlap}}">{{overlap}}</view>
+        <block wx:for="{{months}}" wx:for-item="group" wx:key="label">
+          <view class="day-title">{{group.label}}</view>
+          <block wx:for="{{group.items}}" wx:key="id">
+          <view class="option" wx:if="{{!item.paid||mode!=='free'||item.locked}}">
+            <view class="choice" bindtap="toggleOption" data-i="{{item.i}}"><text class="{{item.checked?'yes':''}}">{{item.checked?'☑':'☐'}} </text>{{item.name}} · {{item.paid?'自选':'免费'}}</view>
             <text wx:if="{{item.locked}}">已接种</text>
-            <picker wx:elif="{{item.checked}}" mode="date" start="{{birth}}" value="{{item.date || today}}" data-i="{{index}}" bindchange="pickPlan"><view class="date">{{item.date || '选日期'}} ›</view></picker>
+            <picker wx:elif="{{item.checked}}" mode="date" start="{{birth.length===10?birth:''}}" value="{{item.date || today}}" data-i="{{item.i}}" bindchange="pickPlan"><view class="date">{{item.date || '选日期'}} ›</view></picker>
           </view>
+          </block>
         </block>
       </view>
       <view class="foot"><view class="primary-btn" bindtap="savePlan">保存方案，更新日历</view>
