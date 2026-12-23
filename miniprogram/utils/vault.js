@@ -20,8 +20,7 @@ async function key(password,salt){
   if(typeof password!=='string'||password.trim().length<10||password.length>128)throw Error('密码需 10 至 128 个字符')
   return pbkdf2Async(sha256,encode(JSON.stringify(password)),salt,{c:600000,dkLen:32,asyncTick:8})
 }
-async function seal(payload,password,random){
-  B.verifyPhotoManifest(payload)
+async function encrypt(payload,password,random){
   const bytes=encode(JSON.stringify(payload)),seed=await random(28)
   if(seed.length!==28)throw Error('随机数不可用')
   const k=await key(password,seed.slice(0,16))
@@ -32,7 +31,7 @@ async function seal(payload,password,random){
     return out.buffer
   }finally{k.fill(0)}
 }
-async function open(buffer,password){
+async function decrypt(buffer,password){
   const raw=new Uint8Array(buffer),n=header.length
   if(raw.length>MAX||raw.length<n+44||!header.every((b,i)=>raw[i]===b))throw Error('文件无效或版本不支持')
   const k=await key(password,raw.slice(n,n+16))
@@ -40,9 +39,36 @@ async function open(buffer,password){
   try{p=decode(gcm(k,raw.slice(n+16,n+28),header).decrypt(raw.slice(n+28)))}
   catch(_){throw Error('密码不正确或备份文件损坏')}
   finally{k.fill(0)}
+  return p
+}
+function checked(p){
   S.assertDbShape(p.db)
   B.verifyPhotoManifest(p)
   return p
+}
+async function seal(p,pw,random){return encrypt(checked(p),pw,random)}
+async function open(buf,pw){return checked(await decrypt(buf,pw))}
+function volumes(payload,id,size=8*1024*1024){
+  checked(payload)
+  const text=JSON.stringify(payload).replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))
+  const count=Math.ceil(text.length/size)
+  if(count>100)throw Error('超出分卷数量上限，请保留原机资料')
+  return {count,part:i=>({format:'TJ2',id,count,i,text:text.slice(i*size,(i+1)*size)})}
+}
+function collect(){
+  let id,count,parts=[],read=0
+  return p=>{
+    if(p?.format!=='TJ2'){
+      if(read)throw Error('不同备份不能混用')
+      return checked(p)
+    }
+    if(!Number.isInteger(p.count)||p.count<1||p.count>100||!Number.isInteger(p.i)||p.i<0||p.i>=p.count||typeof p.text!=='string'||!p.id)throw Error('分卷无效')
+    if(!read){id=p.id;count=p.count}
+    if(p.id!==id||p.count!==count||parts[p.i]!==undefined)throw Error('分卷重复或来自不同备份')
+    parts[p.i]=p.text
+    if(++read===count)return checked(JSON.parse(parts.join('')))
+    return null
+  }
 }
 function diff(a,b){
   const old=new Map(a.records.map(r=>[r.id,r]))
@@ -85,4 +111,4 @@ async function stage(payload,base,commit,alive){
     })
   }finally{for(const p of temp)await S.deletePhotoFile(p).catch(()=>{})}
 }
-module.exports={MAX,open,seal,diff,stage,fingerprint,guard}
+module.exports={encrypt,decrypt,volumes,collect,MAX,open,seal,diff,stage,fingerprint,guard}

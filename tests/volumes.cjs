@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict')
+global.wx={getFileSystemManager:()=>({}),env:{USER_DATA_PATH:'/test'},getStorageSync:()=>''}
+const V=require('../miniprogram/utils/vault'),B=require('../miniprogram/utils/backup'),S=require('../miniprogram/utils/store')
+;(async()=>{
+ const {payload}=await B.buildFullBackup({...S.load(),sample:'家人👶',large:'x'.repeat(33*1024*1024)},()=>null)
+ const vols=V.volumes(payload,'a'),take=V.collect()
+ assert.equal(vols.count,5)
+ for(let i=4;i>0;i--)assert.equal(take(vols.part(i)),null)
+ assert.throws(()=>take(vols.part(2)),/重复/)
+ assert.throws(()=>take({...vols.part(0),id:'b'}),/不同/)
+ assert.deepEqual(take(vols.part(0)).db,payload.db)
+ const pw='test-1234567',rand=async n=>require('crypto').randomBytes(n)
+ const v=vols.part(4)
+ assert.deepEqual(await V.decrypt(await V.encrypt(v,pw,rand),pw),v)
+ console.log('33 MiB volumes OK')
+})().catch(e=>{console.error(e);process.exitCode=1})

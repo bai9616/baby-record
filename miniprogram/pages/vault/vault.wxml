@@ -1,7 +1,7 @@
 <view class="wrap">
  <view class="card">
   <view class="card-title">加密完整备份</view>
-  <view class="hint">含档案、记录、照片、疫苗、睡眠和设置。仅限本人保管，密码丢失无法找回。单文件上限 32 MB。</view>
+  <view class="hint">含档案、记录、照片、疫苗、睡眠和设置。仅限本人保管，密码丢失无法找回。大文件自动分卷，必须保存全部分卷。</view>
   <input class="field" password disabled="{{busy}}" placeholder="备份密码（至少 10 个字符）" data-k="pw" value="{{pw}}" bindinput="input" maxlength="128"/>
   <input class="field" password disabled="{{busy}}" placeholder="导出时再次输入，恢复时留空" data-k="repeat" value="{{repeat}}" bindinput="input" maxlength="128"/>
   <button disabled="{{busy}}" class="orange" bindtap="exportFile">导出完整文件</button>

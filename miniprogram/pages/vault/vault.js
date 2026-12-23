@@ -23,29 +23,43 @@ Page({
      const db=S.load(),base=V.fingerprint(db)
      const {payload}=await B.buildFullBackup(db,S.readPhotoBase64)
      payload.meta.created=Date.now()
-     const buffer=await V.seal(payload,pw,random)
+     const id=Array.from(await random(16),b=>b.toString(16).padStart(2,'0')).join('')
+     const set=V.volumes(payload,id)
+     for(let i=0;i<set.count;i++){
+     const buffer=await V.encrypt(set.part(i),pw,random)
      if(!alive())return
      V.guard(base)
-     const fs=wx.getFileSystemManager(),fileName='TinyJar-'+S.uid()+'.tjar',filePath=wx.env.USER_DATA_PATH+'/'+fileName
+     const fs=wx.getFileSystemManager(),fileName='TinyJar-'+id.slice(0,10)+'-'+(i+1)+'-of-'+set.count+'.tjar',filePath=wx.env.USER_DATA_PATH+'/'+fileName
      try{
        fs.writeFileSync(filePath,buffer)
        const check=new Uint8Array(fs.readFileSync(filePath)),bytes=new Uint8Array(buffer)
        if(check.length!==bytes.length||!check.every((b,i)=>b===bytes[i]))throw Error('文件写入校验失败')
        V.guard(base)
-       this.setData({msg:'请发送至文件传输助手并独立保存，再选回文件验证。尚未验证。'})
+       this.setData({msg:'第 '+(i+1)+' / '+set.count+' 卷，请逐卷发送到文件传输助手并另存。'})
        await api('shareFileMessage',{filePath,fileName})
      }finally{try{fs.unlinkSync(filePath)}catch(_){}}
+     }
+     if(alive()){V.guard(base);this.setData({msg:'请确认全部 '+set.count+' 卷均已保存，并选回验证。'})}
    })
  },
  pick(){
    return this.run(async alive=>{
      this.pending=null
      const pw=this.data.pw
+     const db=S.load(),base=V.fingerprint(db),take=V.collect()
+     let p=null
+     while(!p){
      const file=(await api('chooseMessageFile',{count:1,type:'file',extension:['tjar']})).tempFiles[0]
      if(!alive())return
      if(!file||!file.size||file.size>V.MAX)throw Error('文件为空或超出 32 MB')
-     const db=S.load(),base=V.fingerprint(db)
-     const p=await V.open(wx.getFileSystemManager().readFileSync(file.path),pw)
+     const part=await V.decrypt(wx.getFileSystemManager().readFileSync(file.path),pw)
+     if(!alive())return
+     p=take(part)
+     if(!p){
+       const r=await api('showModal',{title:'继续选择剩余分卷',content:'共 '+part.count+' 卷，刚选中第 '+(part.i+1)+' 卷。缺卷不能恢复。'})
+       if(!r.confirm||!alive())throw Error('已取消，未写入')
+     }
+     }
      await V.stage(p,base,false,alive)
      if(!alive())return
      V.guard(base)
