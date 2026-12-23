@@ -1,0 +1,1 @@
+.nav{display:flex;justify-content:space-between;color:#a44230;margin:28rpx 0}.entry{padding:22rpx 0;border-bottom:1rpx solid #f3e2d8}.hint,button{margin-top:20rpx}

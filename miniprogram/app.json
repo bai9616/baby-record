@@ -10,6 +10,7 @@
     "pages/moments/moments",
     "pages/care/care",
     "pages/family/family",
+    "pages/history/history",
     "pages/vault/vault",
     "pages/backup/backup"
   ],

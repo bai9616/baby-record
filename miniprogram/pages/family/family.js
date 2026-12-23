@@ -111,7 +111,7 @@ Page({
     if(action==='grant')payload.write=e.currentTarget.dataset.write==='yes'
     if(action==='enable')payload.includeToday=e.currentTarget.dataset.scope==='today'
     const msg={grant:payload.write?'允许该成员登记日常记录并更正自己的记录？':'恢复只读权限？',enable:(payload.includeToday?'包含今天零点起已有记录':'仅从现在起')+'，并在之后每天自动共享喂奶、尿布及睡眠。已批准的家人能查看当天时间、类型、奶量和时长。早于起点的睡眠不共享。确认这是宝宝的记录设备？',
-      disable:'停止同步并清除云端今日共享记录，保留本机原件。',approve:'已核实是家人本人？同意后对方能只读查看今日及今后共享的日常记录。',create:'使用微信身份创建家庭并保存称呼。不会上传历史记录。',join:'申请加入后需管理员批准才能查看日常记录。请确认邀请码来自家人。',invite:'生成'+roles[role]+'邀请码。原码失效。核实并批准后，家人可查看当天共享记录。',cancelInvite:'立即作废未使用的邀请码？',revoke:'移除此成员并作废未用邀请码？移除后对方无法再获取共享记录。',note:'这条留言将保存到云端，当前和以后加入的成员均可看到。',withdraw:'从家庭留言中移除这条内容？'}
+      disable:'停止共享后，本家庭无法再访问本轮历史及共同记录。云端历史仍保留，本机原件不变。',approve:'已核实是家人本人？同意后对方能只读查看今日及今后共享的日常记录。',create:'使用微信身份创建家庭并保存称呼。不会上传历史记录。',join:'申请加入后需管理员批准才能查看日常记录。请确认邀请码来自家人。',invite:'生成'+roles[role]+'邀请码。原码失效。核实并批准后，家人可查看共同记录和已授权历史。',cancelInvite:'立即作废未使用的邀请码？',revoke:'移除此成员并作废未用邀请码？移除后对方无法再获取共享记录。',note:'这条留言将保存到云端，当前和以后加入的成员均可看到。',withdraw:'从家庭留言中移除这条内容？'}
     const seq=this.seq
     this.dialog=true
     wx.showModal({title:'家庭空间',content:msg[action],success:r=>{

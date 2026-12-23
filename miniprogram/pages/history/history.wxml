@@ -1,0 +1,21 @@
+<view class="wrap">
+ <view class="card">
+  <view class="card-title">家庭历史 · 北京时间</view>
+  <view class="nav"><text data-n="-1" bindtap="move">前一天</text><picker mode="date" end="{{end}}" value="{{date}}" bindchange="pick">{{date}} ﹀</picker><text wx:if="{{date!==end}}" data-n="1" bindtap="move">后一天</text></view>
+  <view class="hint">{{busy?'加载中…':error}}</view>
+  <button wx:if="{{error}}" bindtap="refresh">刷新</button>
+  <block wx:if="{{ready}}">
+   <view class="hint">{{published?'记录人已共享这一天的快照':'记录人未共享这一天的个人记录'}}</view>
+   <view wx:for="{{rows}}" wx:key="index" class="entry">{{item}}</view>
+   <view wx:if="{{!rows.length}}" class="hint">暂无可见记录</view>
+   <button wx:if="{{canPublish}}" bindtap="preview">预览本机当天记录</button>
+   <button wx:if="{{admin && published}}" bindtap="change" data-drop="yes">撤回个人记录</button>
+  </block>
+ </view>
+ <view wx:if="{{preview}}" class="card">
+  <view class="card-title">待共享 {{preview.length}} 条</view>
+  <view class="hint">仅喂奶、尿布和已结束睡眠。不含备注、照片、体检及定位。修改后需再次确认共享。</view>
+  <view wx:for="{{preview}}" wx:key="index" class="entry">{{item}}</view>
+  <button wx:if="{{preview.length}}" class="orange" bindtap="change">确认共享这一天</button>
+ </view>
+</view>

@@ -16,6 +16,7 @@
     <block wx:else>
       <view class="card">
         <view class="card-title">今日记录 · {{info.name}}（{{info.write?'记录者':roles[info.role]}}）</view>
+        <navigator wx:if="{{info.approved && info.enabled && info.epoch}}" class="row-btn" url="/pages/history/history?epoch={{info.epoch}}">按日期查看与共享历史 ›</navigator>
         <view wx:if="{{!info.approved}}" class="hint">等待记录人核实身份并批准查看。</view>
         <view wx:elif="{{!info.enabled}}" class="hint">记录人尚未开启共享。</view>
         <view wx:elif="{{!info.summary}}" class="hint">今天还没有同步，请记录人在原手机打开小陶罐。</view>
@@ -29,7 +30,7 @@
       </view>
       <view class="card" wx:if="{{info.enabled && (info.write || info.role==='admin')}}">
         <view class="card-title">{{editing?'更正共同记录':'家庭共同记录'}}</view>
-        <view class="hint">仅计入家庭空间。已在个人记录页登记的无需重复填写。睡眠按现在结束倒推。</view>
+        <view class="hint">仅计入家庭空间，之后可在历史中查看。已在个人记录页登记的无需重复填写。睡眠按现在结束倒推。</view>
         <block wx:if="{{queued}}"><button bindtap="saveRow">重试待传记录</button><button bindtap="saveRow" data-do="drop">放弃待传</button></block>
         <block wx:else>
           <picker range="{{kinds}}" value="{{kind}}" bindchange="select"><view class="row-btn">{{kinds[kind]}} ›</view></picker>

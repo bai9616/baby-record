@@ -48,6 +48,28 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
   const source=group.source
   const today=dayStart(now)
   const bound=admin && source && typeof e.token==='string' && hash(e.token)===source.digest
+  if(['history','publishDay','withdrawDay'].includes(e.action)){
+    check(source?.epoch&&e.epoch===source.epoch&&(admin||(me.role==='viewer'&&me.approved===true)))
+    const day=e.day
+    check(Number.isSafeInteger(day)&&day===dayStart(day)&&day>=0&&day<today,'请选择北京时间昨天或更早的日期')
+    const k='h'+team.key(gid,source.epoch,day)
+    let doc=await tx.get(k)
+    if(e.action!=='history'){
+      check(admin&&e.rev===(doc?.rev||0),'记录已变化，请刷新')
+      const rev=e.rev+1
+      if(e.action==='withdrawDay')doc={rev}
+      else{
+        check(bound&&e.confirm===true,'仅原记录设备可确认共享')
+        const daily=clean(e.daily,day,day+86400000-1)
+        check(daily.sleeping==null&&daily.rows.every(r=>r.type!=='sleep'||r.ts+r.minutes*60000<=day+86400000),'历史睡眠须按天切分')
+        doc={rev,daily:{...daily,at:now,from:day}}
+      }
+      await tx.set(k,doc)
+    }
+    const daily=await team.view(tx,gid,source,day,doc?.daily||null,me)
+    if(daily)daily.from=doc?.daily?day:Math.max(day,source.since)
+    return {daily,rev:doc?.rev||0,published:!!doc?.daily,admin,canPublish:!!bound}
+  }
   let token
   switch(e.action){
     case 'record':
