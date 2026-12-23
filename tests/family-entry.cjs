@@ -5,10 +5,13 @@ const mem=new Map()
 let uid='owner'
 const cloud={
  init(){},getWXContext:()=>({OPENID:uid,APPID:require('../project.config.json').appid}),
- database:()=>({runTransaction:fn=>fn({collection:name=>{
+ database:(config)=>({runTransaction:fn=>fn({collection:name=>{
    assert.equal(name,'tinyjar_private')
    return {doc:k=>({
-    get:async()=>({data:structuredClone(mem.get(k))}),
+    get:async()=>{
+      if(!mem.has(k)&&config?.throwOnNotFound!==false)throw Error('document does not exist')
+      return {data:structuredClone(mem.get(k))??null}
+    },
     set:async({data})=>mem.set(k,structuredClone(data)),remove:async()=>mem.delete(k)
    })}
  }})})
@@ -23,6 +26,8 @@ require('node:vm').runInNewContext(fs.readFileSync(__dirname+'/../cloudfunctions
  assert.ok((await api.main({action:'create',name:'wrong'})).error)
  assert.equal(mem.size,0)
  cloud.getWXContext=identity
+ assert.equal((await api.main({action:'status'})).role,'')
+ assert.equal(mem.size,0)
  const owner=await api.main({action:'create',name:'甲'})
  assert.equal(owner.role,'admin')
  const group=[...mem.values()].find(v=>v.members)

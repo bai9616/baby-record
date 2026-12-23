@@ -15,7 +15,8 @@ exports.main=async(event)=>{
   if(!OPENID || !APPID || APPID!==(process.env.TINYJAR_APPID || 'wxf4075d878f3b5820')) return {error:'请先配置小程序身份'}
   if(!actions.has(event?.action)||(event.action==='invite'&&event.role!=='viewer'))return {error:'不支持该家庭操作'}
   try{
-    const result=await cloud.database().runTransaction(async t=>{
+    // 首次使用时账号文档尚不存在。仅缺文档按空值处理，其他错误仍中止事务。
+    const result=await cloud.database({throwOnNotFound:false}).runTransaction(async t=>{
       const doc=k=>t.collection('tinyjar_private').doc(k)
       // 先读后写，事务内读到本次改动，拒绝客户端直接创建的文档。
       const changes=new Map()
