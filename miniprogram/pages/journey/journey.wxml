@@ -12,6 +12,7 @@
         <image class="mini" src="{{item.path}}" mode="aspectFill"/>
         <view class="body">
           <text class="sub">{{item.id?'编辑照片':item.label}}</text>
+          <text class="sub" wx:if="{{item.ageLabel}}">{{item.ageLabel}}</text>
           <view class="row">
             <picker mode="date" value="{{item.date||today}}" end="{{today}}" data-i="{{index}}" data-k="date" bindchange="change">{{item.date||'请选择日期'}} ›</picker>
             <picker mode="time" value="{{item.time || '12:00'}}" data-i="{{index}}" data-k="time" bindchange="change">{{item.time||'选时间'}} ›</picker>
@@ -113,6 +114,10 @@
     </view>
     <view wx:if="{{selDetail}}" class="card daydetail">
       <view class="row dh"><text class="title">{{selDetail.date}}</text><text class="age">{{selDetail.age}}</text></view>
+      <view class="milestone" wx:for="{{selDetail.milestones}}" wx:key="key">
+        <text>{{item.title}}</text>
+        <view wx:if="{{!family && item.recordId}}"><text class="link" bindtap="editGrowth" data-id="{{item.recordId}}">编辑</text><text class="link danger" bindtap="deleteGrowth" data-id="{{item.recordId}}" style="margin-left:20rpx;">删除</text></view>
+      </view>
       <view class="remind" wx:for="{{selDetail.plans}}" wx:key="*this">💉 接种计划 · {{item}}</view>
       <view wx:for="{{selDetail.pics}}" wx:key="id" class="frame">
         <image class="picture" lazy-load mode="widthFix" src="{{item.path}}" bindtap="preview" data-id="{{item.id}}" data-path="{{item.path}}"/>
@@ -121,7 +126,7 @@
           <text class="link" data-id="{{item.id}}" bindtap="edit">编辑</text></view>
       </view>
       <view wx:for="{{selDetail.logs}}" wx:key="index" class="log">{{item}}</view>
-      <view class="sub" wx:if="{{!selDetail.pics.length && !selDetail.logs.length && !selDetail.plans.length}}">这一天还没有记录，用下方按钮补录，默认记到这一天。</view>
+      <view class="sub" wx:if="{{!selDetail.pics.length && !selDetail.logs.length && !selDetail.plans.length && !selDetail.milestones.length && !growthList.length}}">这一天还没有记录，用下方按钮补录，默认记到这一天。</view>
     </view>
     <view wx:if="{{!family && !canAdd}}" class="sub">这个阶段还没到，暂时不能补录（疫苗计划可看未来安排）。</view>
     <view wx:if="{{!family && pendingCleanups.length}}" class="sub">有 {{pendingCleanups.length}} 张照片副本未清理。<text class="link" bindtap="retryCleanup">重试清理</text></view>
@@ -132,11 +137,15 @@
 
     <view class="card welcome" wx:if="{{empty}}">{{family?'还没有选给家人看的照片':'还没有记录，导入照片或记一笔吧'}}</view>
 
-    <view class="tl">
+    <view class="tl" wx:if="{{!selectedDay}}">
     <view class="day {{card.big?'big':''}}" wx:for="{{cards}}" wx:key="date" wx:for-item="card">
       <view class="row dh" bindtap="toggleDay" data-date="{{card.date}}">
         <text class="title">{{card.date}}</text>
         <text class="age">{{card.age}}{{card.logs.length?' · '+(card.open?'收起':'展开 '+card.logs.length+' 条'):''}}</text>
+      </view>
+      <view class="milestone" wx:for="{{card.milestones}}" wx:key="key">
+        <text>{{item.title}}</text>
+        <view wx:if="{{!family && item.recordId}}"><text class="link" bindtap="editGrowth" data-id="{{item.recordId}}">编辑</text><text class="link danger" bindtap="deleteGrowth" data-id="{{item.recordId}}" style="margin-left:20rpx;">删除</text></view>
       </view>
       <view class="remind" wx:for="{{card.plans}}" wx:key="*this">💉 接种计划 · {{item}}</view>
       <view wx:for="{{card.pics}}" wx:key="id" class="frame">
@@ -150,7 +159,7 @@
       </block>
     </view>
     </view>
-    <button class="plain more" wx:if="{{more}}" bindtap="older">看更早的日子</button>
+    <button class="plain more" wx:if="{{more && !selectedDay}}" bindtap="older">看更早的日子</button>
   </block>
 
 

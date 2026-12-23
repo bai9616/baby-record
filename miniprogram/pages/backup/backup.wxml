@@ -1,0 +1,49 @@
+<view class="wrap">
+  <view class="card">
+    <view class="card-title">数据备份与恢复</view>
+    <view class="hint">{{mockNote}}</view>
+    <view class="hint">家庭共享尚未启用。备份密码忘记后无法找回，请妥善保存。</view>
+  </view>
+
+  <view wx:if="{{error}}" class="card err-card"><view class="err-text">{{error}}</view></view>
+  <view wx:if="{{progress}}" class="card">
+    <view class="field-label">{{progress.message}}</view>
+    <view class="bar"><view class="bar-fill" style="width:{{progress.percent}}%"></view></view>
+    <view class="hint">{{progress.percent}}%</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">生成加密备份</view>
+    <view class="field-label">设置备份密码（至少 12 字符，含字母和数字）</view>
+    <input class="field" password maxlength="128" value="{{pw}}" data-k="pw" bindinput="onInput" placeholder="输入密码" />
+    <view wx:if="{{strength}}" class="hint">{{strength}}</view>
+    <view class="field-label">再次输入密码</view>
+    <input class="field" password maxlength="128" value="{{pw2}}" data-k="pw2" bindinput="onInput" placeholder="再次输入" />
+    <view class="check-row" bindtap="toggleAck">
+      <text>{{acked ? '☑' : '☐'}} 我知道密码忘记后无法找回，任何人都无法帮我恢复这份备份</text>
+    </view>
+    <view class="primary-btn {{busy ? 'disabled' : ''}}" bindtap="runExport">生成备份（模拟）</view>
+    <view class="row-btn" bindtap="saveExported">保存 / 转发备份文件</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">从备份恢复</view>
+    <view class="row-btn" bindtap="pickFile">从微信聊天选择备份文件</view>
+    <view wx:if="{{fileName}}" class="hint">已选：{{fileName}}（{{fileSize}}）</view>
+    <view class="field-label">备份密码</view>
+    <input class="field" password maxlength="128" value="{{restorePw}}" data-k="restorePw" bindinput="onInput" placeholder="输入这份备份的密码" />
+    <view class="primary-btn {{busy ? 'disabled' : ''}}" bindtap="preview">预览恢复差异（模拟）</view>
+    <view wx:if="{{busy}}" class="row-btn" bindtap="cancelPreview">取消（不写入任何数据）</view>
+
+    <view wx:if="{{diff}}">
+      <view class="field-label">差异预览{{diff.timeRange ? ' · ' + diff.timeRange : ''}}</view>
+      <view wx:for="{{diff.rows}}" wx:key="key" class="diff-row">
+        <text>{{item.label}}：{{item.value}}</text>
+        <text class="hint"> {{item.note}}</text>
+      </view>
+      <view wx:if="{{diff.hasConflict}}" class="hint">有冲突记录，正式恢复时默认保留本机，不自动覆盖。</view>
+      <view class="row-btn" bindtap="cancelPreview">取消（不写入任何数据）</view>
+      <view class="primary-btn disabled" bindtap="confirmRestore">确认恢复（待 Codex 核心接入）</view>
+    </view>
+  </view>
+</view>

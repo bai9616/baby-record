@@ -1,0 +1,7 @@
+.err-card { border: 1rpx solid #f3c6c0; }
+.err-text { color: #d93a2b; font-size: 26rpx; line-height: 1.6; }
+.bar { height: 16rpx; border-radius: 8rpx; background: #ffe7dc; overflow: hidden; }
+.bar-fill { height: 100%; background: #a44230; border-radius: 8rpx; }
+.check-row { font-size: 26rpx; color: #795e56; line-height: 1.7; margin: 24rpx 0; }
+.diff-row { font-size: 28rpx; color: #4a342c; line-height: 1.9; }
+.primary-btn.disabled { background: #ffe7dc; color: #795e56; }

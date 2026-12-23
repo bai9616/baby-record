@@ -15,7 +15,8 @@ function localRandom(length){
 const CACHE_KEYS = [];
 
 Page({
-  data: {},
+  openBackup(){ if(!this.data.devBackup)return; wx.navigateTo({ url: "/pages/backup/backup" }); },
+  data: { devBackup: wx.getAccountInfoSync?.()?.miniProgram?.envVersion === "develop" },
   onShow() {
     this.clearingCache = false; // R-012-C 重启/重进页面释放防重入标记
     const db = S.load();

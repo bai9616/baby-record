@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 let view,reply,requests=[]
 global.Page=p=>{view=p;view.setData=d=>Object.assign(view.data,d)}
-global.wx={cloud:{init(){},callFunction({data}){requests.push(data);return new Promise(resolve=>{reply=result=>resolve({result})})}},showModal({success,complete}){success({confirm:true});complete()}}
+global.wx={getStorageSync:()=>"",cloud:{init(){},callFunction({data}){requests.push(data);return new Promise(resolve=>{reply=result=>resolve({result})})}},showModal({success,complete}){success({confirm:true});complete()}}
 require('../miniprogram/pages/family/family')
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
 ;(async()=>{

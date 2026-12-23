@@ -1,3 +1,4 @@
+const {clean,dayStart}=require('./daily')
 const crypto = require('crypto')
 const id = () => crypto.randomBytes(16).toString('hex')
 const hash = value => crypto.createHash('sha256').update(value).digest('hex')
@@ -43,7 +44,37 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
   const me=group.members.find(m=>m.user===user)
   check(me)
   const admin=me.role==='admin'
+  const source=group.source
+  const today=dayStart(now)
+  const bound=admin && source && typeof e.token==='string' && hash(e.token)===source.digest
+  let token
   switch(e.action){
+    case 'approve': {
+      const target=group.members.find(m=>m.id===e.id)
+      check(admin && target && target.role==='viewer')
+      target.approved=true
+      break
+    }
+    case 'enable':
+      check(admin && !source,'请先停止原设备的共享')
+      token=id()
+      group.source={digest:hash(token),since:e.includeToday===true?today:now,version:0}
+      break
+    case 'disable':
+      check(admin)
+      delete group.source
+      delete group.daily
+      break
+    case 'sync': {
+      check(bound && source.version===e.version,'共享授权已变化，请刷新')
+      const from=Math.max(today,source.since)
+      check(e.from===from,'日期已变化，请重新同步')
+      let daily
+      try{daily=clean(e.daily,from,now)}catch(_){check(false,'数据超出范围，请检查日期、时间和记录')}
+      group.daily={...daily,from,at:now}
+      source.version++
+      break
+    }
     case 'status': case 'create': case 'join': break
     case 'invite':
       check(admin && ['viewer','writer'].includes(e.role))
@@ -85,7 +116,13 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
     default: check(false)
   }
   if(e.action!=='status') await tx.set('g'+gid,group)
-  return {role:me.role,name:me.name,code:code||'',pending:admin && !!group.token,
-    members:admin?group.members.map(({id,name,role})=>({id,name,role})):[],
+  const active=group.source
+  const allowed=admin || (me.role==='viewer' && me.approved===true)
+  const daily=allowed && active && group.daily && group.daily.at>=today?group.daily:null
+  return {daily,approved:allowed,enabled:!!active,serverTime:now,
+    ...(token?{token}:{}),
+    ...(bound && active?{from:Math.max(today,active.since),version:active.version}:{}),
+    role:me.role,name:me.name,code:code||'',pending:admin && !!group.token,
+    members:admin?group.members.map(({id,name,role,approved})=>({id,name,role,approved:approved===true})):[],
     notes:group.notes}
 }

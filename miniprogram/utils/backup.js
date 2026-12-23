@@ -7,19 +7,65 @@ const BACKUP_VERSION = 1;
 function photoRefs(db) {
   const refs = [];
   for (const r of (db && db.records) || []) {
-    if (r.photoId || r.photoPath) refs.push(r);
+    if (r.type === "photo" || r.photoId || r.photoPath) refs.push(r);
   }
   return refs;
 }
 
+function validRef(r) {
+  return [r.photoId, r.photoPath].every(v => typeof v === "string" && v.trim());
+}
+
+function incomplete() {
+  throw Object.assign(new Error("照片清单不完整，请保留原件"), {code:"FILE_INCOMPLETE"});
+}
+
+function inspectBackup(db) {
+  if (!db || !Array.isArray(db.records)) incomplete();
+  const paths = new Map(), conflicts = new Set();
+  const refs = photoRefs(db);
+  for (const r of refs) {
+    if (!validRef(r)) incomplete();
+    if (paths.has(r.photoId) && paths.get(r.photoId) !== r.photoPath) conflicts.add(r.photoId);
+    paths.set(r.photoId, r.photoPath);
+  }
+  if (conflicts.size) throw Object.assign(new Error("照片编号冲突，请保留原件"), {
+    code:"PHOTO_CONFLICT", count:conflicts.size
+  });
+  validateBackup(db);
+  return {recordCount:db.records.length, referenceCount:refs.length,
+    fileCount:new Set(paths.values()).size, photoIdCount:paths.size};
+}
+
+// 仅检查引用与内嵌文件。保存后仍须独立选回、解码并试恢复。
+function verifyPhotoManifest(payload) {
+  const {db, photos, meta} = payload;
+  const info = inspectBackup(db);
+  if (!photos || typeof photos !== "object" || Array.isArray(photos) ||
+      Object.keys(photos).length !== info.photoIdCount) incomplete();
+  // 旧 v1 只有 kind/version。缺省计数从实际引用重建，已有计数必须一致。
+  const counts = {complete:true, failed:0, expected:info.photoIdCount, ok:info.photoIdCount};
+  if (meta && Object.keys(counts).some(k => meta[k] !== undefined && meta[k] !== counts[k])) incomplete();
+  validateBackup(payload);
+  const files = new Map();
+  for (const {photoId, photoPath} of photoRefs(db)) {
+    if (!Object.prototype.hasOwnProperty.call(photos, photoId) || !isValidDataUrl(photos[photoId])) incomplete();
+    if (files.has(photoPath) && files.get(photoPath) !== photos[photoId]) incomplete();
+    files.set(photoPath, photos[photoId]);
+  }
+  return info;
+}
+
 // 逐项读取照片。readPhoto(path)->Promise<dataUrl|null>，抛错也算失败。
 async function buildFullBackup(db, readPhoto) {
+  const source = db, snapshot = JSON.stringify(source);
+  db = JSON.parse(snapshot);
   const refs = photoRefs(db);
-  const photos = {};
+  const photos = Object.create(null);
   const failed = [];
   const seen = new Set();
   for (const r of refs) {
-    if (!r.photoId || !r.photoPath) { failed.push(r.id); continue; }
+    if (!validRef(r)) { failed.push(r.id); continue; }
     if (seen.has(r.photoId)) {
       const first = refs.find(x => x.photoId === r.photoId);
       if (first && first.photoPath !== r.photoPath) failed.push(r.id);
@@ -31,12 +77,14 @@ async function buildFullBackup(db, readPhoto) {
     if (isValidDataUrl(data)) photos[r.photoId] = data;
     else failed.push(r.id);
   }
-  const expected = seen.size + refs.filter(r => !r.photoId || !r.photoPath).length;
+  const expected = seen.size + refs.filter(r => !validRef(r)).length;
+  if (JSON.stringify(source) !== snapshot) failed.push("STALE_SNAPSHOT");
   const ok = Object.keys(photos).length;
   const payload = {
     db, photos,
     meta: { kind: "full", version: BACKUP_VERSION, expected, ok, failed: failed.length, complete: failed.length === 0 }
   };
+  if (!failed.length) verifyPhotoManifest(payload);
   return { payload, expected, ok, failed };
 }
 
@@ -168,7 +216,7 @@ function validateBackup(parsed) {
   if (db.schemaVersion !== undefined && (!Number.isInteger(db.schemaVersion) || db.schemaVersion > 1))
     throw new Error("备份数据版本过新，已取消恢复");
   if (meta && meta.complete === false) throw new Error("这是不完整备份，已取消恢复，原数据未动");
-  const seenIds = new Set(), photoPaths = {};
+  const seenIds = new Set(), photoPaths = Object.create(null);
   for (const r of db.records) {
     if (!plain(r) || typeof r.id !== "string" || typeof r.type !== "string" ||
         typeof r.ts !== "number" || !isFinite(r.ts) || seenIds.has(r.id)) {
@@ -239,9 +287,10 @@ async function restoreBackup(parsed, deps) {
   if (v.photos !== null && v.missing.length) {
     throw new Error("备份缺失或损坏 " + v.missing.length + " 张照片，已取消恢复，原数据未动");
   }
+  if (v.photos !== null) verifyPhotoManifest(parsed);
   const db = JSON.parse(JSON.stringify(v.db));
   const written = [];
-  const idMap = {}; // 旧 photoId -> {photoId, photoPath}，共用照片只写一份
+  const idMap = Object.create(null); // 旧 photoId -> {photoId, photoPath}，共用照片只写一份
   const decodeImage = deps.decodeImage ||
     (typeof wx !== "undefined" ? wxImageDecoder(wx) : null);
   try {
@@ -276,4 +325,4 @@ async function restoreBackup(parsed, deps) {
   return { records: db.records.length, photos: written.length, warnings: v.warnings };
 }
 
-module.exports = { BACKUP_VERSION, photoRefs, buildFullBackup, validateBackup, restoreBackup, isValidDataUrl, decodeBase64, wxImageDecoder, decodeWithTimeout };
+module.exports = { BACKUP_VERSION, photoRefs, inspectBackup, verifyPhotoManifest, buildFullBackup, validateBackup, restoreBackup, isValidDataUrl, decodeBase64, wxImageDecoder, decodeWithTimeout };

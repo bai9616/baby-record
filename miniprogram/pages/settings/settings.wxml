@@ -44,3 +44,4 @@
     <view class="hint">页面卡住或改了没生效先清缓存；清全部数据会删掉所有记录和照片，删前先做全备份。</view>
   </view>
 </view>
+<view wx:if="{{devBackup}}" class="row-btn" bindtap="openBackup">开发验收 · 备份模拟（不保存数据）</view>

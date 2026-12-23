@@ -238,7 +238,7 @@ return jn.saveGrowth().then(() => {
     assert.deepStrictEqual(sharedPhotos, ["p047"], "共享预览仅含共享照片");
     const sharedPics = jn.data.cards.flatMap(c => (c.pics || []).map(p => p.id));
     assert.ok(!sharedPics.includes("p045") && !sharedPics.includes("p046"), "共享时光面不含私密照片");
-    assert.ok(sharedPics.includes("p047"), "共享时光面含共享照片");
+    assert.deepStrictEqual(sharedPhotos.concat(sharedPics).filter(id=>id==="p047"), ["p047"], "共享照片跨日记和照片墙只展示一次");
     jn.setData({ family: false });
     // 照片被删期间保存：不复活已删照片
     jn.editGrowth({ currentTarget: { dataset: { id: "n045" } } });

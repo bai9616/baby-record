@@ -1,6 +1,6 @@
 // 数据层：与网页版相同的数据结构，全部存本机
 const KEY = "baby-record-v1";
-const VERSION = "1.0.8"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
+const VERSION = "1.0.4"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
 
 // P0 无损升级：未知/损坏格式停写，绝不当空库覆盖。空值才视为首次使用；
 // 已有对象保留全部未知字段，只补缺省字段，新增字段一律可选兼容缺省。
@@ -8,7 +8,7 @@ function isPlainObject(v) { return !!v && typeof v === "object" && !Array.isArra
 function assertDbShape(d) {
   const stop = m => { throw new Error(m + "，已停止写入以保护原数据"); };
   if (!isPlainObject(d)) stop("本机数据格式异常");
-  if (d.schemaVersion !== undefined && (!Number.isInteger(d.schemaVersion) || d.schemaVersion > 1))
+  if (d.schemaVersion !== undefined && (!Number.isInteger(d.schemaVersion) || d.schemaVersion < 0 || d.schemaVersion > 1))
     stop("本机数据版本过新，请升级小程序");
   if (d.records !== undefined) {
     if (!Array.isArray(d.records)) stop("本机记录格式异常");
@@ -31,15 +31,27 @@ function assertDbShape(d) {
     stop("本机睡眠状态异常");
   return d;
 }
+// 部分运行环境返回共享引用，修改前隔离，避免写失败时污染原库。
+function copyValue(v) {
+  if (Array.isArray(v)) return v.map(copyValue);
+  if (isPlainObject(v)) return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,copyValue(x)]));
+  return v;
+}
+const snapshots = new WeakMap();
 function load() {
   const raw = wx.getStorageSync(KEY);
   if (raw === undefined || raw === null || raw === "") {
-    let queue = ""; try { queue = wx.getStorageSync("baby-record-pending-cleanup-v1"); } catch (e) {}
+    if (wx.getStorageInfoSync && wx.getStorageInfoSync().keys.includes(KEY))
+      throw new Error("本机数据意外为空，已停止写入以保护原数据");
+    const queue = wx.getStorageSync("baby-record-pending-cleanup-v1");
     if (queue && ((Array.isArray(queue) && queue.length) ||
         (typeof queue === "object" && Object.keys(queue).length)))
       throw new Error("主数据为空但仍有待清理照片，已停止写入以保护原数据，请先恢复备份");
   }
-  let d = raw === undefined || raw === null || raw === "" ? {} : assertDbShape(raw);
+  if (isPlainObject(raw) && !("records" in raw || "baby" in raw))
+    throw new Error("本机数据结构未知，已停止写入以保护原数据");
+  const original = stableStringify(raw);
+  let d = raw === undefined || raw === null || raw === "" ? {} : copyValue(assertDbShape(raw));
   d.baby = d.baby || { name: "", birth: "" };
   d.records = d.records || [];
   d.stage = d.stage || (d.baby.birth ? "born" : "prep");
@@ -55,9 +67,18 @@ function load() {
   d.reminderDone = d.reminderDone || {}; // {"2026-12-19|key": true}
   d.suggestionOff = d.suggestionOff || {}; // 关掉的月龄建议 {key:true}
   if (d.sleepingStart === undefined) d.sleepingStart = null; // 正在睡的起点 ts
+  snapshots.set(d, original);
   return d;
 }
-function save(db) { assertDbShape(db); if (!Array.isArray(db.records)) throw new Error("记录列表缺失，已停止写入以保护原数据"); wx.setStorageSync(KEY, db); }
+function save(db) {
+  assertDbShape(db);
+  if (!Array.isArray(db.records)) throw new Error("记录列表缺失，已停止写入以保护原数据");
+  if (snapshots.has(db) && snapshots.get(db) !== stableStringify(wx.getStorageSync(KEY)))
+    throw new Error("数据已变化，请刷新后重试，已停止写入以保护原数据");
+  wx.setStorageSync(KEY, copyValue(db));
+  snapshots.set(db, stableStringify(db));
+  require('./familySync').notify();
+}
 // 完整业务状态指纹（R-020-D）：稳定序列化全部字段——记录内容、睡眠起点、
 // 宝宝资料、疫苗计划、设置等任何变化都改变指纹，不能只比数量和 ID。
 function stableStringify(v) {
