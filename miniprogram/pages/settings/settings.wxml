@@ -26,6 +26,7 @@
   </view>
   <view class="card">
     <view class="card-title">数据</view>
+    <navigator class="row-btn" url="/pages/vault/vault">保存完整备份文件与恢复</navigator>
     <view class="field-label">喂养备份密码（至少 12 字符）</view>
     <input class="field" password maxlength="128" value="{{feedPassword}}" data-k="feedPassword" bindinput="onInput" />
     <view class="row-btn" bindtap="exportFeedBackup">生成加密喂养备份</view>
@@ -35,7 +36,7 @@
     <view class="row-btn" bindtap="exportData">⬇️ 轻备份：只导出文字（复制到剪贴板）</view>
     <view class="row-btn" bindtap="exportFull">⬇️ 全备份：文字 + 照片（复制到剪贴板）</view>
     <view class="row-btn" bindtap="importData">⬆️ 从剪贴板导入</view>
-    <view class="hint">所有数据只存在这台手机的微信里，不上传任何服务器。换手机前要用「全备份」，否则照片找不回。</view>
+    <view class="hint">开启家庭共享后，已授权的日常记录会同步到云端。换机前请导出加密完整备份并选回验证。</view>
   </view>
   <view class="card">
     <view class="card-title">清理</view>

@@ -10,6 +10,7 @@
     "pages/moments/moments",
     "pages/care/care",
     "pages/family/family",
+    "pages/vault/vault",
     "pages/backup/backup"
   ],
   "sitemapLocation": "sitemap.json",
