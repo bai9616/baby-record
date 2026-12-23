@@ -2,7 +2,7 @@
   <view class="card">
     <view class="member"><text class="card-title">家庭空间</text><text bindtap="tap" data-action="status">{{busy?'连接中…':'刷新'}}</text></view>
     <view wx:if="{{error}}" class="hint">{{error}}</view>
-    <view class="hint">家人只读查看今天的喂奶、尿布和睡眠。照片、备注、定位、体检和日记不共享。</view>
+    <view class="hint">家人默认只读。记录者可共同登记喂奶、尿布和睡眠。照片、备注、定位、体检和日记不共享。</view>
   </view>
   <block wx:if="{{info}}">
     <view wx:if="{{!info.role}}" class="card">
@@ -15,7 +15,7 @@
     </view>
     <block wx:else>
       <view class="card">
-        <view class="card-title">今日记录 · {{info.name}}（{{roles[info.role]}}）</view>
+        <view class="card-title">今日记录 · {{info.name}}（{{info.write?'记录者':roles[info.role]}}）</view>
         <view wx:if="{{!info.approved}}" class="hint">等待记录人核实身份并批准查看。</view>
         <view wx:elif="{{!info.enabled}}" class="hint">记录人尚未开启共享。</view>
         <view wx:elif="{{!info.summary}}" class="hint">今天还没有同步，请记录人在原手机打开小陶罐。</view>
@@ -24,7 +24,18 @@
           <view class="stats"><view>喂奶 {{info.summary.feeds}} 次</view><view>奶粉 {{info.summary.ml}} ml</view><view>尿布 {{info.summary.diapers}} 次</view><view>已睡 {{info.summary.minutes}} 分钟</view></view>
           <view wx:if="{{info.summary.sleep}}" class="hint">{{info.summary.sleep}} 入睡 · 睡眠中</view>
           <view wx:if="{{!info.summary.items.length && !info.summary.sleep}}" class="hint">共享时段内暂无记录</view>
-          <view wx:for="{{info.summary.items}}" wx:key="index" class="member"><text>{{item.time}}</text><text>{{item.text}}</text></view>
+          <view wx:for="{{info.summary.items}}" wx:key="index" class="member"><text>{{item.time}}</text><text>{{item.text}}{{item.row.shared?' · 共同记录':''}}</text><text wx:if="{{item.row.id && !queued}}" data-i="{{index}}" bindtap="edit">更正</text></view>
+        </block>
+      </view>
+      <view class="card" wx:if="{{info.enabled && (info.write || info.role==='admin')}}">
+        <view class="card-title">{{editing?'更正共同记录':'家庭共同记录'}}</view>
+        <view class="hint">仅计入家庭空间。已在个人记录页登记的无需重复填写。睡眠按现在结束倒推。</view>
+        <block wx:if="{{queued}}"><button bindtap="saveRow">重试待传记录</button><button bindtap="saveRow" data-do="drop">放弃待传</button></block>
+        <block wx:else>
+          <picker range="{{kinds}}" value="{{kind}}" bindchange="select"><view class="row-btn">{{kinds[kind]}} ›</view></picker>
+          <input wx:if="{{kind<2 || kind===5}}" type="number" value="{{amount}}" placeholder="输入奶量或时长" bindinput="input" data-k="amount"/>
+          <button disabled="{{busy}}" bindtap="saveRow">{{editing?'保存更正':'记一笔'}}</button>
+          <view wx:if="{{editing}}" class="member"><text bindtap="cancelEdit">取消更正</text><text data-do="undo" bindtap="saveRow">撤销记录</text></view>
         </block>
       </view>
       <block wx:if="{{info.role==='admin'}}">
@@ -49,6 +60,7 @@
           <view wx:for="{{info.members}}" wx:key="id" class="member">
             <text>{{item.name}} · {{roles[item.role]}}</text>
             <text wx:if="{{item.role==='viewer' && !item.approved}}" data-id="{{item.id}}" data-action="approve" bindtap="tap">批准查看</text>
+            <text wx:if="{{item.approved && item.role==='viewer'}}" data-id="{{item.id}}" data-action="grant" data-write="{{item.write?'no':'yes'}}" bindtap="tap">{{item.write?'改为只读':'允许记录'}}</text>
             <text wx:if="{{item.role!=='admin'}}" data-id="{{item.id}}" data-action="revoke" bindtap="tap">移除</text>
           </view>
         </view>

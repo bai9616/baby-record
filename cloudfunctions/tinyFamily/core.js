@@ -1,3 +1,4 @@
+const team=require('./team')
 const {clean,dayStart}=require('./daily')
 const crypto = require('crypto')
 const id = () => crypto.randomBytes(16).toString('hex')
@@ -49,6 +50,15 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
   const bound=admin && source && typeof e.token==='string' && hash(e.token)===source.digest
   let token
   switch(e.action){
+    case 'record':
+      await team.record(tx,gid,group,me,e,now)
+      break
+    case 'grant': {
+      const target=group.members.find(m=>m.id===e.id)
+      check(admin&&target?.role==='viewer'&&target.approved===true)
+      target.write=e.write===true
+      break
+    }
     case 'approve': {
       const target=group.members.find(m=>m.id===e.id)
       check(admin && target && target.role==='viewer')
@@ -58,7 +68,7 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
     case 'enable':
       check(admin && !source,'请先停止原设备的共享')
       token=id()
-      group.source={digest:hash(token),since:e.includeToday===true?today:now,version:0}
+      group.source={epoch:id(),digest:hash(token),since:e.includeToday===true?today:now,version:0}
       break
     case 'disable':
       check(admin)
@@ -118,11 +128,12 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
   if(e.action!=='status') await tx.set('g'+gid,group)
   const active=group.source
   const allowed=admin || (me.role==='viewer' && me.approved===true)
-  const daily=allowed && active && group.daily && group.daily.at>=today?group.daily:null
-  return {daily,approved:allowed,enabled:!!active,serverTime:now,
+  let daily=allowed && active && group.daily && group.daily.at>=today?group.daily:null
+  if(allowed&&active)daily=await team.view(tx,gid,active,today,daily,me)
+  return {member:me.id,epoch:active?.epoch||'',write:me.write===true,daily,approved:allowed,enabled:!!active,serverTime:now,
     ...(token?{token}:{}),
     ...(bound && active?{from:Math.max(today,active.since),version:active.version}:{}),
     role:me.role,name:me.name,code:code||'',pending:admin && !!group.token,
-    members:admin?group.members.map(({id,name,role,approved})=>({id,name,role,approved:approved===true})):[],
+    members:admin?group.members.map(({id,name,role,approved,write})=>({id,name,role,write:write===true,approved:approved===true})):[],
     notes:group.notes}
 }

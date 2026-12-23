@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict')
+const {handle}=require('../cloudfunctions/tinyFamily/core')
+const store=new Map()
+const tx={get:k=>structuredClone(store.get(k)),set:(k,v)=>store.set(k,structuredClone(v)),remove:k=>store.delete(k)}
+const now=Date.parse('2026-12-23T12:00:00+08:00')
+const call=(u,action,p={})=>handle(tx,u,{action,...p},now)
+;(async()=>{
+ await call('a','create',{name:'甲'})
+ const owner=await call('a','enable',{includeToday:true})
+ const {code}=await call('a','invite',{role:'viewer'})
+ const {member,epoch}=await call('b','join',{code,name:'乙'})
+ await call('a','approve',{id:member})
+ const data={member,epoch,request:'feed0001',row:{ts:now,type:'feed',kind:'奶粉',ml:80}}
+ await assert.rejects(call('b','record',data))
+ await call('a','grant',{id:member,write:true})
+ await call('b','record',data)
+ await call('b','record',data)
+ const {daily}=await call('a','status')
+ assert.equal(daily.rows.length,1)
+ const {id,v}=daily.rows[0]
+ const edit={...data,id,v,request:'feed0002',row:{...data.row,ml:90}}
+ await call('b','record',edit)
+ await assert.rejects(call('b','record',{...edit,request:'feed0003'}))
+ const sync=await call('a','sync',{token:owner.token,from:now-43200000,version:0,daily:{rows:[]}})
+ assert.equal(sync.daily.rows[0].ml,90)
+ await call('b','record',{...edit,v:2,request:'feed0004',undo:true})
+ assert.equal((await call('a','status')).daily.rows.length,0)
+ await call('a','grant',{id:member,write:false})
+ await assert.rejects(call('b','record',{...data,request:'feed0005'}))
+ console.log('team OK')
+})().catch(e=>{console.error(e);process.exitCode=1})

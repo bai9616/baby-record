@@ -2,7 +2,7 @@ const cloud=require('wx-server-sdk')
 const {handle}=require('./core')
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})
 // 1.0.4 仅开放本人同步和家人只读。旧留言留在原库，不返回客户端。
-const actions=new Set(['create','join','status','invite','cancelInvite','approve','revoke','enable','disable','sync'])
+const actions=new Set(['record','grant','create','join','status','invite','cancelInvite','approve','revoke','enable','disable','sync'])
 exports.main=async(event)=>{
   const {OPENID,APPID}=cloud.getWXContext()
   if(!OPENID || !APPID || APPID!==(process.env.TINYJAR_APPID || 'wxf4075d878f3b5820')) return {error:'请先配置小程序身份'}
