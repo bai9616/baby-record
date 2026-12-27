@@ -29,7 +29,34 @@ async function test(){
  assert.match(page.data.pwHint,/不一致/)
  await page.submitBackup({detail:{value:{pw,repeat:'wrong'}}})
  assert.equal(sent.length,0)
- await page.submitBackup({detail:{value:{pw,repeat:pw}}})
+ const submit=()=>page.submitBackup({detail:{value:{pw,repeat:pw}}})
+ const random=wx.getRandomValues,share=wx.shareFileMessage
+ wx.getRandomValues=o=>o.fail({errMsg:'failure'})
+ await submit()
+ assert.match(page.data.msg,/加密材料/)
+ wx.getRandomValues=random
+ const pending=submit()
+ async function ready(){
+   for(let i=0;i<1200&&!page.outgoing&&page.job;i++)await new Promise(r=>setTimeout(r,10))
+   assert.ok(page.outgoing,page.data.msg)
+ }
+ await ready()
+ assert.equal(sent.length,0)
+ const path=page.outgoing.filePath
+ let tapped=false
+ wx.shareFileMessage=o=>{assert.ok(tapped);o.fail({errMsg:'shareFileMessage:fail can only be invoked by user TAP gesture'})}
+ tapped=true
+ const result=page.shareVolume()
+ tapped=false
+ await result
+ assert.match(page.data.msg,/手动点击/)
+ wx.shareFileMessage=o=>o.fail({errMsg:'shareFileMessage:fail cancel'})
+ await page.shareVolume()
+ assert.match(page.data.msg,/已取消转发文件/)
+ assert.ok(disk.has(path))
+ wx.shareFileMessage=share
+ await Promise.all([page.shareVolume(),page.shareVolume()])
+ await pending
  assert.equal(sent.length,1,page.data.msg)
  assert.ok(!page.data.pw)
  assert.equal(disk.size,1)
