@@ -72,6 +72,15 @@
           <button bindtap="act" data-cmd="share" class="primary">开启家庭记录</button>
         </block>
         <view wx:else>等待家庭所有者开启宝宝共享</view>
+        <block wx:if="{{family.owner&&family.baby}}">
+          <button wx:if="{{!family.past&&!family.stopped}}" bindtap="sharePast" disabled="{{busy||pastBusy}}">核对并共享以前的记录</button>
+          <block wx:if="{{family.past}}">
+            <view class="note">{{family.past.live?'历史已共享':family.stopped?'历史共享已暂停':'未完成的历史尚未公开'}}</view>
+            <button disabled="{{pastBusy||busy}}" bindtap="removePast">{{family.past.live||family.stopped?'撤回历史共享':'清理未完成批次'}}</button>
+          </block>
+          <view class="note" wx:if="{{pastProgress}}">{{pastProgress}}</view>
+          <canvas type="2d" id="albumCanvas" style="position:fixed;left:-1200px;top:-1200px;width:2px;height:2px"/>
+        </block>
         <block wx:if="{{family.transfer}}">
           <button bindtap="act" data-cmd="accept">接受所有者转让</button>
           <button bindtap="act" data-cmd="decline">拒绝转让</button>

@@ -47,9 +47,9 @@
       <view>记录明细 · 仅已确认且无争议的记录计入汇总</view>
       <view wx:for="{{sharedView.details}}" wx:key="id" class="entry">
         {{item.when}} · {{item.text}}
-        <view class="hint">{{item.name}} 记录 {{item.endedBy?' · '+item.endedBy+' 结束':''}} · 最近操作 {{item.editor}}</view>
+        <view class="hint"><text wx:if="{{item.local}}">仅自己可见</text><text wx:elif="{{item.archived}}">家庭历史</text><text wx:else>{{item.name}} 记录 {{item.endedBy?' · '+item.endedBy+' 结束':''}} · 最近操作 {{item.editor}}</text></view>
         <view wx:if="{{item.review}}" class="warn">疑似重复，暂不统计</view>
-        <view class="links" wx:if="{{house.write&&(item.mine||house.manager)}}">
+        <view class="links" wx:if="{{!item.archived&&!item.local && !house.offline&&house.write&&(item.mine||house.manager)}}">
           <block wx:if="{{item.review}}">
             <button data-kind="same" data-id="{{item.id}}" bindtap="sharedAction">同一次</button>
             <button data-kind="distinct" data-id="{{item.id}}" bindtap="sharedAction">两次</button>
@@ -62,7 +62,7 @@
     <view class="card">照护交接 · 最近记录
       <view wx:for="{{sharedView.handover}}" wx:key="*this">{{item}}</view>
     </view>
-    <view class="card">截至所选日 · 家庭报告
+    <view class="card">截至所选日 · 汇总
       <view>近七天 {{sharedView.week.milk}} mL · 尿布 {{sharedView.week.diapers}} 次 · 睡眠 {{sharedView.week.sleep}} 分钟</view>
       <view>本月 {{sharedView.month.milk}} mL · 尿布 {{sharedView.month.diapers}} 次 · 睡眠 {{sharedView.month.sleep}} 分钟</view>
     </view>

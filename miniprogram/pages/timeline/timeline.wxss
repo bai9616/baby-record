@@ -50,7 +50,8 @@
 .sleepbtn{margin:0;padding:20rpx 32rpx;font-size:30rpx;flex:none}
 .fast .seg{gap:12rpx}
 .fast .seg-btn{min-width:0;padding:20rpx 0;font-weight:600}
-.doses .seg-btn{flex:1 0 21%;color:#853927}
+.fast .doses{flex-wrap:nowrap}
+.doses .seg-btn{flex:1 1 0;width:0;min-width:0;white-space:nowrap;color:#853927}
 .diaper-title{margin:22rpx 0 16rpx;padding-top:20rpx}
 .custom{gap:20rpx;margin-top:16rpx}
 .custom .field{flex:1;min-width:0}
@@ -133,3 +134,5 @@
 .coop .subnav .on{font-weight:700;border-bottom:4rpx solid #a44230}
 .coop .entrybox button.mainAction{width:100%;box-sizing:border-box}
 .coop .formhead picker{min-height:72rpx;display:flex;align-items:center;flex-shrink:0}.coop .choices button{min-width:0;min-height:80rpx}.coop .amounts{flex-wrap:wrap}.coop .amounts button{flex:1 0 88rpx}
+
+.loadingCards{padding-top:52rpx;pointer-events:none}.loadingSummary{height:240rpx}.loadingQuick{height:178rpx}.loadingCards .card{background:linear-gradient(100deg,#fff,#fffaf4,#fff)}

@@ -24,7 +24,39 @@ function database(p){
     if(post.photo)records.push({...base,id:post.id+'-pic',type:'photo',photoPath:post.photo,photoDate:d,photoTime:post.time||'',
       sourceId:post.id,parentId:note?post.id:'',story:note?'':post.text})
   }
-  return {records,baby:{name:'',birth:''}}
+  const state=p.albumState
+  const past=state?.history?.records||[]
+  const shared={records,baby:{name:'',birth:state?.history?.birth||''}}
+  const [lo,hi]=shared.baby.birth?require('../../utils/route').stageRange(shared,p.data.stop):[]
+  const care=require('../../utils/pastView').care(state?.care||[])
+  const originals=new Set(past.map(r=>r.source).filter(Boolean))
+  for(const row of [...past,...care]){
+    const d=row.photoDate||day(row.ts)
+    if(lo&&(d<lo||d>hi))continue
+    records.push(row)
+  }
+  if(mode.gate||!valid(p,p.albumState))return shared
+  try{
+    const db=require('../../utils/store').load()
+    const route=require('../../utils/route')
+    const [from,to]=route.stageRange(db,p.data.stop)
+    const seen=new Set(records.map(r=>r.id))
+    // Private rows are never added to posts or passed to the publishing API.
+    for(const [i,r] of db.records.entries()){
+      const id=r.id||'legacy:'+i
+      if(originals.has(id))continue
+      if(!['photo','growth','note','exam','feed','diaper','sleep','period','checkup','kick','birth'].includes(r.type)||seen.has(id))continue
+      const d=r.type==='photo'&&/^\d{4}-\d{2}-\d{2}$/.test(r.photoDate)?r.photoDate:route.dayOf(r.ts)
+      if(from&&(d<from||d>to))continue
+      seen.add(id)
+      records.push({...r,id,own:false,sourceId:'',local:true})
+    }
+    p.setData({historyError:''})
+    return {...db,records,baby:shared.baby.birth?shared.baby:db.baby,personalRange:shared.baby.birth?[lo,hi]:[from,to]}
+  }catch(e){
+    p.setData({historyError:'原时光读取失败，请保留数据，暂勿恢复备份'})
+    return shared
+  }
 }
 async function refresh(p,page){
   const s=p.albumState
@@ -39,20 +71,37 @@ async function refresh(p,page){
       p.setData(empty)
       page=undefined
     }
+    if(s.scope!==me.scope){s.care=[];s.cursor=0;s.history=null}
     s.scope=me.scope
+    await require('../../utils/pastView').load(s,me,()=>valid(p,s))
+    if(!valid(p,s))return
+    if(me.seq&&s.cursor!==me.seq){
+      const cache=new Map((s.care||[]).map(r=>[r.id,r]))
+      let cursor=s.cursor||0
+      for(;;){
+        const result=await auth.request('pull',{scope:s.scope,cursor})
+        if(!valid(p,s))return
+        for(const row of result.rows)row.deleted?cache.delete(row.id):cache.set(row.id,row)
+        cursor=result.cursor
+        if(!result.more)break
+      }
+      s.care=[...cache.values()]
+      s.cursor=cursor
+    }
     const r=await auth.request('moments',page===undefined?{scope:s.scope}:{scope:s.scope,page})
     if(!valid(p,s))return
     s.posts=r.posts
     s.page=r.page
     s.requested=page
     s.verified=Date.now()
-    p.setData({albumRange:me.startDay?me.startDay+' 至 '+(me.endDay||'不限'):'',albumWrite:r.write,
+    p.setData({archiveScope:s.scope,albumRange:me.startDay?me.startDay+' 至 '+(me.endDay||'不限'):'',albumWrite:r.write,
       albumMore:r.page>0,albumOlder:page!==undefined,albumError:'',today:day(me.serverTime||Date.now())})
     p.draw()
   }catch(err){
     if(valid(p,s)){
-      s.posts=[]
+      s.posts=[];s.care=[];s.cursor=0;s.history=null
       p.setData({...empty,albumError:err.message})
+      p.draw()
     }
   }finally{s.running=false}
 }
@@ -60,7 +109,7 @@ function poll(p,s){
   clearInterval(p.albumTimer)
   p.albumTimer=setInterval(()=>{
     if(!valid(p,s)||s.saving)return
-    if(Date.now()-s.verified>30000){s.posts=[];p.setData(empty)}
+    if(Date.now()-s.verified>30000){s.posts=[];s.care=[];s.cursor=0;s.history=null;p.setData(empty);p.draw()}
     refresh(p,s.requested)
   },12000)
 }
@@ -80,6 +129,14 @@ function show(p){
   p.invalidateImport()
   const s=p.albumState={token:auth.token(),posts:[]}
   p.setData({...empty,album:true,albumLab:!!mode.gate,stop:3,current:3,scrollTo:'st3',today:day(Date.now()),canOpenAlbum:false})
+  if(!mode.gate){
+    try{
+      const db=require('../../utils/store').load()
+      const current=require('../../utils/route').current(db)
+      if(db.records.length&&current>=0)p.setData({stop:current,current,scrollTo:'st'+current})
+    }catch(e){/* database reports read errors */}
+    p.draw()
+  }
   refresh(p)
   poll(p,s)
   return true
@@ -292,7 +349,8 @@ function pick(p){
     success:r=>thumbnail(p,s,r.tempFiles[0].tempFilePath),complete:()=>{p.albumPicking=false}})
 }
 function preview(p,id){
-  const photo=database(p).records.find(r=>r.type==='photo'&&r.id===id)?.photoPath
+  if(!valid(p,p.albumState))return
+  const photo=database(p).records.find(r=>r.photoPath&&r.id===id)?.photoPath
   if(photo)wx.previewImage({urls:[photo],current:photo})
 }
-module.exports={batch,publishBatch,show,hide,refresh,database,save,edit,remove,pick,preview}
+module.exports={pixels,batch,publishBatch,show,hide,refresh,database,save,edit,remove,pick,preview}

@@ -10,7 +10,9 @@ const xml=fs.readFileSync(p+'.wxml','utf8')
 const menu=xml.split('class="jarGrow">')[1].split('</view>\n    </view>')[0]
 assert.match(menu,/bindtap="add" data-k="vaccine"/)
 assert.doesNotMatch(menu,/data-kind="milestone"/)
-assert.match(xml,/wx:for="{{growthDays}}"/)
+assert.match(xml,/wx:for="{{card.entries}}"/)
+assert.match(xml,/wx:for="{{selDetail.entries}}"/)
+assert.doesNotMatch(xml,/wx:for="{{growthDays}}"/)
 page.setData=d=>Object.assign(page.data,d)
 page.data.selectedDay='2026-12-01'
 page.add({currentTarget:{dataset:{k:'vaccine'}}})

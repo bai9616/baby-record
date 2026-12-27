@@ -29,24 +29,22 @@ Page({
     this.setData({drafts:[],reports:[],readyCount:0,pendingCount:0,skipped:0})
     if(wx.hideLoading)wx.hideLoading()
   },
-  onUnload(){album.hide(this);this.invalidateImport()},
-  onHide(){
+  onUnload(){this.resumeTicket=null;album.hide(this);this.invalidateImport()},
+  onHide(){this.resumeTicket=null;
     if(this.albumPicking){clearInterval(this.albumTimer);this.setData({cards:[],growthDays:[],growthList:[],selDetail:null});return}
     album.hide(this)
   },
   refreshFamily(){album.refresh(this)},
-  switchSource(){
-    if(this.data.growthSheet||this.data.drafts.length||this.data.reports.length)return tip('请先完成当前编辑')
-    auth.select(!this.data.album)
-    this.setData({jarPanel:''})
-    this.onShow()
-  },
   toggleJar(e){
     if(this.data.family)return
     const panel=e.currentTarget.dataset.panel
     this.setData({jarPanel:this.data.jarPanel===panel?'':panel})
   },
   onShow(){
+    return require('../../utils/resumeFamily')(this,()=>this.showRecords())
+  },
+  retryResume(){this.onShow()},
+  showRecords(){
     if(accountMode.gate&&!auth.token())return wx.switchTab({url:'/pages/me/me'})
     if(accountMode.gate)auth.select(true)
     if(album.show(this))return
@@ -272,13 +270,13 @@ Page({
     const growthPage=sel?growthAll:growthAll.slice(0,limit)
     const growthMore=!sel&&growthAll.length>limit
     const growthList=growthPage
-      .map(r=>({id:r.id,own:!!r.own,type:r.type,day:R.dayOf(r.ts),time:family?'':S.fmtTime(r.ts),
+      .map(r=>({id:r.id,own:!!r.own,local:!!r.local,type:r.type,day:R.dayOf(r.ts),time:family?'':S.fmtTime(r.ts),
         title:r.type==='growth'?('📏 '+S.recordTitle(r))
           :'📖 成长日记 · '+(r.text||'照片'),
         // 缩略图仅同日子照片；跨日照片只在拍摄日照片墙展示，归属不随翻页改变
         photos:db.records.filter(x=>x.type==='photo'&&x.parentId===r.id&&(!family||x.family===true)
           &&(T.isDate(x.photoDate)?x.photoDate:R.dayOf(x.ts))===R.dayOf(r.ts))
-          .map(x=>({id:x.id,path:x.photoPath}))}));
+          .map(x=>({id:x.id,path:x.photoPath,archive:String(x.photoPath).startsWith('archive:')}))}));
     // R-045-T01 同日统一组装：照片按拍摄时间升序、日记/测量/体检/接种各一处、
     // 里程碑生成展示不写库、家人严格 family===true（逻辑在 photoTimeline 独立模块）。
     // 去重按实际展示集合：父日记不在当前成长列表页时子照片进照片墙，不漏显不重复。
@@ -286,8 +284,19 @@ Page({
       shownParentIds:growthPage.map(r=>r.id),
       vaccineNames:Object.fromEntries(S.VACCINES.map(v=>[v[0],v[2]])),
       checkupNames:Object.fromEntries(S.CHECKUP_NODES.map(v=>[v[0],v[2]])),
-      title:r=>S.recordTitle(r),fmtTime:ts=>S.fmtTime(ts)})
+      title:r=>r.ongoing?'睡眠 · 计时中':S.recordTitle(r),fmtTime:ts=>S.fmtTime(ts)})
+    for(const g of Object.values(groups))g.entries=[]
+    for(const item of growthList)groups[item.day]?.entries.push(item)
     if(this.data.album){
+      const localIds=new Set(db.records.filter(r=>r.local).map(r=>r.id))
+      const [lo,hi]=db.personalRange||[]
+      for(const [date,group] of Object.entries(groups)){
+        for(const pic of group.pics){pic.local=localIds.has(pic.id);pic.archive=String(pic.path).startsWith('archive:')}
+        if(lo&&(date<lo||date>hi)){
+          group.milestones=[]
+          if(!group.pics.length&&!group.logs.length&&!growthList.some(r=>r.day===date))delete groups[date]
+        }
+      }
       const standalone=new Map(db.records.filter(r=>r.type==='photo'&&!r.parentId&&r.own).map(r=>[r.id,r.sourceId]))
       for(const group of Object.values(groups))for(const pic of group.pics){
         if(standalone.has(pic.id))pic.sourceId=standalone.get(pic.id)
@@ -309,7 +318,7 @@ Page({
     const pending=family||this.data.album?[]:M.todayTodos(db,S.todayStr()).filter(t=>!t.done)
     const focus=pending.find(t=>t.vaccine) || pending[0]
     const selGroup=sel?groups[sel]:null
-    const selDetail=sel?{date:sel,age:selGroup?selGroup.age:T.draftLabel(sel,db.baby.birth,db.due),
+    const selDetail=sel?{date:sel,entries:selGroup?.entries||[],age:selGroup?selGroup.age:T.draftLabel(sel,db.baby.birth,db.due),
       pics:selGroup?selGroup.pics:[],logs:selGroup?selGroup.logs:[],plans:selGroup?selGroup.plans:[],
       milestones:selGroup?selGroup.milestones:[]}:null
     // R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（如未来阶段）禁用实际补录

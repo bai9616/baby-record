@@ -1,15 +1,23 @@
+<view wx:if="{{resumeMessage}}" class="card">
+  <view>{{resumeMessage}}</view>
+  <button wx:if="{{resumeRetry}}" bindtap="retryResume">重试</button>
+</view>
+<block wx:else>
 <view class="wrap">
 
   <view class="headrow jarTop">
-    <view><view class="brand">记录</view><picker mode="date" value="{{selectedDay}}" start="{{sharedMode&&house.startDay||'1900-01-01'}}" end="{{sharedMode?(house.endDay&&house.endDay<sharedToday?house.endDay:sharedToday):'2099-12-31'}}" bindchange="pickDay"><view class="hint">{{isToday?'今天':'补录日'}} · {{selectedDay}} ﹀</view></picker></view>
+    <view><view class="brand">记录</view><picker mode="date" disabled="{{familyLoading}}" value="{{selectedDay}}" start="1900-01-01" end="{{sharedMode?sharedToday:'2099-12-31'}}" bindchange="pickDay"><view class="hint">{{isToday?'今天':'记录日'}} · {{selectedDay}} ﹀</view></picker></view>
     <view class="headbtns"><navigator wx:if="{{sharedMode}}" class="link" url="/pages/family/family">{{pendingCount?'待批准 ('+pendingCount+')':'家庭'}}</navigator><view wx:else class="link" bindtap="goModule" data-url="/pages/family/family">家庭</view><view wx:if="{{!sharedMode||(house.write&&!sharedForm)}}" class="lateBtn" bindtap="openLate" data-tab="feed">＋ 补录</view></view>
   </view>
-  <view class="row hint" wx:if="{{accountFeature}}">
-    <text wx:if="{{sharedMode}}">{{house.baby||'家庭'}}{{house?(house.write?' · 可记录':' · 只读'):''}}</text>
-    <text wx:else>本机</text>
-    <text wx:if="{{sharedMode}}" class="link" bindtap="sharedRefresh">{{sharedBusy?'同步中':'刷新'}}</text>
-    <text wx:if="{{sharedMode&&!labOnly}}" class="link" bindtap="localOnly">回本机</text>
-    <text wx:if="{{!sharedMode}}" class="link" bindtap="openShared">切换到家庭</text>
+  <view class="row hint" wx:if="{{accountFeature&&!familyLoading}}">
+    <text wx:if="{{sharedMode}}">{{house.offline?'个人记录':house.baby||'家庭'}}{{house?(house.write?' · 可记录':' · 只读'):''}}</text>
+    <text wx:else>个人记录</text>
+    <text wx:if="{{sharedMode}}" class="link" bindtap="sharedRefresh">刷新</text>
+    <text wx:if="{{historyError}}">{{historyError}}</text>
+  </view>
+  <view wx:if="{{familyLoading}}" class="loadingCards" aria-label="正在加载记录">
+    <view class="card loadingSummary"></view>
+    <view wx:for="{{[1,2,3]}}" wx:key="*this" class="card loadingQuick"></view>
   </view>
   <view wx:if="{{sharedMode}}" class="coop">
   <view class="warn" wx:if="{{sharedError}}">{{sharedError}}</view>
@@ -20,7 +28,7 @@
     <button class="mainAction" disabled="{{sharedBusy||!sharedBabyName}}" bindtap="startSharing">开启共享并开始记录</button>
   </view>
   <block wx:if="{{house&&sharedView}}">
-    <view wx:if="{{!house.write}}" class="hint">可见日期 · {{house.startDay?house.startDay+' 至 '+(house.endDay||'以后不限'):'从 '+sharedFrom+' 起'}}</view>
+    <view wx:if="{{!house.write&&!house.offline}}" class="hint">可见日期 · {{house.startDay?house.startDay+' 至 '+(house.endDay||'以后不限'):'从 '+sharedFrom+' 起'}}</view>
     <view wx:if="{{sharedPaused||sharedQueue.length}}" class="hint">{{sharedPaused?'已暂停上传 · '+sharedPaused:sharedQueue.length?'本机已保存，等待云端确认':sharedError?'同步待核对':sharedBusy?'正在核对':'已同步'}} · 待传 {{sharedQueue.length}} 笔</view>
   </block></view>
   <block wx:if="{{!sharedMode||(house&&sharedView)}}">
@@ -364,3 +372,5 @@
   </view>
 </block>
 </view>
+
+</block>

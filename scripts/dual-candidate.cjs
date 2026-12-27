@@ -9,4 +9,7 @@ for(const file of ['miniprogram','cloudfunctions/tinyFamily','project.config.jso
 const utils=path.join(out,'miniprogram/utils')
 const env=fs.readFileSync(path.join(utils,'familySync.js'),'utf8').match(/cloud\.init\(\{env:'([^']+)'/)[1]
 fs.writeFileSync(path.join(utils,'accountMode.js'),'module.exports='+JSON.stringify({enabled:true,dual:true,env})+'\n')
+// Keep the existing dual-protocol default only in the isolated package.
+const entry=path.join(out,'cloudfunctions/tinyFamily/index.js')
+fs.writeFileSync(entry,"process.env.TINYJAR_FAMILY_MODE ??= 'dual'\n"+fs.readFileSync(entry,'utf8'))
 console.log(out)

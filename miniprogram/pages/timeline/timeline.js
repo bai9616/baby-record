@@ -68,7 +68,11 @@ Page(shared.bind({
     this.setData({ panel: this.data.panel === key ? "" : key });
   },
   toggleCustom() { this.setData({ showCustom: !this.data.showCustom }); },
-  onShow() {
+  onShow(){
+    return require('../../utils/resumeFamily')(this,()=>this.showRecords())
+  },
+  retryResume(){this.onShow()},
+  showRecords(){
     if(require('../../utils/accountMode').gate){
       const auth=require('../../utils/session')
       if(!auth.token())return wx.switchTab({url:'/pages/me/me'})
@@ -104,7 +108,7 @@ Page(shared.bind({
       lastFeedMl: X.lastValidMl(db.records, db),
       lastWake: db.sleepingStart ? "正在睡 · " + S.fmtTime(db.sleepingStart) + " 入睡"
         : lastSleep ? "上次醒来 · " + S.fmtDay(lastSleep.endTs) + " " + S.fmtTime(lastSleep.endTs) : "还没记过睡眠",
-      feedPresets: I.feedPresets(db).slice(0, 4),
+      feedPresets: [...new Set([X.lastValidMl(db.records, db),...I.feedPresets(db),60,90,120,150,180].filter(Boolean))].slice(0,5),
       sleepDN: { dayText: S.fmtDuration(dn.dayMin), nightText: S.fmtDuration(dn.nightMin) },
       week,
       weekSleep: S.fmtDuration(sleepTrend.reduce((sum, row) => sum + row.totalMin, 0)),
@@ -131,8 +135,8 @@ Page(shared.bind({
     }, 60000);
   },
   clearSleepTimer() { if (this.sleepTimer) { clearInterval(this.sleepTimer); this.sleepTimer = null; } },
-  onHide() { shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
-  onUnload() { shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
+  onHide(){this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
+  onUnload(){this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
   toggleSleep(e) {
     if (this.data.selectedDay && this.data.selectedDay !== S.todayStr()) {
       wx.showToast({ title: "补录日不能实时计时，回今天再操作", icon: "none" }); return; }

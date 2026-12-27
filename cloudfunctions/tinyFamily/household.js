@@ -26,7 +26,13 @@ const scope=(g,m)=>[g.id,g.baby?.id||'empty',m.id,m.epoch].join('.')
 function info(g,m){
   const basic={role:m.role,scope:scope(g,m),member:m.id}
   if(!active(m))return {role:m.role,scope:basic.scope}
-  return {...basic,baby:g.baby?.name||'',name:m.name,from:m.role==='viewer'?(m.range?.from??m.from):(g.consent?.at??m.from),...rangeFields(m.role==='viewer'?m.range:null),stopped:g.stopped,
+  const past=g.past
+  const shared=past?.live&&!g.stopped
+  return {...basic,
+    ...(shared||m.role==='owner'&&past?{past:{id:past.id,live:!!shared,
+      pages:past.pages,birth:shared&&m.role!=='viewer'?past.birth:'',
+      author:past.author===m.id,removing:!!past.removing}}:{}),
+    baby:g.baby?.name||'',name:m.name,from:m.role==='viewer'?(m.range?.from??m.from):(g.consent?.at??m.from),...rangeFields(m.role==='viewer'?m.range:null),stopped:g.stopped,
     archive:m.legacy&&!g.stopped?g.legacy?.epoch||'':'',cutDay:m.legacy?g.legacy?.day||0:0,
     transfer:g.offer===m.id,owner:m.role==='owner',manager:manager(m),
     seq:g.seq,write:!!g.baby&&m.role!=='viewer'&&!g.stopped,
@@ -108,6 +114,10 @@ async function household(tx,uid,owner,e,now){
     return state
   }
   check(e.scope===scope(g,m),'家庭授权已变化，请刷新')
+  if(['pastRead','pastPhoto','pastBegin','pastAppend','pastFinish','pastRemove'].includes(action)){
+    check(active(m))
+    return require('./historyShare')(tx,g,m,e,now)
+  }
   if(['moments','postMoment','withdrawMoment','editMoment'].includes(action))
     return require('./moments').moments(tx,g,m,e,now)
   const t=g.members.find(x=>x.id===e.member)
@@ -132,6 +142,7 @@ async function household(tx,uid,owner,e,now){
     await tx.remove(membership(who.uid))
   }else if(action==='dissolve'){
     check(own&&e.confirm===true&&g.stopped,'请先停止共享并确认解散')
+    check(!g.past,'请先撤回共享历史，再解散家庭')
     await require('./moments').clear(tx,g)
     for(const person of g.members)await tx.remove(membership(person.uid))
     await tx.remove('house:'+g.id)

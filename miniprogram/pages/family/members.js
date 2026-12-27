@@ -22,6 +22,8 @@ const prompts={
   dissolve:'永久删除本家庭全部共同记录并解除所有成员关联。未保存在本机的内容将丢失，请先保留所需资料。'
 }
 module.exports={
+  sharePast(){return require('./past').share(this)},
+  removePast(){return require('./past').remove(this)},
   data:{...initial,membersMode:true,icons:{owner:'👑',admin:'🛡️',writer:'✍️',viewer:'👁️',pending:'⌛',offered:'💌'},
     relations:['爸爸','妈妈','爷爷','奶奶','外公','外婆','家人'],roles:{offered:'待本人接受',pending:'待批准',owner:'所有者',admin:'管理员',writer:'记录者',viewer:'只读'}},
   onLoad(options){
@@ -80,7 +82,7 @@ module.exports={
     auth.invite=''
     this.refresh()
   },
-  onHide(){clearTimeout(this.watch);clearTimeout(this.timer);this.visible=false;this.ticket=null;this.setData(initial)},
+  onHide(){this.albumState=null;this.setData({pastProgress:'',pastBusy:false});clearTimeout(this.watch);clearTimeout(this.timer);this.visible=false;this.ticket=null;this.setData(initial)},
   onUnload(){this.onHide()},
   input(e){this.setData({[e.currentTarget.dataset.key]:e.detail.value})},
   async refresh(command='status',args={}){
@@ -113,7 +115,7 @@ module.exports={
       const relation=r.code?this.data.relation:available[0]||'家人'
       this.setData({family,busy:false,startDay:this.data.startDay||today(),invite:r.code||'',baby:auth.babySuggestion(family),code,preview,
         available:available.length?available:['家人'],relation,name:preview?.relation||'',expanded:'',manage:false})
-      if(command==='create'||command==='share')auth.select(true)
+      if(family.member&&family.baby&&!family.stopped&&family.role!=='pending')auth.select(true)
       if(r.code)this.watchUntil=Date.now()+900000
       if(command==='cancelInvite')this.watchUntil=0
       this.watchRequests(ticket)

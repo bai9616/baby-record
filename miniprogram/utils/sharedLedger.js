@@ -5,7 +5,7 @@ const day=ts=>stamp(ts).slice(0,10)
 const time=ts=>stamp(ts).slice(11,16)
 const dateTime=ts=>day(ts)+' '+time(ts)
 const start=date=>Date.parse(date+'T00:00:00+08:00')
-const types={milk:'奶粉',breast:'亲喂',diaper:'尿布',sleep:'睡眠'}
+const types={food:'辅食',milk:'奶粉',breast:'亲喂',diaper:'尿布',sleep:'睡眠'}
 function describe(r){
   const value=r.type==='milk'?(r.value===null?'未记奶量':r.value+' mL'):
     r.type==='breast'?r.value+' 分钟':r.type==='sleep'?(r.end?'至 '+dateTime(r.end):'计时中'):r.value
@@ -16,11 +16,15 @@ function summary(rows,from,to){
   for(const r of rows){
     if(r.deleted||r.review)continue
     if(r.type==='sleep'){
-      if(r.end)s.sleep+=Math.max(0,Math.min(r.end,to)-Math.max(from,r.ts))
+      if((r.local||r.archived)&&r.legacyMinutes!==undefined){
+        // A duration-only legacy entry belongs entirely to its recorded day.
+        if(r.ts>=from&&r.ts<to)s.sleep+=r.legacyMinutes*60000
+      }else if(r.end)s.sleep+=Math.max(0,Math.min(r.end,to)-Math.max(from,r.ts))
     }else if(r.ts>=from&&r.ts<to){
       if(r.type==='diaper')s.diapers++
       else{
         s.feeds++
+        if(r.type==='food')continue
         if(r.type==='breast')s.breast+=r.value
         else if(r.value===null)s.unknown++
         else s.milk+=r.value
@@ -36,7 +40,7 @@ function view(rows,date,me){
   const latest=type=>list.find(x=>!x.review&&type.includes(x.type))
   const handover=[latest(['milk','breast']),latest(['diaper']),latest(['sleep'])].filter(Boolean)
     .map(x=>dateTime(x.ts)+' '+describe(x)+' · '+x.name)
-  const details=list.filter(x=>x.ts<to&&(x.ts>=from||x.type==='sleep'&&(!x.end||x.end>from)))
+  const details=list.filter(x=>x.ts<to&&(x.ts>=from||x.type==='sleep'&&x.legacyMinutes===undefined&&(!x.end||x.end>from)))
     .map(x=>({...x,when:dateTime(x.ts),text:describe(x),mine:x.author===me.member}))
   return {details,handover,today:summary(list,from,to),week:summary(list,to-7*DAY,to),
     month:summary(list,start(date.slice(0,7)+'-01'),to),timer:list.find(x=>x.type==='sleep'&&!x.end)||null}
@@ -86,6 +90,8 @@ async function sync(state,valid){
   state.scope=me.scope
   state.verified=Date.now()
   state.serverTime=Number.isSafeInteger(me.serverTime)?me.serverTime:state.verified
+  await require('./pastView').load(state,me,valid)
+  if(!valid())return
   const queue=open(me.scope)
   const box=queue.read()
   state.problem=''
