@@ -1,12 +1,14 @@
 <view class="wrap">
  <view class="card">
-  <view class="card-title">加密完整备份</view>
+  <view class="card-title">备份到手机 · 1.0.5</view>
   <view class="hint">管理员原设备开启共享时会额外导出云端共同记录，恢复为离线档案，不恢复权限。含档案、记录、照片、疫苗、睡眠和设置。仅限本人保管，密码丢失无法找回。大文件自动分卷，必须保存全部分卷。</view>
   <input class="field" password disabled="{{busy}}" placeholder="备份密码（至少 10 个字符）" data-k="pw" value="{{pw}}" bindinput="input" maxlength="128"/>
   <input class="field" password disabled="{{busy}}" placeholder="导出时再次输入，恢复时留空" data-k="repeat" value="{{repeat}}" bindinput="input" maxlength="128"/>
-  <button disabled="{{busy}}" class="orange" bindtap="exportFile">导出完整文件</button>
-  <view class="hint">请发送给文件传输助手并另存一份，再从聊天中选回验证。导入前请停止家庭共享。</view>
-  <button disabled="{{busy}}" bindtap="pick">选回验证或试恢复</button>
+  <button disabled="{{busy}}" class="orange" bindtap="exportFile">生成加密 ZIP 并转发</button>
+  <view class="hint">① 发送给自己的文件传输助手。仅转发不算独立保存。</view>
+  <view class="hint">② iPhone 打开文件，点右上角「…」或分享，选择「用其他应用打开」→「存储到文件」→「我的 iPhone」。安卓请另存到手机文件夹。每卷都要保存，无需解压。</view>
+  <view class="hint">③ 从手机的文件管理器把 ZIP 发回文件传输助手，输入原密码，选回全部分卷验证。验证不改资料。恢复前请停止家庭共享。</view>
+  <button disabled="{{busy}}" bindtap="pick">选回 ZIP 或旧版 .tjar 验证</button>
   <view class="hint">{{msg}}</view>
  </view>
  <view wx:if="{{preview}}" class="card">

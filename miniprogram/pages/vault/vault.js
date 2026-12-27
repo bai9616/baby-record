@@ -1,4 +1,5 @@
 const S=require('../../utils/store'),B=require('../../utils/backup'),V=require('../../utils/vault')
+const Zip=require('../../utils/portableZip')
 const api=(name,args)=>new Promise((resolve,reject)=>wx[name]({...args,success:resolve,fail:()=>reject(Error('已取消或微信未能完成操作'))}))
 const random=async length=>new Uint8Array((await api('getRandomValues',{length})).randomValues)
 Page({
@@ -12,9 +13,16 @@ Page({
      this.setData({archived:lines})
    }catch(_){this.setData({archived:[]})}
  },
- onHide(){this.reset()},
+ onHide(){
+   if(this.native&&this.job){this.setData({pw:'',repeat:''});return}
+   this.reset()
+ },
+ async external(name,args){
+   const ticket=this.native={}
+   try{return await api(name,args)}finally{if(this.native===ticket)this.native=null}
+ },
  onUnload(){this.reset()},
- reset(){this.setData({archived:[]});this.visible=false;this.job=null;this.pending=null;this.setData({pw:'',repeat:'',preview:null,busy:false})},
+ reset(){this.native=null;this.setData({archived:[]});this.visible=false;this.job=null;this.pending=null;this.setData({pw:'',repeat:'',preview:null,busy:false})},
  input(e){this.pending=null;this.setData({[e.currentTarget.dataset.k]:e.detail.value,preview:null})},
  async run(task){
    if(this.job)return
@@ -27,6 +35,7 @@ Page({
    return this.run(async alive=>{
      this.pending=null
      const {pw,repeat}=this.data
+     if(typeof wx.shareFileMessage!=='function')throw Error('当前微信不支持文件转发，请升级微信')
      if(!pw||pw!==repeat)throw Error('请填写两次相同密码')
      const db=S.load(),base=V.fingerprint(db)
      const {payload}=await B.buildFullBackup(db,S.readPhotoBase64)
@@ -35,22 +44,23 @@ Page({
      const id=Array.from(await random(16),b=>b.toString(16).padStart(2,'0')).join('')
      const set=V.volumes(payload,id)
      for(let i=0;i<set.count;i++){
-     const buffer=await V.encrypt(set.part(i),pw,random)
+     const buffer=Zip.pack(await V.encrypt(set.part(i),pw,random))
+     if(buffer.byteLength>V.MAX)throw Error('单卷过大，请保留本机资料')
      if(!alive())return
      V.guard(base)
-     const fs=wx.getFileSystemManager(),fileName='TinyJar-'+id.slice(0,10)+'-'+(i+1)+'-of-'+set.count+'.tjar',filePath=wx.env.USER_DATA_PATH+'/'+fileName
+     const fs=wx.getFileSystemManager(),fileName='TinyJar-'+new Date(payload.meta.created).toISOString().slice(0,10)+'-'+id.slice(0,10)+'-'+(i+1)+'-of-'+set.count+'.zip',filePath=wx.env.USER_DATA_PATH+'/'+fileName
      try{
        fs.writeFileSync(filePath,buffer)
        const check=new Uint8Array(fs.readFileSync(filePath)),bytes=new Uint8Array(buffer)
        if(check.length!==bytes.length||!check.every((b,i)=>b===bytes[i]))throw Error('文件写入校验失败')
        V.guard(base)
        this.setData({msg:'第 '+(i+1)+' / '+set.count+' 卷，请逐卷发送到文件传输助手并另存。'})
-       await api('shareFileMessage',{filePath,fileName})
+       await this.external('shareFileMessage',{filePath,fileName})
      }finally{try{fs.unlinkSync(filePath)}catch(_){}}
      }
      if(alive()){
        if(payload.meta.family&&V.fingerprint(await V.familyArchive(alive))!==V.fingerprint(payload.meta.family))throw Error('家庭资料已变化，请重新导出')
-       V.guard(base);this.setData({msg:'请确认全部 '+set.count+' 卷均已保存，并选回验证。'})}
+       V.guard(base);this.setData({pw:'',repeat:'',msg:'已转发 '+set.count+' 卷，尚未验证。请从微信将每卷存入手机「文件」，再从手机发回文件传输助手选回验证。'})}
    })
  },
  pick(){
@@ -60,10 +70,10 @@ Page({
      const db=S.load(),base=V.fingerprint(db),take=V.collect()
      let p=null
      while(!p){
-     const file=(await api('chooseMessageFile',{count:1,type:'file',extension:['tjar']})).tempFiles[0]
+     const file=(await this.external('chooseMessageFile',{count:1,type:'file',extension:['zip','tjar']})).tempFiles[0]
      if(!alive())return
      if(!file||!file.size||file.size>V.MAX)throw Error('文件为空或超出 32 MB')
-     const part=await V.decrypt(wx.getFileSystemManager().readFileSync(file.path),pw)
+     const part=await V.decrypt(Zip.unpack(wx.getFileSystemManager().readFileSync(file.path)),pw)
      if(!alive())return
      p=take(part)
      if(!p){
@@ -86,10 +96,10 @@ Page({
        V.guard(base)
        wx.setStorageSync('tinyjar-verified-v1',base)
      }
-     const safe=sameLocal||wx.getStorageSync('tinyjar-verified-v1')===base||!wx.getStorageInfoSync().keys.includes(S.KEY)
+     const safe=sameLocal||!wx.getStorageInfoSync().keys.includes(S.KEY)
      const info=B.inspectBackup(p.db)
      this.pending=!identical&&safe?{p,base,sameLocal}:null
-     this.setData({pw:'',repeat:'',msg:identical?'已验证，和当前资料完全一致，无需恢复。':safe?'试恢复通过，确认后才会替换本机资料。':'请先导出本机完整备份并选回验证，再选择目标文件。',preview:{team:p.meta.family?.rows?.length||0,...V.diff(db,p.db),...info,created:new Date(p.meta.created).toLocaleString(),ready:!!this.pending}})
+     this.setData({pw:'',repeat:'',msg:identical?'已验证，和当前资料完全一致，无需恢复。':safe?'试恢复通过，确认后才会替换本机资料。':'备份可读取，但与本机资料不同。已阻止覆盖，请保留两份资料。',preview:{team:p.meta.family?.rows?.length||0,...V.diff(db,p.db),...info,created:new Date(p.meta.created).toLocaleString(),ready:!!this.pending}})
    })
  },
  restore(){

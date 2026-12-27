@@ -1,0 +1,46 @@
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const crypto=require('node:crypto')
+const memory=new Map(),disk=new Map(),sent=[]
+let page
+global.Page=p=>{page=p;p.setData=o=>Object.assign(p.data,o)}
+const fsm={
+ writeFileSync:(k,v)=>disk.set(k,v),readFileSync:k=>disk.get(k),unlinkSync:k=>disk.delete(k),
+ mkdirSync(){},readFile:o=>o.success({data:disk.get(o.filePath)}),
+ writeFile:o=>{disk.set(o.filePath,o.data);o.success()},unlink:o=>{disk.delete(o.filePath);o.success()}
+}
+global.wx={getStorageSync:k=>structuredClone(memory.get(k)),setStorageSync:(k,v)=>memory.set(k,structuredClone(v)),
+ getStorageInfoSync:()=>({keys:[...memory.keys()]}),env:{USER_DATA_PATH:'/test'},getFileSystemManager:()=>fsm,
+ getImageInfo:o=>o.success({width:2,height:2}),getRandomValues:o=>o.success({randomValues:crypto.randomBytes(o.length)}),
+ shareFileMessage:o=>{page.onHide();sent.push(disk.get(o.filePath));page.onShow();o.success({})},
+ chooseMessageFile:o=>{page.onHide();page.onShow();o.success({tempFiles:[{path:'in',size:disk.get('in').byteLength}]})}}
+const S=require('../miniprogram/utils/store'),Z=require('../miniprogram/utils/portableZip')
+const pw='fixture-2026-12'
+async function test(){
+ const db=S.load()
+ Object.assign(db,{extra:'future',sleepingStart:1700000000000,records:[{id:'p',type:'photo',ts:1700000000000,photoPath:'fiction',photoId:'p',family:false}]})
+ disk.set('fiction',fs.readFileSync(__dirname+'/metadata.jpg').toString('base64'))
+ memory.set(S.KEY,db)
+ require('../miniprogram/pages/vault/vault')
+ page.onShow()
+ page.setData({pw,repeat:pw})
+ await page.exportFile()
+ assert.equal(sent.length,1,page.data.msg)
+ assert.ok(!page.data.pw)
+ assert.equal(disk.size,1)
+ const zip=sent[0],raw=Z.unpack(zip)
+ assert.equal(Z.unpack(raw),raw)
+ assert.ok(!Buffer.from(zip).includes(Buffer.from('future')))
+ const corrupt=zip.slice(0);new Uint8Array(corrupt)[55]^=1
+ assert.throws(()=>Z.unpack(corrupt))
+ assert.throws(()=>Z.unpack(zip.slice(0,-1)))
+ disk.set('in',zip)
+ page.setData({pw})
+ await page.pick()
+ assert.match(page.data.msg,/完全一致/)
+ assert.deepEqual(memory.get(S.KEY),db)
+ assert.ok(!page.pending)
+ if(process.env.TJ_FIXTURE_OUT)fs.writeFileSync(process.env.TJ_FIXTURE_OUT,Buffer.from(zip),{flag:'wx'})
+ console.log('portable encrypted ZIP page export, hide, import and verification passed')
+}
+test().catch(e=>{console.error(e);process.exitCode=1})
