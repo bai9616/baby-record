@@ -92,3 +92,6 @@ canvas{max-width:100%}
 .members button::after,.inviteWelcome button::after{border:none}
 .members .primary,.inviteWelcome .primary{background:#276956;color:#fff;font-size:30rpx;line-height:92rpx;padding:0;border-radius:28rpx;margin-top:32rpx}
 .members .primary[disabled],.inviteWelcome .primary[disabled]{opacity:.6}
+
+/* Reserve the full line box for native iOS input text. */
+input.field { height: 92rpx; min-height: 44px; padding: 0 22rpx; line-height: normal; }
