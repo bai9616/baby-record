@@ -15,12 +15,12 @@
 //    读取恢复后 loadQueue 合并已落盘与内存增量再落盘，旧任务不丢。
 // 存储可注入便于 Node 测试：storage={get(key),set(key,value)}，默认 wx 本地存储。
 const KEY = "baby-record-pending-cleanup-v1";
-const DEFAULT_STORAGE = {}; // 默认 wx 存储的内存状态键（注入存储按对象身份区分）
+const localScope=require("./localScope"); // 默认 wx 存储的内存状态键（注入存储按对象身份区分）
 
 function defaultStorage() {
   return {
-    get: k => wx.getStorageSync(k),
-    set: (k, v) => wx.setStorageSync(k, v)
+    get: k => wx.getStorageSync(localScope.key(k)),
+    set: (k, v) => wx.setStorageSync(localScope.key(k), v)
   };
 }
 function normalize(raw) {
@@ -53,7 +53,7 @@ function isOwnPhoto(path, userDataPath) {
 // ---- 内存保留与落盘状态（按存储身份分开，注入的新存储对象模拟重启不带内存）----
 const states = new Map();
 function stateFor(storage) {
-  const key = storage || DEFAULT_STORAGE;
+  const key = storage || localScope.key(KEY);
   let s = states.get(key);
   if (!s) {
     s = { unsaved: new Map(), removed: new Set(), saveFailed: false, lastError: null, effective: null, readFailed: false };

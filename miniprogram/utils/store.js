@@ -1,6 +1,7 @@
+const localScope=require('./localScope')
 // 数据层：与网页版相同的数据结构，全部存本机
 const KEY = "baby-record-v1";
-const VERSION = "1.0.5"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
+const VERSION = "1.0.6"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
 
 // P0 无损升级：未知/损坏格式停写，绝不当空库覆盖。空值才视为首次使用；
 // 已有对象保留全部未知字段，只补缺省字段，新增字段一律可选兼容缺省。
@@ -37,13 +38,14 @@ function copyValue(v) {
   if (isPlainObject(v)) return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,copyValue(x)]));
   return v;
 }
-const snapshots = new WeakMap();
+const snapshots = new WeakMap(), origins = new WeakMap();
 function load() {
+  const KEY=localScope.key("baby-record-v1");
   const raw = wx.getStorageSync(KEY);
   if (raw === undefined || raw === null || raw === "") {
     if (wx.getStorageInfoSync && wx.getStorageInfoSync().keys.includes(KEY))
       throw new Error("本机数据意外为空，已停止写入以保护原数据");
-    const queue = wx.getStorageSync("baby-record-pending-cleanup-v1");
+    const queue = wx.getStorageSync(localScope.key("baby-record-pending-cleanup-v1"));
     if (queue && ((Array.isArray(queue) && queue.length) ||
         (typeof queue === "object" && Object.keys(queue).length)))
       throw new Error("主数据为空但仍有待清理照片，已停止写入以保护原数据，请先恢复备份");
@@ -67,16 +69,18 @@ function load() {
   d.reminderDone = d.reminderDone || {}; // {"2026-12-19|key": true}
   d.suggestionOff = d.suggestionOff || {}; // 关掉的月龄建议 {key:true}
   if (d.sleepingStart === undefined) d.sleepingStart = null; // 正在睡的起点 ts
-  snapshots.set(d, original);
+  origins.set(d,KEY); snapshots.set(d, original);
   return d;
 }
 function save(db) {
+  const KEY=localScope.key("baby-record-v1");
+  if(origins.has(db)&&origins.get(db)!==KEY) throw Error("Local profile changed");
   assertDbShape(db);
   if (!Array.isArray(db.records)) throw new Error("记录列表缺失，已停止写入以保护原数据");
   if (snapshots.has(db) && snapshots.get(db) !== stableStringify(wx.getStorageSync(KEY)))
     throw new Error("数据已变化，请刷新后重试，已停止写入以保护原数据");
   wx.setStorageSync(KEY, copyValue(db));
-  snapshots.set(db, stableStringify(db));
+  origins.set(db,KEY); snapshots.set(db, stableStringify(db));
   require('./familySync').notify();
 }
 // 完整业务状态指纹（R-020-D）：稳定序列化全部字段——记录内容、睡眠起点、

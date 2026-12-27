@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>小陶罐 · 双端测试</title>
+<style>
+*{box-sizing:border-box}body{margin:5vh auto;padding:20px;max-width:920px;background:#fff8ef;color:#482e27;font:16px/1.65 system-ui}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:24px}article{border:1px solid #ecdbcc;background:white;border-radius:26px;padding:24px}small,p{color:#835e52}button,input{border:none;border-radius:13px;padding:13px;margin:4px 5px 4px 0;font:inherit;background:#ffebdf;color:#843725}button{cursor:pointer}button:first-child{background:#a44230;color:white}input{width:104px;background:#fff7ee}li{border-top:1px solid #eee4d9;padding:12px 0}ul{list-style:none;padding:0}b{font-size:20px}output{color:#a44230}h1,h2{margin:0}summary{cursor:pointer}</style>
+<small>小陶罐　/　仅本机　·　虚构账号</small><h1>一起照顾小桃</h1><p>两端独立登录，使用同一个本地模拟服务。停止服务后清空测试记录。</p>
+<div><button id="setup">建立双账号测试家庭</button></div><p id="msg"></p><main></main>
+<script>
+const agents=['A','B'].map((id,i)=>{
+ const box=document.createElement('article')
+ box.id=id
+ box.innerHTML='<small>设备 '+id+'</small><h2>'+(i?'妈妈':'爸爸')+'</h2><p>等待登录</p><section hidden><b></b><div><input aria-label="奶量" type="number" value="120"> mL <button>记奶粉</button></div><div><button>混合尿布</button><button>开始睡眠</button><button>刷新</button></div><ul></ul></section><output></output>'
+ document.querySelector('main').append(box)
+ let session,scope,cursor=0,timer
+ const records=new Map(),q=s=>box.querySelector(s)
+ async function api(command,extra={},op='household'){
+   const r=await (await fetch('/'+id,{method:'POST',body:JSON.stringify({action:'account',op,command,session,scope,...extra})})).json()
+   if(r.error)throw Error(r.error)
+   if(r.session)session=r.session
+   if(r.scope)scope=r.scope
+   return r
+ }
+ const login=()=>api('',{confirm:true},'register')
+ async function sync(){
+   const me=await api('status')
+   if(!me.member||!me.baby)return
+   const data=await api('pull',{cursor})
+   if(data.cursor<cursor)return
+   cursor=data.cursor
+   for(const x of data.rows)x.deleted?records.delete(x.id):records.set(x.id,x)
+   const list=[...records.values()].filter(r=>!r.review)
+   timer=list.find(x=>x.type==='sleep'&&!x.end)
+   q('section').hidden=false
+   q('p').textContent=me.baby+' · '+(me.write?'可记录':'只读')+' · 已同步'
+   q('b').textContent=list.filter(x=>x.type==='milk').reduce((s,x)=>s+x.value,0)+' mL　尿布 '+list.filter(x=>x.type==='diaper').length+' 次'
+   buttons[2].textContent=timer?'结束睡眠':'开始睡眠'
+   q('ul').replaceChildren()
+   for(const x of [...records.values()].reverse()){
+     const li=document.createElement('li')
+     li.textContent=x.name+' · '+(x.type==='milk'?x.value+' mL':x.type==='diaper'?x.value+'尿布':x.end?'睡眠结束 · '+x.endedBy:'睡眠中')+(x.review?' · 待核对':'')
+     if(x.author===me.member||me.manager){
+       const action=(name,kind,row)=>{const el=document.createElement('button');el.textContent=name;el.onclick=()=>write({kind,target:x.id,version:x.version,confirmOther:true,row:row?.()});li.append(el)}
+       if(x.review){action('同一次','same');action('两次','distinct')}
+       else if(x.type==='milk')action('按输入更正','edit',()=>({type:'milk',value:Number(q('input').value),ts:x.ts}))
+       action('撤销','undo')
+     }
+     q('ul').append(li)
+   }
+ }
+ const buttons=box.querySelectorAll('button')
+ async function write(body){
+   try{q('output').textContent='';await api('record',{...body,opId:crypto.randomUUID()});await sync()}
+   catch(err){q('output').textContent=err.message}
+ }
+ buttons[0].onclick=()=>write({kind:'add',row:{type:'milk',ts:Date.now(),value:Number(q('input').value)}})
+ buttons[1].onclick=()=>write({kind:'add',row:{type:'diaper',ts:Date.now(),value:'混合'}})
+ buttons[2].onclick=()=>write(timer?{kind:'finish',target:timer.id,version:timer.version,end:Date.now()}:{kind:'add',row:{type:'sleep',ts:Date.now(),end:null}})
+ buttons[3].onclick=sync
+ return {login,api,sync}
+})
+document.querySelector('#setup').onclick=async function(){
+ this.disabled=true
+ try{
+ const [a,b]=agents
+ await Promise.all(agents.map(x=>x.login()))
+ if((await a.api('status')).role==='none'){
+   await a.api('create',{name:'爸爸',confirm:true})
+   await a.api('share',{guardian:true,baby:'小桃',confirm:true})
+   await a.api('status')
+   const {code}=await a.api('invite')
+   await b.api('join',{code,name:'妈妈',confirm:true})
+   const member=(await a.api('status')).members.find(x=>x.role==='pending').id
+   await a.api('approve',{member})
+   await b.api('status')
+   await b.api('acceptRange',{confirm:true})
+   await a.api('role',{member,role:'writer'})
+ }
+ await Promise.all(agents.map(x=>x.sync()))
+ this.hidden=true
+ setInterval(()=>agents.forEach(x=>x.sync().catch(err=>document.querySelector('#msg').textContent=err.message)),800)
+ }catch(err){document.querySelector('#msg').textContent=err.message;this.disabled=false}
+}
+</script></html>

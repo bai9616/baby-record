@@ -7,15 +7,34 @@ function check(ok, message='无权操作，请刷新') {
   if (!ok) throw Object.assign(new Error(message), { userMessage: message })
 }
 // All membership checks and writes execute inside the same server transaction.
-exports.handle = async function (tx, identity, e, now=Date.now()) {
+exports.handle = async function (tx, identity, e, now=Date.now(), archive=null) {
   check(identity)
   const user = hash(identity)
+  if (e.action === 'account') {
+    const legacy=async uid=>{
+      check(['history','withdrawDay'].includes(e.command))
+      const link=await tx.get('membership:'+uid)
+      let source=null
+      if(link){
+        const g=await tx.get('house:'+link.gid)
+        const member=g?.members.find(x=>x.uid===uid)
+        check(member?.legacy===user&&!g.stopped&&g.legacy?.epoch===e.epoch&&e.day<=g.legacy.day)
+        source={...g.legacy,current:g.id}
+      }
+      const old=await exports.handle(tx,identity,{action:e.command,day:e.day,epoch:e.epoch,rev:e.rev},now,source)
+      return {...old,canPublish:false}
+    }
+    return require('./account')(tx,user,e,now,legacy)
+  }
   const key = 'u'+user
-  const account = await tx.get(key)
+  if(!archive)check(!await tx.get('retired:'+user),'家庭已升级，请使用新版')
+  const account = archive||await tx.get(key)
   let gid = account && account.gid
   let group, code
   if (e.action === 'create' || e.action === 'join') {
     check(!gid,'已加入家庭，请先刷新')
+    const identityDoc=await tx.get('identity:'+user)
+    if(identityDoc?.uid)check(!await tx.get('membership:'+identityDoc.uid),'已加入新版家庭，请使用新版')
     const name=String(e.name||'').trim()
     check(name.length>0 && name.length<=12,'称呼请填 1 至 12 个字')
     if(e.action==='create'){
@@ -42,6 +61,7 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
     group=await tx.get('g'+gid)
     check(group)
   }
+  check(!group.cutover||archive?.current===group.cutover.id,'家庭已升级')
   const me=group.members.find(m=>m.user===user)
   check(me)
   const admin=me.role==='admin'
@@ -60,9 +80,12 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
   if(['history','publishDay','withdrawDay'].includes(e.action)){
     check(source?.epoch&&e.epoch===source.epoch&&(admin||(me.role==='viewer'&&me.approved===true)))
     const day=e.day
-    check(Number.isSafeInteger(day)&&day===dayStart(day)&&day>=0&&day<today,'请选择北京时间昨天或更早的日期')
+    check(Number.isSafeInteger(day)&&day===dayStart(day)&&day>=0&&(day<today||day===archive?.day),'请选择北京时间昨天或更早的日期')
     const k='h'+team.key(gid,source.epoch,day)
     let doc=await tx.get(k)
+    if(archive&&group.daily&&dayStart(group.daily.at)===day&&!doc){
+      doc={rev:0,daily:group.daily}
+    }
     if(e.action!=='history'){
       check(admin&&e.rev===(doc?.rev||0),'记录已变化，请刷新')
       const rev=e.rev+1
@@ -117,6 +140,9 @@ exports.handle = async function (tx, identity, e, now=Date.now()) {
       let daily
       try{daily=clean(e.daily,from,now)}catch(_){check(false,'数据超出范围，请检查日期、时间和记录')}
       check(!source.timer||!daily.sleeping,'个人与家庭计时冲突，请先核对')
+      // A foreground refresh of identical rows must not invalidate member consent.
+      if(group.daily?.from===from&&group.daily.sleeping===daily.sleeping&&
+        JSON.stringify(group.daily.rows)===JSON.stringify(daily.rows))break
       group.daily={...daily,from,at:now}
       source.version++
       break

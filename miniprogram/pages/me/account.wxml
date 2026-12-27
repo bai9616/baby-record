@@ -1,0 +1,59 @@
+<block wx:if="{{accountMode}}">
+  <view class="card" wx:if="{{dualFamily}}"><navigator url="/pages/family/legacy">原家庭空间 · 继续使用 1.0.4 ›</navigator><view class="hint">切换前可继续使用原家庭。登录不会自动迁移。</view></view>
+  <view class="hero-big" wx:if="{{profile}}">我的</view>
+  <view class="card">
+    <view wx:if="{{checking}}">
+      注销结果待确认
+      <button disabled="{{busy}}" bindtap="progress">查询注销进度</button>
+    </view>
+    <block wx:elif="{{profile}}">
+      <view class="identity">{{profile.avatar}} {{profile.nickname}}</view>
+      <view class="hint">小陶罐号 {{profile.number}}</view>
+      <view wx:if="{{editing}}">
+        <input maxlength="24" value="{{nickname}}" bindinput="input" placeholder="填写昵称" disabled="{{busy}}" />
+        <view class="avatars">
+          <button wx:for="{{avatars}}" wx:key="*this" data-avatar="{{item}}" bindtap="choose" disabled="{{busy}}" class="{{avatar===item?'selected':''}}">{{item}}</button>
+        </view>
+        <button disabled="{{busy}}" bindtap="save">保存资料</button>
+        <button disabled="{{busy}}" bindtap="cancel">取消</button>
+      </view>
+      <view wx:elif="{{security}}">
+        <view>本人待传 · {{pending.length}} 笔</view>
+        <view class="hint">包含旧授权下隔离的请求。未确认的操作请先核对，重新加入家庭不会自动补发。</view>
+        <view wx:for="{{pending}}" wx:key="index">{{item.text}}
+          <button bindtap="discardPending" data-index="{{item.index}}">放弃本机待传</button>
+        </view>
+        <button disabled="{{busy}}" bindtap="close">注销小陶罐账号</button>
+        <button disabled="{{busy}}" bindtap="cancel">返回</button>
+      </view>
+      <block wx:else>
+        <navigator class="familyEntry" url="/pages/family/family">宝宝与家庭 <view>›</view></navigator>
+        <button bindtap="toggleDetails">{{details?'收起设置':'账号设置'}}</button>
+        <block wx:if="{{details}}">
+        <button bindtap="edit">编辑资料</button>
+        <button wx:if="{{!bound||ownLocal}}" bindtap="bindLocal">{{ownLocal?'解除本机档案保护':'关联本机档案'}}</button>
+        <view class="hint">{{bound?'本机已按账号隔离，未登录时使用独立临时空间。':'当前档案为本机共用。关联后，退出登录会锁定原档案。'}}</view>
+
+        <button bindtap="security">账号与安全</button>
+        <button bindtap="logout">退出登录</button>
+        </block>
+      </block>
+    </block>
+    <block wx:else>
+      <view class="inviteWelcome">
+        <view class="seal">🌱</view>
+        <view class="headline">{{invited?'收到一份家庭邀请':'欢迎来到小陶罐'}}</view>
+        <view class="note">{{invited?'登录后查看家人给你的权限':'和家人一起，记下宝宝的每一天'}}</view>
+        <button class="primary" disabled="{{busy}}" bindtap="startLogin">{{busy?'正在核对账号…':invited?'微信登录并查看邀请':'微信登录'}}</button>
+        <view class="note">首次登录将创建小陶罐账号。不会自动上传本机记录或照片。</view>
+      </view>
+    </block>
+    <view wx:if="{{error}}" class="notice">{{error}}</view>
+  </view>
+  <view class="hint">账号可单独使用。登录不会上传本机日记、照片和记录。换机请使用原设备的完整备份恢复。</view>
+  <view class="card">
+    <navigator url="/pages/settings/settings">本机档案与设置 ›</navigator>
+    <navigator url="/pages/vaccine/vaccine">接种计划 ›</navigator>
+    <navigator url="/pages/vault/vault">备份到手机与恢复 ›</navigator>
+  </view>
+</block>

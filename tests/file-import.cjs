@@ -17,7 +17,7 @@ const files={
 let page,options,modal,media
 const inspected=[]
 global.wx={
-  getStorageSync(){},showLoading(){},hideLoading(){},pageScrollTo(){},
+  getStorageSync(){},showToast(){},showLoading(){},hideLoading(){},pageScrollTo(){},
   showModal:o=>modal=o,chooseMessageFile:o=>options=o,chooseMedia:o=>media=o,
   getFileSystemManager:()=>({
     stat:o=>o.success({stats:{size:files[o.path].length}}),
@@ -35,6 +35,8 @@ global.wx={
 global.Page=p=>{page=p;p.setData=x=>Object.assign(p.data,x)}
 require('../miniprogram/pages/journey/journey')
 async function test(){
+  // 模拟空间不足，确认自动导入失败时全部草稿、次序和重复诊断保留。
+  require('../miniprogram/utils/photo').savePixels=async()=>{throw Error('full')}
   page.file()
   assert.equal(options.type,'all')
   assert.equal(options.count,9)

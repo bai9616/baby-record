@@ -197,6 +197,27 @@ async function checkFile(f){
 // 绝不拿半截值自动归档。readMeta 整段传入，more=false，块尾即文件尾。
 function scan(buffer,today,out,more) {
   const v=new DataView(buffer), end=v.byteLength, bytes=new Uint8Array(buffer)
+  // JPEG APP13 IPTC IIM record 2:55 / 2:60. Only suggest a date, never
+  // auto-publish or substitute a file modification timestamp.
+  if(bytes[0]===255&&bytes[1]===216){
+    for(let pos=2;pos+4<=end&&bytes[pos]===255;){
+      const marker=bytes[pos+1],len=v.getUint16(pos+2),stop=pos+2+len
+      if(marker===218||len<2||stop>end)break
+      if(marker===237){
+        let date='',time=''
+        for(let j=pos+4;j+5<=stop;j++){
+          if(bytes[j]!==28||bytes[j+1]!==2)continue
+          const n=v.getUint16(j+3)
+          if(j+5+n>stop||n>11)continue
+          const value=String.fromCharCode(...bytes.subarray(j+5,j+5+n))
+          if(bytes[j+2]===55&&/^\d{8}$/.test(value))date=value.slice(0,4)+'-'+value.slice(4,6)+'-'+value.slice(6)
+          if(bytes[j+2]===60&&/^\d{6}([+-]\d{4})?$/.test(value))time=' '+value.slice(0,2)+':'+value.slice(2,4)+':'+value.slice(4)
+        }
+        if(date)out.iptc=stamp(date+time,today)
+      }
+      pos=stop
+    }
+  }
   // Read small windows around tag names. No dependency on WebView TextDecoder.
   for(let base=0;base+8<=end;base++){
     const sig=v.getUint32(base)
@@ -232,9 +253,23 @@ function scan(buffer,today,out,more) {
       // 目录本身跨块（条目数合理但读不全）才记 pending，随机签名不误拦
       const dirCross=i=>{try{const c=u16(i);return c<=512&&i+2+12*c>end-base}catch(_){return true}}
       const d=dir(u32(4));delete out.pendingTiff
+      // Some exports flatten DateTimeOriginal into IFD0. Never infer it from
+      // TIFF DateTime (0x0132), which can be the last edit.
+      if(!d[0x8769]&&d[0x9003]){
+        const k=d[0x9003],start=base+u32(k)
+        if(u16(k-6)===2&&u32(k-4)===20&&start>=base+8&&start+20<=end&&bytes[start+19]===0){
+          const raw=String.fromCharCode(...bytes.subarray(start,start+19))
+          if(/^\d{4}:\d\d:\d\d \d\d:\d\d:\d\d$/.test(raw)&&stamp(raw,today)){
+            out.exif=true
+            out.flatOriginal=raw
+          }
+        }
+      }
       if(d[0x8769]||d[0x8825])out.exif=true
       if(d[0x8769])try{
         const e=dir(u32(d[0x8769]));delete out.pendingExif
+        out.exifDirectory=true
+        if(e[0x9003])out.originalTag=true
         // EXIF 字符串跨块时同样不得采集半截值抢占重叠扫描的完整值。
         // 偏移跨块未补全（读失败/到上限）必须记 pending（R-039-H）：否则
         // finalize 会拿默认北京时间判定 Z 时间并错误自动归档。完整读到后解除。
@@ -284,6 +319,7 @@ function scan(buffer,today,out,more) {
 // 不保留任何临时默认结果；readMeta 与 inspect 共用此判定，顺序无关。
 function finalize(fields,today){
   const raws=fields.raws||{}
+  if(!raws.original&&fields.flatOriginal&&!fields.pendingExif&&!fields.pendingTiff&&!fields.pending?.original)raws.original=fields.flatOriginal
   // 块边界截断后始终未补全（读到上限/读失败）：半截值不参与判定，
   // 标 invalid 转手动确认，pending 原始片段仅供展示核对。
   for(const key of Object.keys(fields.pending||{}))if(!raws[key])fields.invalid=true
@@ -323,7 +359,8 @@ function filenameDate(name,today){
 }
 const show=d=>d?(d.date+' '+d.time).trim():'未读到'
 async function inspect(f,today,source) {
-  const path=f.tempFilePath,fields={}
+  const path=f.tempFilePath
+  let fields={}
   let hash='',size=Number(f.size)||0,kind='未知格式',scanned=0,failed=false
   try{
     const stat=await fileCall('getFileInfo',{filePath:path,digestAlgorithm:'sha1'})
@@ -352,10 +389,26 @@ async function inspect(f,today,source) {
       if(fields.raws&&fields.raws.original&&fields.gps)break
     }while(scanned<size&&scanned<limit&&scanned>=65536)
   }catch(_){failed=true}
+  // HEIF metadata can straddle a read boundary with offsets beyond the
+  // overlap. Only retry a bounded, complete file, never a truncated prefix.
+  if(size>0&&size<=16*1024*1024&&(failed||fields.pendingExif||fields.pendingTiff||
+      fields.pendingOffset!==undefined||fields.pending?.original!==undefined)){
+    try{
+      const {data}=await fileCall('readFile',{filePath:path})
+      if(data&&data.byteLength===size){
+        const complete={}
+        scan(data,today,complete,false)
+        fields=complete
+        kind=format(data)
+        scanned=size
+        failed=false
+      }
+    }catch(_){}
+  }
   finalize(fields,today)
   const named=filenameDate(f.name,today)
   const candidates=[['EXIF 拍摄时间',fields.original],['XMP 拍摄时间',fields.xmp],
-    ['数字化时间',fields.digitized],['创建日期',fields.created],['文件名日期',named]]
+    ['IPTC 日期待确认',fields.iptc],['数字化时间',fields.digitized],['创建日期',fields.created],['文件名日期',named]]
   const idx=candidates.findIndex(pair=>pair[1])
   const [label,picked]=candidates[idx]||['未识别日期',{}]
   let auto=idx===0||idx===1
@@ -366,6 +419,7 @@ async function inspect(f,today,source) {
   const notes=[]
   if(fields.tzBlocked&&!auto)notes.push('拍摄时区信息不完整，请手选日期确认')
   if(!auto)notes.push(idx<0?'未读到拍摄日期，请手选日期':'只有参考日期，请核对后确认')
+  if(idx<0&&!failed&&scanned===size&&!fields.invalid&&source==='相册')notes.push('可改选以文件形式收到的原图，或手动指定日期')
   if(fields.modified)notes.push('已忽略修改时间')
   if(fields.invalid)notes.push('部分日期无效、超出今天或字段不完整')
   if(failed)notes.push('文件读取失败或中断，可改用原文件重试')
@@ -376,10 +430,12 @@ async function inspect(f,today,source) {
     source+' · '+kind+' · 已读 '+scanned+'/'+(size||'未知')+' 字节',
     'EXIF '+(fields.exif?'已检测':fields.tiff?'仅检测到 TIFF 头':'未检测到')+' · GPS '+(fields.gps?'已读到':'未读到'),
     'EXIF 拍摄时间 '+show(fields.original),'XMP 拍摄时间 '+show(fields.xmp),
+    ...(fields.exifDirectory&&!fields.original?['拍摄标签 0x9003 '+(fields.originalTag?'存在但无法解析':'未提供')]:[]),
+    ...(fields.iptc?['IPTC 日期 '+show(fields.iptc)]:[]),
     '数字化时间 '+show(fields.digitized),'创建日期 '+show(fields.created),
     '文件名日期 '+show(named),'判定结果 '+label,...notes
   ].join('\n')
-  return {path,hash,date:picked.date||'',time:auto?picked.time:'',rawTime:(!auto&&fields.tzBlocked)||picked.raw||(fields.raws&&(fields.raws.original||fields.raws.xmp))||(fields.pending&&(fields.pending.original||fields.pending.xmp))||'',tzOffset:(!auto&&fields.tzBlocked)?'':picked.offset||fields.offset||'',auto,ready:auto,label,report,
+  return {path,hash,date:picked.date||'',time:(auto||picked===fields.iptc)?picked.time:'',rawTime:(!auto&&fields.tzBlocked)||picked.raw||(fields.raws&&(fields.raws.original||fields.raws.xmp))||(fields.pending&&(fields.pending.original||fields.pending.xmp))||'',tzOffset:(!auto&&fields.tzBlocked)?'':picked.offset||fields.offset||'',auto,ready:auto,label,report,
     gps:fields.gps||'',keep:false,place:'',story:'',shared:false}
 }
 // A new JPEG contains pixels only, never the original GPS/EXIF block.

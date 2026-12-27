@@ -1,7 +1,7 @@
 const H=require('../../utils/history'),F=require('../../utils/familySync'),S=require('../../utils/store')
 Page({
  data:{rows:[],preview:null,busy:false,date:'',error:'',ready:false},
- onLoad(q){this.epoch=q.epoch;this.day=Date.parse(H.date(Date.now())+'T00:00:00+08:00')-H.DAY;this.setData({end:H.date(this.day)})},
+ onLoad(q){this.oldRoute=q.source==='old'&&!q.cut;this.epoch=q.epoch;this.day=Number(q.cut)||Date.parse(H.date(Date.now())+'T00:00:00+08:00')-H.DAY;this.setData({archive:!!q.cut,end:H.date(this.day)})},
  onShow(){this.visible=true;this.read();this.timer=setInterval(()=>{if(!this.data.busy&&!this.dialog)this.read()},60000)},
  onHide(){clearInterval(this.timer);this.visible=false;this.seq++;this.pending=null;this.setData({rows:[],preview:null,ready:false,busy:false})},
  onUnload(){this.onHide()},
@@ -13,7 +13,12 @@ Page({
    this.pending=null
    this.setData({date:H.date(this.day),busy:true,error:'',rows:[],preview:null,ready:false})
    try{
-     const result=await F.call(action,{day:this.day,epoch:this.epoch,token:F.local()||'',...extra})
+     const auth=require('../../utils/session'),token=auth.token()
+     const mode=require('../../utils/accountMode')
+     const result=mode.enabled&&!(mode.dual&&this.oldRoute)?
+       await auth.call('legacy',token,{command:action,day:this.day,epoch:this.epoch,...extra}):
+       await F.call(action,{day:this.day,epoch:this.epoch,token:F.local()||'',...extra})
+     if(token!==auth.token())return
      if(seq!==this.seq)return
      this.rev=result.rev
      this.setData({ready:true,admin:result.admin,canPublish:result.canPublish,published:result.published,rows:H.describe(result.daily?.rows||[])})

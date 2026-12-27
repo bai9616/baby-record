@@ -1,4 +1,14 @@
 .card{margin-top:40rpx}
+.identity{font-size:40rpx;font-weight:600;overflow-wrap:anywhere}
+.card .hint{overflow-wrap:anywhere}
+.card button,.card input{margin:20rpx 0;width:100%;font-size:30rpx;color:#793b28;background:#fff4e9;border-radius:24rpx}
+.card input{padding:18rpx;box-sizing:border-box;height:92rpx}
+.avatars{display:flex;flex-wrap:wrap;gap:12rpx}
+.avatars button{width:28%;margin:0}
+.avatars .selected{box-shadow:inset 0 0 0 4rpx #a44230}
+.notice{font-size:28rpx;color:#943524}
 navigator{padding:36rpx 0;font-size:32rpx;font-weight:600;display:flex;justify-content:space-between}
 navigator+navigator{border-top:1rpx solid #f6e2d9}
 text{color:#a44230;font-size:28rpx;font-weight:400;max-width:50%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+.card .familyEntry{background:#276956;color:white;border-radius:28rpx;padding:26rpx 32rpx;margin-top:32rpx;align-items:center}

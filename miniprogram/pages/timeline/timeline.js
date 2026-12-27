@@ -40,7 +40,9 @@ function careWeek(records, days) {
 }
 
 const Quick=require("../../utils/quickOrder.js")
-Page({
+const shared=require('./shared')
+Page(shared.bind({
+  ...shared.methods,
   ...Quick.methods,
   switchTrend(e) { this.setData({ trendTab: e.currentTarget.dataset.tab }); },
   openTrend(e) {
@@ -67,6 +69,13 @@ Page({
   },
   toggleCustom() { this.setData({ showCustom: !this.data.showCustom }); },
   onShow() {
+    if(require('../../utils/accountMode').gate){
+      const auth=require('../../utils/session')
+      if(!auth.token())return wx.switchTab({url:'/pages/me/me'})
+      this.setData({labOnly:true})
+      auth.select(true)
+    }
+    if(shared.show(this))return
     this.loadQuickOrder();
     if(this.data.milkReview)this.setData({milkReview:null});
     this.refreshSleepTimer();
@@ -122,8 +131,8 @@ Page({
     }, 60000);
   },
   clearSleepTimer() { if (this.sleepTimer) { clearInterval(this.sleepTimer); this.sleepTimer = null; } },
-  onHide() { this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
-  onUnload() { this.cancelQuick(); this.clearSleepTimer(); },
+  onHide() { shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
+  onUnload() { shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
   toggleSleep(e) {
     if (this.data.selectedDay && this.data.selectedDay !== S.todayStr()) {
       wx.showToast({ title: "补录日不能实时计时，回今天再操作", icon: "none" }); return; }
@@ -474,4 +483,4 @@ Page({
       }
     });
   }
-});
+}));

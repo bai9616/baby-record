@@ -73,6 +73,30 @@ async function check(){
  assert.equal(page.data.selDetail.pics.length,2)
  page.clearDay()
  assert(page.data.cards.some(c=>c.date==='2025-10-28'&&c.pics.length===2))
+ const before=data.records.length
+ const dated=path=>Uint8Array.from(Buffer.from(Buffer.from(bytes).toString('latin1')
+   .replaceAll('2025:10:27 12:34:56',path==='late'?'2025:12:01 00:01:00':'2025:11:30 23:59:00'),'latin1')).buffer
+ wx.getFileSystemManager=()=>({getFileInfo:o=>o.success({size:bytes.byteLength,digest:o.filePath}),
+   readFile:o=>o.success({data:dated(o.filePath)})})
+ wx.chooseMedia=o=>o.success({tempFiles:['late','early','late'].map(tempFilePath=>({tempFilePath}))})
+ page.pick()
+ await new Promise(ok=>setImmediate(ok))
+ const imported=data.records.filter(x=>['early','late'].includes(x.photoHash))
+ assert.equal(data.records.length,before+2)
+ assert.deepEqual(imported.map(x=>x.photoDate+' '+x.photoTime).sort(),['2025-11-30 23:59','2025-12-01 00:01'])
+ assert(imported.every(x=>!x.gps&&!x.family))
+ assert.equal(page.data.drafts.length,0)
+ const inspect=P.inspect
+ P.inspect=async(...args)=>{
+   const d=await inspect(...args)
+   return d.path==='missing'?{...d,auto:false,ready:false,date:'',time:''}:d
+ }
+ wx.chooseMedia=o=>o.success({tempFiles:['missing','dated'].map(tempFilePath=>({tempFilePath}))})
+ page.pick()
+ await new Promise(ok=>setImmediate(ok))
+ assert.equal(data.records.length,before+3)
+ assert.equal(page.data.pendingCount,1)
+ assert.deepEqual(page.data.drafts.map(d=>d.date),[''])
  console.log('PASS: date/GPS, damaged EXIF, age, stage, record link, duplicates, save, stage list, reminder, viewer privacy and regrouping')
 }
 check().catch(e=>{console.error(e);process.exitCode=1})

@@ -110,7 +110,7 @@ Page({
           success: r2 => {
             if (!r2.confirm) return;
             let latest;
-            try { latest = S.load(); wx.clearStorageSync(); }
+            try { latest = S.load(); require('../../utils/localScope').clear(); }
             catch(e) { wx.showToast({title:"清除失败，记录和照片保留",icon:"none"}); return; }
             const C = require("../../utils/cleanup.js");
             [...new Set(latest.records.map(r=>r.photoPath).filter(Boolean))].forEach(path=>{

@@ -1,4 +1,6 @@
 const S=require('../../utils/store'),B=require('../../utils/backup'),V=require('../../utils/vault')
+const scope=require('../../utils/localScope')
+const originalCloud=()=>scope.key(S.KEY)===S.KEY&&!!require('../../utils/familySync').local()
 const Zip=require('../../utils/portableZip')
 const api=(name,args)=>new Promise((resolve,reject)=>wx[name]({...args,success:resolve,fail:()=>reject(Error('已取消或微信未能完成操作'))}))
 const random=async length=>new Uint8Array((await api('getRandomValues',{length})).randomValues)
@@ -26,10 +28,10 @@ Page({
  input(e){this.pending=null;this.setData({[e.currentTarget.dataset.k]:e.detail.value,preview:null})},
  async run(task){
    if(this.job)return
-   const job=this.job={},alive=()=>this.visible&&this.job===job
+   const job=this.job={},identity=scope.current(),key=scope.key(S.KEY),alive=()=>this.visible&&this.job===job&&identity===scope.current()&&key===scope.key(S.KEY)
    this.setData({busy:true,msg:'处理中，请保持页面打开',preview:null})
    try{await task(alive)}catch(e){if(alive())this.setData({msg:e.message||'操作失败，请检查空间与文件'})}
-   finally{if(alive()){this.job=null;this.setData({busy:false})}}
+   finally{if(this.job===job){if(!alive())this.reset();else{this.job=null;this.setData({busy:false})}}}
  },
  exportFile(){
    return this.run(async alive=>{
@@ -39,7 +41,7 @@ Page({
      if(!pw||pw!==repeat)throw Error('请填写两次相同密码')
      const db=S.load(),base=V.fingerprint(db)
      const {payload}=await B.buildFullBackup(db,S.readPhotoBase64)
-     payload.meta.family=await V.familyArchive(alive)
+     payload.meta.family=originalCloud()?await V.familyArchive(alive):null
      payload.meta.created=Date.now()
      const id=Array.from(await random(16),b=>b.toString(16).padStart(2,'0')).join('')
      const set=V.volumes(payload,id)
@@ -85,20 +87,20 @@ Page({
      if(!alive())return
      V.guard(base)
      const sameLocal=base===V.fingerprint(p.db)
-     const identical=sameLocal&&(!p.meta.family||!!require('../../utils/familySync').local()||!!db.familyArchives?.[V.fingerprint(p.meta.family)])
+     const identical=sameLocal&&(!p.meta.family||originalCloud()||!!db.familyArchives?.[V.fingerprint(p.meta.family)])
      if(identical){
        const copy=await B.buildFullBackup(db,S.readPhotoBase64)
        B.verifyPhotoManifest(copy.payload)
        if(S.stableStringify(copy.payload.photos)!==S.stableStringify(p.photos))throw Error('照片内容不同，请重新备份')
        if(!alive())return
        V.guard(base)
-       if(require('../../utils/familySync').local()&&V.fingerprint(await V.familyArchive(alive))!==V.fingerprint(p.meta.family||null))throw Error('云端共同记录已变化，请重新导出')
+       if(originalCloud()&&V.fingerprint(await V.familyArchive(alive))!==V.fingerprint(p.meta.family||null))throw Error('云端共同记录已变化，请重新导出')
        V.guard(base)
-       wx.setStorageSync('tinyjar-verified-v1',base)
+       wx.setStorageSync(scope.key('tinyjar-verified-v1'),base)
      }
-     const safe=sameLocal||!wx.getStorageInfoSync().keys.includes(S.KEY)
+     const safe=sameLocal||!wx.getStorageInfoSync().keys.includes(scope.key(S.KEY))
      const info=B.inspectBackup(p.db)
-     this.pending=!identical&&safe?{p,base,sameLocal}:null
+     this.pending=!identical&&safe?{p,base,sameLocal,identity:scope.current(),key:scope.key(S.KEY)}:null
      this.setData({pw:'',repeat:'',msg:identical?'已验证，和当前资料完全一致，无需恢复。':safe?'试恢复通过，确认后才会替换本机资料。':'备份可读取，但与本机资料不同。已阻止覆盖，请保留两份资料。',preview:{team:p.meta.family?.rows?.length||0,...V.diff(db,p.db),...info,created:new Date(p.meta.created).toLocaleString(),ready:!!this.pending}})
    })
  },
@@ -109,6 +111,7 @@ Page({
    return this.run(async alive=>{
      const answer=await api('showModal',{title:'确认替换全部本机资料？',content:'包括档案、设置、记录和照片引用。本机独有记录不会合并。请确保原备份可用。',confirmText:'确认替换'})
      if(!answer.confirm||!alive()){if(alive())this.setData({msg:'已取消，原数据未动'});return}
+     if(pending.identity!==scope.current()||pending.key!==scope.key(S.KEY))throw Error('档案已切换，请重新选择备份')
      if(pending.sameLocal){
        V.guard(pending.base)
        const a=pending.p.meta.family

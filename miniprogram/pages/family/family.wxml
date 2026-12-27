@@ -1,3 +1,6 @@
+<import src="members.wxml" />
+<include src="members.wxml" />
+<block wx:if="{{!membersMode}}">
 <view class="wrap">
   <view class="card">
     <view class="member"><text class="card-title">家庭空间</text><text bindtap="tap" data-action="status">{{busy?'连接中…':'刷新'}}</text></view>
@@ -16,7 +19,7 @@
     <block wx:else>
       <view class="card">
         <view class="card-title">今日记录 · {{info.name}}（{{info.write?'记录者':roles[info.role]}}）</view>
-        <navigator wx:if="{{info.approved && info.enabled && info.epoch}}" class="row-btn" url="/pages/history/history?epoch={{info.epoch}}">按日期查看与共享历史 ›</navigator>
+        <navigator wx:if="{{info.approved && info.enabled && info.epoch}}" class="row-btn" url="/pages/history/history?epoch={{info.epoch}}&amp;source=old">按日期查看与共享历史 ›</navigator>
         <view wx:if="{{!info.approved}}" class="hint">等待记录人核实身份并批准查看。</view>
         <view wx:elif="{{!info.enabled}}" class="hint">记录人尚未开启共享。</view>
         <view wx:elif="{{!info.summary}}" class="hint">今天还没有同步，请记录人在原手机打开小陶罐。</view>
@@ -70,3 +73,4 @@
     </block>
   </block>
 </view>
+</block>

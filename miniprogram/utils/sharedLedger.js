@@ -1,0 +1,119 @@
+const auth=require('./session')
+const DAY=86400000
+const stamp=ts=>new Date(ts+28800000).toISOString()
+const day=ts=>stamp(ts).slice(0,10)
+const time=ts=>stamp(ts).slice(11,16)
+const dateTime=ts=>day(ts)+' '+time(ts)
+const start=date=>Date.parse(date+'T00:00:00+08:00')
+const types={milk:'奶粉',breast:'亲喂',diaper:'尿布',sleep:'睡眠'}
+function describe(r){
+  const value=r.type==='milk'?(r.value===null?'未记奶量':r.value+' mL'):
+    r.type==='breast'?r.value+' 分钟':r.type==='sleep'?(r.end?'至 '+dateTime(r.end):'计时中'):r.value
+  return types[r.type]+' · '+value
+}
+function summary(rows,from,to){
+  const s={milk:0,unknown:0,feeds:0,breast:0,diapers:0,sleep:0}
+  for(const r of rows){
+    if(r.deleted||r.review)continue
+    if(r.type==='sleep'){
+      if(r.end)s.sleep+=Math.max(0,Math.min(r.end,to)-Math.max(from,r.ts))
+    }else if(r.ts>=from&&r.ts<to){
+      if(r.type==='diaper')s.diapers++
+      else{
+        s.feeds++
+        if(r.type==='breast')s.breast+=r.value
+        else if(r.value===null)s.unknown++
+        else s.milk+=r.value
+      }
+    }
+  }
+  s.sleep=Math.round(s.sleep/60000)
+  return s
+}
+function view(rows,date,me){
+  const from=start(date),to=from+DAY
+  const list=rows.filter(x=>!x.deleted).sort((a,b)=>b.ts-a.ts)
+  const latest=type=>list.find(x=>!x.review&&type.includes(x.type))
+  const handover=[latest(['milk','breast']),latest(['diaper']),latest(['sleep'])].filter(Boolean)
+    .map(x=>dateTime(x.ts)+' '+describe(x)+' · '+x.name)
+  const details=list.filter(x=>x.ts<to&&(x.ts>=from||x.type==='sleep'&&(!x.end||x.end>from)))
+    .map(x=>({...x,when:dateTime(x.ts),text:describe(x),mine:x.author===me.member}))
+  return {details,handover,today:summary(list,from,to),week:summary(list,to-7*DAY,to),
+    month:summary(list,start(date.slice(0,7)+'-01'),to),timer:list.find(x=>x.type==='sleep'&&!x.end)||null}
+}
+function prefix(){
+  return 'tj-outbox:'+require('./localScope').current()+':'
+}
+function open(scope){
+  const key=prefix()+scope
+  function read(){
+    const box=wx.getStorageSync(key)
+    if(box===''||box===undefined)return {items:[],paused:0}
+    if(!box||!Array.isArray(box.items)||box.items.some(x=>!x||!x.opId))throw Error('待传数据异常，已停止写入')
+    return box
+  }
+  function save(box){
+    wx.setStorageSync(key,box)
+    if(JSON.stringify(read())!==JSON.stringify(box))throw Error('待传保存未确认')
+    return box
+  }
+  function add(batch){
+    const box=read()
+    for(const row of batch)box.items.push({...row,opId:Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+'_'+box.items.length})
+    return save(box)
+  }
+  function drop(id){
+    const box=read()
+    box.items=box.items.filter(x=>x.opId!==id)
+    return save(box)
+  }
+  return {read,add,drop,pause:paused=>save({...read(),paused})}
+}
+async function sync(state,valid){
+  const me=await auth.request('status')
+  if(!valid())return
+  if(!me.member||me.stopped||!me.baby||!me.scope||state.scope&&state.scope!==me.scope){
+    const message=me.stopped?'家庭共享已暂停，请由所有者恢复':
+      !me.member?({none:'请先在成员管理中创建或加入家庭',pending:'正在等待家人批准',offered:'请到成员管理确认加入',legacy:'请到成员管理核对旧家庭'}[me.role]||'请核对家庭身份'):
+      !me.baby?(me.owner?'开启宝宝共享后即可记录':'请等待家庭所有者开启宝宝共享，开启后点刷新'):
+      '家庭权限已更新，请刷新'
+    throw Object.assign(Error(message),{locked:true,
+      suggestion:me.owner&&!me.baby?auth.babySuggestion(me):'',
+      setup:me.member&&me.owner&&!me.stopped&&!me.baby?me.scope:'',
+      renewed:!!(me.member&&me.member===state.me?.member&&me.baby&&!me.stopped&&me.scope&&state.scope!==me.scope)})
+  }
+  state.me=me
+  state.scope=me.scope
+  state.verified=Date.now()
+  state.serverTime=Number.isSafeInteger(me.serverTime)?me.serverTime:state.verified
+  const queue=open(me.scope)
+  const box=queue.read()
+  state.problem=''
+  if(!box.items.length&&me.seq===state.cursor)return
+  if(me.write&&!box.paused){
+    for(const item of box.items){
+      if(!valid()||queue.read().paused)return
+      try{
+        const {previous,...payload}=item
+        await auth.request('record',{...payload,scope:me.scope})
+      }catch(err){
+        state.problem=err.message
+        if(/授权|登录|切换|暂停|连不上|暂时不可用/.test(err.message))throw err
+        break
+      }
+      if(!valid())return
+      queue.drop(item.opId)
+    }
+  }
+  do{
+    const r=await auth.request('pull',{scope:me.scope,cursor:state.cursor})
+    if(!valid())return
+    for(const row of r.rows){
+      if(row.deleted)state.rows.delete(row.id)
+      else state.rows.set(row.id,row)
+    }
+    state.cursor=r.cursor
+    if(!r.more)break
+  }while(valid())
+}
+module.exports={view,summary,open,sync,day,time,dateTime,start,describe,DAY,prefix}

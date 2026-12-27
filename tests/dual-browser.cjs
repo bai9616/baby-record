@@ -1,0 +1,38 @@
+const {start}=require('../scripts/dual-local.cjs')
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+async function run(){
+ const server=await start()
+ let browser
+ try{
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+  const page=await browser.newPage({viewport:{width:1050,height:800}})
+  page.setDefaultTimeout(6000)
+  const errors=[]
+  page.on('pageerror',err=>errors.push(err.message))
+  await page.goto('http://127.0.0.1:'+server.address().port)
+  const click=(id,t)=>page.locator('#'+id).getByRole('button',{name:t,exact:true}).click()
+  const wait=(id,t)=>page.locator('#'+id).getByText(t,{exact:true}).waitFor()
+  await page.locator('#setup').click()
+  await click('A','记奶粉')
+  await wait('B','120 mL　尿布 0 次')
+  await click('B','混合尿布')
+  await wait('A','120 mL　尿布 1 次')
+  await click('A','开始睡眠')
+  await click('B','结束睡眠')
+  await page.locator('#A li').filter({hasText:'睡眠结束 · 妈妈'}).waitFor()
+  await page.locator('#A input').fill('110')
+  await click('A','按输入更正')
+  await wait('B','110 mL　尿布 1 次')
+  if(process.env.DUAL_PROOF)await page.screenshot({path:process.env.DUAL_PROOF,fullPage:true})
+  await page.locator('#A li').filter({hasText:'110 mL'}).getByText('撤销').click()
+  await wait('B','0 mL　尿布 1 次')
+  await page.reload()
+  await page.locator('#setup').click()
+  await wait('A','0 mL　尿布 1 次')
+  await wait('B','0 mL　尿布 1 次')
+  assert.deepEqual(errors,[])
+  console.log('Browser A/B OK: register, invite, approve, grant, 120, diaper, sleep, 110, undo and reload')
+ }finally{await browser?.close();server.closeAllConnections();server.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

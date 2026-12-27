@@ -24,9 +24,23 @@ function project(db,from,now){
 }
 function local(){
   const v=wx.getStorageSync(KEY)
-  return typeof v==='string'&&/^[0-9a-f]{32}$/.test(v)?v:''
+  if(typeof v!=='string'||!/^[0-9a-f]{32}$/.test(v))return ''
+  return wx.getStorageSync('tinyjar-retired-source-v1')===v?'':v
+}
+async function verifyRetired(auth){
+  const token=local()
+  if(!token)return
+  const result=await auth.request('verifyRetired',{token})
+  if(result.retired&&local()===token)wx.setStorageSync('tinyjar-retired-source-v1',token)
+}
+function legacyAllowed(){
+  const mode=require('./accountMode')
+  if(!mode.enabled)return true
+  if(!mode.dual)return false
+  return require('./localScope').key('baby-record-v1')==='baby-record-v1'
 }
 async function call(action,extra={}){
+  if(!legacyAllowed())throw Error('请切回原本机档案后再使用旧家庭')
   let result
   try {
     if(!initialized){wx.cloud.init({env:'tinyjar-d8gjp06be73af6f64',traceUser:false});initialized=true}
@@ -42,6 +56,7 @@ async function update(){
   const status=await call('status',token?{token}:{})
   if(!token||status.role!=='admin'||!Number.isInteger(status.version)||local()!==token)return status
   const {from,version,serverTime}=status
+  if(!legacyAllowed()||!wx.getStorageSync('baby-record-v1'))throw Error('原本机记录不可用，已暂停同步')
   const daily=project(require('./store').load(),from,serverTime)
   return call('sync',{token,version,from,daily})
 }
@@ -56,7 +71,8 @@ function refresh(){
 }
 function notify(){
   try{
+    if(!legacyAllowed())return
     if(local())refresh().catch(()=>wx.showToast?.({title:'家庭同步失败，本机已保留',icon:'none'}))
   }catch(_){}
 }
-module.exports={KEY,call,refresh,notify,project,local}
+module.exports={KEY,call,refresh,notify,project,local,verifyRetired}

@@ -1,6 +1,7 @@
 const family = require('../../utils/familySync')
 const store = require('../../utils/store')
-Page({
+const mode = require('../../utils/accountMode')
+Page(mode.enabled ? require('./accountPage') : {
   data: {name:'', baby:'', status:''},
   async onShow() {
     const request = this.request = {}

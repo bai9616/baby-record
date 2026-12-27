@@ -107,3 +107,29 @@
 .quickSortable{position:relative;flex:none;min-width:0}
 .quickGrip{display:inline-flex;align-items:center;justify-content:center;width:68rpx;height:76rpx;margin:-14rpx 0 -14rpx -18rpx;vertical-align:middle;color:#99766A;font-size:36rpx;font-weight:400}
 .quickStack .dragActive{z-index:3;box-shadow:0 10rpx 36rpx rgba(100,54,32,.22);outline:3rpx solid #FF9870}
+
+.coop,.members{font-size:30rpx;line-height:1.65;overflow-wrap:anywhere}
+.coop .links{display:flex;align-items:center;gap:12rpx;flex-wrap:wrap;margin:18rpx 0}
+.coop button,.members button{margin:12rpx 0;padding:12rpx 20rpx;border-radius:22rpx;background:#fff0df;color:#843c29;font-size:29rpx;line-height:1.6;width:auto}
+.coop .links button{flex:1 0 26%}
+.coop textarea,.members input{box-sizing:border-box;width:100%;padding:18rpx;background:#fff9f4;border-radius:16rpx;margin:14rpx 0}
+.coop textarea{height:184rpx}
+.members input{height:96rpx}
+.coop .warn{color:#a53121}
+.coop .entry,.members .person{border-top:1rpx solid #efd9c7;padding:24rpx 0}
+.coop .metric{font-size:34rpx;font-weight:600;margin-top:18rpx}
+.coop .formhead,.coop .amount,.coop .choices,.coop .subnav{display:flex;align-items:center;justify-content:space-between;gap:12rpx}
+.coop .formhead{font-weight:600}
+.coop .formhead picker,.coop .subnav{color:#95412d;font-weight:400;font-size:28rpx}
+.coop .choices{margin:24rpx 0 12rpx}
+.coop .choices button{flex:1;margin:0;padding:16rpx 4rpx;font-size:32rpx}
+.coop .amounts button{font-size:29rpx}
+.coop .choices .chosen,.coop button.mainAction{background:#a44230;color:#fff}
+.coop button.mainAction{padding:19rpx;margin:18rpx 0}
+.coop button.mainAction[disabled]{background:#efe5dc;color:#745c50}
+.coop .amount{background:#fff7ed;padding:16rpx 26rpx;border-radius:20rpx;margin:18rpx 0}
+.coop .amount input{flex:1;min-width:0;height:80rpx;font-size:40rpx;font-weight:600}
+.coop .subnav text{padding:18rpx 4rpx}
+.coop .subnav .on{font-weight:700;border-bottom:4rpx solid #a44230}
+.coop .entrybox button.mainAction{width:100%;box-sizing:border-box}
+.coop .formhead picker{min-height:72rpx;display:flex;align-items:center;flex-shrink:0}.coop .choices button{min-width:0;min-height:80rpx}.coop .amounts{flex-wrap:wrap}.coop .amounts button{flex:1 0 88rpx}

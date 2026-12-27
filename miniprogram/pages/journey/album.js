@@ -1,0 +1,298 @@
+// Family data adapter for the original journey page. Its renderer and form stay in journey.js.
+const auth=require('../../utils/session')
+const mode=require('../../utils/accountMode')
+const valid=(p,s)=>!!s&&p.albumState===s&&s.token===auth.token()
+const day=t=>new Date(t+28800000).toISOString().slice(0,10)
+const empty={growthList:[],growthDays:[],cards:[],selDetail:null,actions:[],growthSheet:null,jarPanel:'',hasDraft:false,
+  albumWrite:false,albumError:'',albumMore:false,albumOlder:false,albumRange:'',albumBusy:false,empty:false,selectedDay:'',openDays:{},family:false,
+  drafts:[],reports:[],pendingCleanups:[],feedback:false,birthday:false,birth:'',first:false,limit:30}
+function hide(p){
+  clearInterval(p.albumTimer)
+  p.albumState=null
+  if(p.data.album)p.setData({...empty,album:false,stop:-1,current:-1})
+}
+function database(p){
+  const records=[]
+  for(const post of p.albumState?.posts||[]){
+    if((post.stage??3)!==p.data.stop)continue
+    const d=post.day||day(post.at)
+    const ts=post.time?Date.parse(d+'T'+post.time+':00+08:00'):Date.parse(d+'T00:00:00+08:00')+(post.at+28800000)%86400000
+    const base={id:post.id,ts,own:post.own,name:post.name}
+    const note=post.kind!=='story'||!post.photo
+    if(note)records.push({...base,type:post.kind==='growth'?'growth':'note',text:post.text,
+      height:post.text.match(/([0-9.]+) cm/)?.[1]||'',weight:post.text.match(/([0-9.]+) kg/)?.[1]||''})
+    if(post.photo)records.push({...base,id:post.id+'-pic',type:'photo',photoPath:post.photo,photoDate:d,photoTime:post.time||'',
+      sourceId:post.id,parentId:note?post.id:'',story:note?'':post.text})
+  }
+  return {records,baby:{name:'',birth:''}}
+}
+async function refresh(p,page){
+  const s=p.albumState
+  if(!valid(p,s)||s.running)return
+  s.running=true
+  try{
+    const me=await auth.request('status')
+    if(!valid(p,s))return
+    if(!me.member||!me.baby||me.stopped)throw Error('请先加入已开启共享的家庭')
+    if(s.scope&&s.scope!==me.scope){
+      s.posts=[]
+      p.setData(empty)
+      page=undefined
+    }
+    s.scope=me.scope
+    const r=await auth.request('moments',page===undefined?{scope:s.scope}:{scope:s.scope,page})
+    if(!valid(p,s))return
+    s.posts=r.posts
+    s.page=r.page
+    s.requested=page
+    s.verified=Date.now()
+    p.setData({albumRange:me.startDay?me.startDay+' 至 '+(me.endDay||'不限'):'',albumWrite:r.write,
+      albumMore:r.page>0,albumOlder:page!==undefined,albumError:'',today:day(me.serverTime||Date.now())})
+    p.draw()
+  }catch(err){
+    if(valid(p,s)){
+      s.posts=[]
+      p.setData({...empty,albumError:err.message})
+    }
+  }finally{s.running=false}
+}
+function poll(p,s){
+  clearInterval(p.albumTimer)
+  p.albumTimer=setInterval(()=>{
+    if(!valid(p,s)||s.saving)return
+    if(Date.now()-s.verified>30000){s.posts=[];p.setData(empty)}
+    refresh(p,s.requested)
+  },12000)
+}
+function show(p){
+  if(!mode.enabled)return false
+  if(!auth.token()||!auth.selected()){
+    hide(p)
+    p.setData({canOpenAlbum:!!auth.token()})
+    return false
+  }
+  if(valid(p,p.albumState)){
+    poll(p,p.albumState)
+    refresh(p,p.albumState.requested)
+    return true
+  }
+  hide(p)
+  p.invalidateImport()
+  const s=p.albumState={token:auth.token(),posts:[]}
+  p.setData({...empty,album:true,albumLab:!!mode.gate,stop:3,current:3,scrollTo:'st3',today:day(Date.now()),canOpenAlbum:false})
+  refresh(p)
+  poll(p,s)
+  return true
+}
+async function change(p,cmd,args){
+  const s=p.albumState
+  if(!valid(p,s)||!p.data.albumWrite||s.saving)return
+  if(s.running)return wx.showToast({title:'正在同步，请稍后重试',icon:'none'})
+  s.saving=true
+  p.setData({albumBusy:true})
+  try{
+    await auth.request(cmd,{scope:s.scope,confirm:true,...args})
+    if(!valid(p,s))return
+    p.setData({growthSheet:null,jarPanel:'',albumError:''})
+    await refresh(p,cmd==='postMoment'?undefined:s.requested)
+  }catch(err){
+    if(valid(p,s)){
+      p.setData({albumError:err.message})
+      if(p.data.growthSheet)p.setData({growthSheet:{...p.data.growthSheet,error:err.message}})
+    }
+  }finally{s.saving=false;if(valid(p,s))p.setData({albumBusy:false})}
+}
+function save(p){
+  const x=p.data.growthSheet
+  if(!x||!p.data.albumWrite)return
+  let text=x.text.trim()
+  const fail=error=>p.setData({growthSheet:{...x,error}})
+  const photo=x.photos[0]?.path||''
+  if(x.kind==='growth'){
+    const h=String(x.height).trim(),w=String(x.weight).trim()
+    if(!h&&!w||[h,w].some(v=>v&&(!/^\d{1,3}(?:\.\d{1,2})?$/.test(v)||+v<=0)))return fail('请核对身高或体重')
+    text=[h&&h+' cm',w&&w+' kg'].filter(Boolean).join(' · ')
+  }
+  if(!text&&!photo||text.length>300)return fail('请填写 300 字以内的内容或选择照片')
+  if(x.editId)return change(p,'editMoment',{target:x.editId,version:x.version,page:x.page,text})
+  return change(p,'postMoment',{text,photo,day:x.date,stage:p.data.stop,kind:x.kind,opId:x.draftKey})
+}
+function edit(p,id){
+  const s=p.albumState
+  const post=s?.posts.find(x=>x.id===id)
+  if(!post?.own||!p.data.albumWrite)return
+  const kind=post.kind==='growth'?'growth':'diary'
+  p.setData({growthSheet:{kind,title:p.growthTitles[kind],editId:id,version:post.version,page:s.page,
+    date:post.day||day(post.at),text:post.text,height:post.text.match(/([0-9.]+) cm/)?.[1]||'',
+    weight:post.text.match(/([0-9.]+) kg/)?.[1]||'',photos:post.photo?[{path:post.photo}]:[]}})
+}
+function remove(p,target){
+  const s=p.albumState
+  const post=s?.posts.find(x=>x.id===target)
+  if(!valid(p,s)||!p.data.albumWrite||!post?.own)return
+  const page=s.page
+  wx.showModal({title:'删除这条时光？',content:'家人将无法继续查看，本机原图不受影响。',success:r=>{
+    if(r.confirm&&valid(p,s))change(p,'withdrawMoment',{target,page,version:post.version})
+  }})
+}
+// Only rendered pixels leave the device. Never upload a path, original file or EXIF.
+function timed(run,message){
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error(message)),12000)
+    const ok=v=>{clearTimeout(timer);resolve(v)}
+    const fail=()=>{clearTimeout(timer);reject(Error(message))}
+    try{run(ok,fail)}catch(_){fail()}
+  })
+}
+async function pixels(p,s,path){
+  const check=()=>{if(!valid(p,s))throw Error('家庭已切换，请重新选择')}
+  check()
+  const canvas=await timed((ok,no)=>wx.createSelectorQuery().in(p).select('#albumCanvas')
+    .fields({node:true}).exec(r=>r?.[0]?.node?ok(r[0].node):no()),'画布未就绪，请重试')
+  const decode=src=>timed((ok,no)=>{
+    const img=canvas.createImage()
+    img.onload=()=>img.width&&img.height?ok(img):no()
+    img.onerror=no
+    img.src=src
+  },'照片解码失败')
+  let img
+  try{img=await decode(path)}catch(_){
+    check()
+    const src=await timed((ok,no)=>wx.compressImage({src:path,quality:85,compressedWidth:1280,
+      success:r=>r.tempFilePath?ok(r.tempFilePath):no(),fail:no}),'手机转码失败，请改选同一张相册照片')
+    img=await decode(src)
+  }
+  // Only accept a JPEG rendered from pixels. Never send the picker or compressor output.
+  const jpeg=v=>typeof v==='string'&&v.startsWith('data:image/jpeg;base64,/9j/')
+  let encoded=false
+  for(const edge of [640,480,320,224]){
+    check()
+    const scale=Math.min(1,edge/Math.max(img.width,img.height))
+    canvas.width=Math.max(1,Math.round(img.width*scale))
+    canvas.height=Math.max(1,Math.round(img.height*scale))
+    try{canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)}
+    catch(_){throw Error('照片绘制失败，请重试')}
+    let direct=false
+    for(const q of [.8,.6,.4,.25]){
+      let photo
+      try{photo=canvas.toDataURL('image/jpeg',q)}catch(_){break}
+      if(!jpeg(photo))break
+      direct=encoded=true
+      if(photo.length<=96000)return photo
+    }
+    if(!direct&&wx.canvasToTempFilePath){
+      const output=await timed((ok,no)=>wx.canvasToTempFilePath({canvas,fileType:'jpg',quality:.65,
+        destWidth:canvas.width,destHeight:canvas.height,success:r=>ok(r.tempFilePath),fail:no},p),'画布导出失败，请重试')
+      check()
+      const data=await timed((ok,no)=>wx.getFileSystemManager().readFile({filePath:output,
+        encoding:'base64',success:r=>ok(r.data),fail:no}),'压缩图读取失败')
+      const photo='data:image/jpeg;base64,'+data
+      if(jpeg(photo)){encoded=true;if(photo.length<=96000)return photo}
+    }
+  }
+  throw Error(encoded?'压缩后图片仍过大':'手机无法导出 JPEG')
+}
+async function thumbnail(p,s,path){
+  const key=s.sheet
+  try{
+    const photo=await pixels(p,s,path)
+    if(valid(p,s)&&key===p.data.growthSheet?.draftKey)p.setData({growthSheet:{...p.data.growthSheet,photos:[{path:photo}]},albumError:''})
+  }catch(err){
+    if(valid(p,s)&&key===p.data.growthSheet?.draftKey)p.setData({growthSheet:{...p.data.growthSheet,error:err.message}})
+  }
+}
+function batch(p,source){
+  const s=p.albumState
+  if(!valid(p,s)||!p.data.albumWrite||p.busy||s.saving)return
+  p.setData({jarPanel:''})
+  const scope=s.scope,gen=p.importGen=(p.importGen||0)+1
+  const active=()=>valid(p,s)&&scope===s.scope&&p.importGen===gen&&p.data.albumWrite
+  const read=async files=>{
+    if(!active())return
+    const P=require('../../utils/photo'),drafts=[],seen=new Set()
+    let skipped=0
+    p.busy=true
+    wx.showLoading({title:'读取拍摄日期',mask:true})
+    try{
+      for(const f of files){
+        if(!active())return
+        try{
+          if(await P.checkFile(f)){skipped++;continue}
+          const item=await P.inspect({...f,tempFilePath:f.tempFilePath||f.path},p.data.today,source==='file'?'原文件':'相册')
+          if(item.hash&&seen.has(item.hash)){skipped++;continue}
+          if(item.hash)seen.add(item.hash)
+          drafts.push({path:item.path,date:item.date,time:item.time,ready:item.ready,label:item.label,
+            story:'',report:item.report||item.label,batchScope:scope,opId:Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)})
+        }catch(_){skipped++}
+      }
+      if(!active())return
+      p.updateDrafts(drafts,[])
+    }finally{wx.hideLoading();if(gen===p.importGen)p.busy=false}
+    if(!drafts.length)return wx.showToast({title:'未找到可导入的照片',icon:'none'})
+    wx.pageScrollTo({scrollTop:0,duration:0})
+    if(skipped)wx.showToast({title:'跳过重复或异常照片 '+skipped+' 张',icon:'none'})
+  }
+  p.albumPicking=true
+  const callbacks={success:r=>read(r.tempFiles),complete:()=>{p.albumPicking=false},
+    fail:e=>{if(active()&&!/cancel/i.test(e.errMsg||''))wx.showToast({title:'选取失败，请重试',icon:'none'})}}
+  if(source==='file')wx.chooseMessageFile({count:9,type:'file',...callbacks})
+  else if(wx.getDeviceInfo?.().platform==='ios'&&wx.chooseImage){
+    // Try the image-only original picker on iOS. Do not invent dates for stripped JPEGs.
+    wx.chooseImage({count:9,sourceType:['album'],sizeType:['original'],...callbacks,
+      success:r=>read((r.tempFiles?.length?r.tempFiles:r.tempFilePaths.map(path=>({path})))
+        .map(f=>({...f,tempFilePath:f.path||f.tempFilePath})))})
+  }
+  else wx.chooseMedia({count:9,mediaType:['image'],sourceType:['album','camera'],sizeType:['original'],...callbacks})
+}
+async function publishBatch(p){
+  const s=p.albumState
+  if(!valid(p,s)||!p.data.albumWrite||s.saving||p.busy)return
+  const scope=s.scope,gen=p.importGen
+  const active=()=>valid(p,s)&&s.scope===scope&&gen===p.importGen&&p.data.albumWrite
+  const list=p.data.drafts.filter(d=>d.ready&&d.batchScope===scope)
+    .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+  if(!list.length)return
+  const done=new Set()
+  p.busy=s.saving=true
+  wx.showLoading({title:'保存到时光',mask:true})
+  try{
+    for(const d of list){
+      if(!active())return
+      try{
+        let photo
+        try{photo=await pixels(p,s,d.path);d.processingError=''}
+        catch(err){d.processingError=err.message;throw err}
+        if(!active())return
+        await auth.request('postMoment',{scope,confirm:true,stage:p.data.stop,kind:'story',day:d.date,
+          time:d.time||'',photo,text:d.story||'',opId:d.opId})
+        done.add(d.opId)
+      }catch(err){d.label=err.message||'保存未确认，请重试'}
+    }
+    if(!active())return
+    const remain=p.data.drafts.filter(d=>!done.has(d.opId))
+    p.updateDrafts(remain,[])
+    if(done.size){
+      p.setData({selectedDay:''})
+      await refresh(p)
+    }
+    if(active())wx.showToast({title:'已发布 '+done.size+' 张'+(remain.length?'，另有 '+remain.length+' 张待处理':''),icon:'none'})
+  }finally{
+    s.saving=false
+    if(gen===p.importGen)p.busy=false
+    wx.hideLoading()
+  }
+}
+
+function pick(p){
+  const s=p.albumState
+  if(!valid(p,s)||!p.data.albumWrite||!p.data.growthSheet)return
+  s.sheet=p.data.growthSheet.draftKey
+  p.albumPicking=true
+  wx.chooseMedia({count:1,mediaType:['image'],sourceType:['album','camera'],
+    success:r=>thumbnail(p,s,r.tempFiles[0].tempFilePath),complete:()=>{p.albumPicking=false}})
+}
+function preview(p,id){
+  const photo=database(p).records.find(r=>r.type==='photo'&&r.id===id)?.photoPath
+  if(photo)wx.previewImage({urls:[photo],current:photo})
+}
+module.exports={batch,publishBatch,show,hide,refresh,database,save,edit,remove,pick,preview}

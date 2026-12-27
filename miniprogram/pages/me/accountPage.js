@@ -1,0 +1,176 @@
+const auth=require('../../utils/session')
+const local=require('../../utils/localScope')
+function resetViews(){
+  if(typeof wx.reLaunch==='function')wx.reLaunch({url:'/pages/me/me'})
+}
+const {call}=auth
+const empty = {details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
+module.exports = {
+  data:{...empty,accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
+  onShow(){
+    this.active=true
+    this.setData({invited:!!auth.invite})
+    this.session=auth.token()
+    if(!this.session){
+      const saved=auth.stored()
+      if(saved){this.session=saved.token;this.pendingClose=saved.closing}
+    }
+    if(this.session)this.run(this.pendingClose?'progress':'read')
+  },
+  onHide(){
+    this.active=false
+    this.quick=false
+    this.ticket=null
+    this.setData(empty)
+  },
+  onUnload(){this.onHide()},
+  async run(op,fields) {
+    if(!this.active || this.data.busy)return
+    const ticket=this.ticket={}
+    this.setData({busy:true,error:''})
+    try {
+      const r=await call(op,this.session||'',fields)
+      if(ticket!==this.ticket)return
+      if(r.unregistered){
+        this.setData({busy:false})
+        if(this.quick)return this.run('register',{confirm:true})
+        this.confirm('创建小陶罐账号','将生成独立编号和默认资料，不建家庭、不上传本机记录。','register')
+        return
+      }
+      if(r.closed){
+        this.session=null;auth.set(null)
+        auth.remember(null)
+        this.pendingClose=false
+        this.setData({...empty,error:'账号已注销，本机资料保留'})
+        return
+      }
+      if(op==='progress'){
+        this.pendingClose=false
+        auth.remember(this.session)
+        this.setData({checking:false,busy:false})
+        return this.run('read')
+      }
+      const restoring=!!r.session||!auth.token()
+      if(restoring){
+        this.session=r.session||this.session
+        auth.remember(this.session)
+        auth.set(this.session,r.profile.number)
+      }
+      if(auth.invite||(this.quick&&r.session&&typeof wx.navigateTo==='function')){
+        this.setData({busy:false,profile:r.profile})
+        return wx.navigateTo({url:'/pages/family/family'})
+      }
+      const bound=local.owner()
+      if(restoring&&bound&&typeof wx.reLaunch==='function')return resetViews()
+      this.setData({profile:r.profile,busy:false,editing:!!r.conflict,bound:!!bound,ownLocal:bound===r.profile.number,
+        error:r.conflict?'其他设备已更新资料。上方为最新资料，请核对输入后再保存。':''})
+    } catch(err) {
+      if(ticket!==this.ticket)return
+      if(err.message==='请重新登录'){
+        this.session=null;auth.set(null);this.pendingClose=false;this.setData(empty)
+        try{auth.remember(null);resetViews()}catch(_){this.setData({error:'请检查本机存储'})}
+      }
+      this.setData({busy:false,error:err.message,checking:!!this.pendingClose})
+    }
+  },
+  confirm(title,content,op){
+    const ticket=this.ticket={}
+    wx.showModal({title,content,success:r=>{
+      if(!r.confirm||this.ticket!==ticket)return
+      if(op==='close'){
+        try{auth.remember(this.session,true)}
+        catch(_){this.setData({error:'保存注销进度失败，未提交'});return}
+        this.pendingClose=true
+      }
+      this.run(op,{confirm:true,version:this.data.profile?.version||0})
+    }})
+  },
+  toggleDetails(){this.setData({details:!this.data.details})},
+  startLogin(){this.quick=true;return this.run('login',{confirm:true})},
+  login(){
+    this.confirm('微信登录','使用当前微信识别账号，首次使用需另行确认注册。昵称和头像保存到账号，家人默认不可见。取消可继续本机使用。','login')
+  },
+  edit(){
+    const {nickname,avatar}=this.data.profile
+    this.setData({editing:true,nickname,avatar,error:''})
+  },
+  input(e){this.setData({nickname:e.detail.value})},
+  choose(e){this.setData({avatar:e.currentTarget.dataset.avatar})},
+  cancel(){this.setData({editing:false,security:false,error:'',nickname:'',avatar:''})},
+  save(){
+    const {nickname,avatar,profile}=this.data
+    return this.run('edit',{nickname,avatar,version:profile.version})
+  },
+  security(){
+    const ledger=require('../../utils/sharedLedger')
+    const prefix=ledger.prefix(),pending=[]
+    try{
+      this.pendingItems=[]
+      for(const key of wx.getStorageInfoSync().keys.filter(k=>k.startsWith(prefix))){
+        const scope=key.slice(prefix.length)
+        for(const item of ledger.open(scope).read().items){
+          const text=item.kind==='add'?ledger.dateTime(item.row.ts)+' · '+ledger.describe(item.row):
+            '未确认的更正、接力或撤销操作'
+          pending.push({index:pending.length,text})
+          this.pendingItems.push({scope,id:item.opId})
+        }
+      }
+      this.setData({security:true,pending})
+    }catch(_){this.setData({error:'无法读取待传项，请先检查本机存储'})}
+  },
+  discardPending(e){
+    const item=this.pendingItems?.[e.currentTarget.dataset.index]
+    const session=auth.token()
+    if(!item||!session)return
+    wx.showModal({title:'放弃待传项？',content:'仅移除本机这次提交。不会撤销已同步的内容，未发送的输入无法找回。',success:r=>{
+      if(!r.confirm||!this.active||session!==auth.token())return
+      try{require('../../utils/sharedLedger').open(item.scope).drop(item.id);this.security()}
+      catch(_){this.setData({error:'操作未确认，请刷新待传清单'})}
+    }})
+  },
+  bindLocal(){
+    const token=auth.token()
+    const remove=this.data.ownLocal
+    let name
+    try{name=require('../../utils/store').load().baby.name||'未命名档案'}
+    catch(_){this.setData({error:'本机档案读取失败'});return}
+    wx.showModal({title:remove?'解除本机保护':'关联本机档案',content:name+(remove?
+      ' 将恢复为本机共用，其他使用此设备的人也可查看。不会上传或删除。':
+      ' 将仅由本账号打开。退出后锁定，离线冷启动需重新登录。家庭成员不会看到任何本机内容。'),success:r=>{
+        if(!r.confirm||!this.active||!token||token!==auth.token())return
+        try{if(remove)local.unbind();else local.bind();resetViews()}
+        catch(err){this.setData({error:err.message})}
+      }})
+  },
+  progress(){return this.run('progress')},
+  close(){
+    try {
+      const bound=local.owner()
+      if(bound===local.current())return this.setData({error:'请先导出本机资料并核对档案归属，解除本机保护后再注销。'})
+      const keys=wx.getStorageInfoSync().keys
+      if(keys.some(k=>k.startsWith('local:'+local.current()+':')&&k.endsWith('baby-record-v1'))){
+        this.setData({error:'当前账号仍有独立本机资料，请先导出并核对，暂不注销。'})
+        return
+      }
+      const prefix=require('../../utils/sharedLedger').prefix()
+      const count=keys.filter(k=>(!bound&&k.startsWith('tinyjar-pending-'))||
+        (k.startsWith(prefix)&&wx.getStorageSync(k)?.items?.length)).length
+      if(count||(!bound&&require('../../utils/familySync').local())){
+        this.setData({error:'本机有共享关联或待传项，请先核对，暂不能注销'})
+        return
+      }
+    } catch(_){this.setData({error:'无法核对待传记录，已停止注销'});return}
+    this.confirm('注销小陶罐账号','仅限无家庭账号。本机待传 0 项。删除昵称和头像，所有设备退出，原编号不再可用。本机记录保留，可先从完整备份导出。确定注销？','close')
+  },
+  logout(){
+    const session=this.session
+    try{auth.remember(null)}
+    catch(_){this.setData({error:'未能清除设备会话，退出未完成，请重试'});return}
+    this.ticket=null
+    this.session=null;auth.set(null)
+    this.pendingClose=false
+    this.setData(empty)
+    if(session)call('logout',session).catch(()=>{})
+    resetViews()
+  }
+}

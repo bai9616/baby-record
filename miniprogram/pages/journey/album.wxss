@@ -1,0 +1,11 @@
+.familyAlbum .albumRow{display:flex;align-items:center;justify-content:space-between;gap:16rpx}
+.familyAlbum button{width:auto;font-size:27rpx;line-height:2.4;margin:12rpx 0;border-radius:40rpx;background:#fff0df;color:#843c29;padding:0 28rpx}
+.familyAlbum button::after{border:0}
+.familyAlbum .sendMoment{background:#276956;color:white}
+.familyAlbum .sendMoment[disabled]{opacity:.45}
+.familyAlbum .albumImage{width:100%;border-radius:24rpx}
+.familyAlbum .thumb{width:148rpx;height:148rpx;border-radius:20rpx}
+.familyAlbum textarea{width:100%;min-height:120rpx;font-size:32rpx}
+.familyAlbum .storyText{white-space:pre-wrap;overflow-wrap:anywhere;margin:18rpx 0;font-size:32rpx}
+.albumLink{color:#276956;padding:16rpx 32rpx;font-size:29rpx;font-weight:600}
+.familyAlbum .hint{margin:22rpx 0;line-height:1.6}

@@ -1,8 +1,8 @@
-const key='tinyjar-quick-order-v1'
+const key=()=>require('./localScope').key('tinyjar-quick-order-v1')
 const defaults=['sleep','feed','diaper']
 function read(){
   try{
-    const list=wx.getStorageSync(key)
+    const list=wx.getStorageSync(key())
     if(Array.isArray(list)&&list.length===3&&defaults.every(k=>list.includes(k)))return list.slice()
   }catch(e){}
   return defaults.slice()
@@ -63,7 +63,7 @@ const methods={
     const d=this.dragQuick
     if(!d)return
     if(d.next&&d.next.join()!==this.quickList.join()){
-      try{wx.setStorageSync(key,d.next);this.quickList=d.next}
+      try{wx.setStorageSync(key(),d.next);this.quickList=d.next}
       catch(e){wx.showToast({title:'排序保存失败，已恢复',icon:'none'})}
     }
     this.cancelQuick()
@@ -74,4 +74,4 @@ const methods={
     this.setData({movingQuick:'',quickStyle:layout(this.quickList)})
   }
 }
-module.exports={methods,layout,defaults}
+module.exports={methods,layout,defaults,read}

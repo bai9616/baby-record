@@ -1,0 +1,131 @@
+<template name="viewDates">
+  <view class="note">可见日期 · 北京时间，包含首尾两天</view>
+  <view class="dateRange">
+    <picker mode="date" start="1900-01-01" end="2099-12-31" value="{{first}}" data-edit="{{editing}}" bindchange="setRange">{{first}} ﹀</picker>
+    <view>至</view>
+    <picker mode="date" start="{{first}}" end="2099-12-31" value="{{last||first}}" data-edit="{{editing}}" data-finish="{{true}}" bindchange="setRange">{{last||'以后不限'}} ﹀</picker>
+  </view>
+  <button wx:if="{{last}}" class="quiet" data-edit="{{editing}}" data-finish="{{true}}" bindtap="setRange">结束日期改为不限</button>
+</template>
+<view wx:if="{{membersMode}}" class="wrap members">
+  <view class="line"><view class="hero-big">{{preview?'家庭邀请':'宝宝与家庭'}}</view>
+    <button class="quiet" wx:if="{{!preview}}" bindtap="refresh" disabled="{{busy}}">↻ 刷新</button></view>
+  <view wx:if="{{!family&&busy}}" class="hint">正在核对家庭权限…</view>
+  <view wx:if="{{error}}" class="card">{{error}}<button wx:if="{{!family}}" bindtap="dismiss">返回家庭</button><button bindtap="login">返回我的</button></view>
+  <block wx:if="{{family}}">
+    <view wx:if="{{preview}}" class="card inviteWelcome">
+      <view class="seal">💌</view>
+      <view class="headline">一起照顾宝宝</view>
+      <view class="badge">{{icons[preview.preset||'viewer']}} {{preview.preset==='writer'?'查看和添加':'仅查看'}}</view>
+      <view class="note">照护记录与家庭时光 · {{preview.rangeLabel}}。家庭称呼会展示给家人，本机历史和照片不会上传。</view>
+      <input data-key="name" value="{{name}}" maxlength="12" bindinput="input" placeholder="填写家人熟悉的称呼"/>
+      <button class="primary" disabled="{{busy||!name}}" bindtap="act" data-cmd="join">同意并申请加入</button>
+      <button class="quiet" bindtap="dismiss">暂不加入</button>
+    </view>
+    <block wx:elif="{{family.role==='none'}}">
+      <view class="card">
+        <view class="headline">一起记录宝宝的日常</view>
+        <view class="note">宝宝昵称</view>
+        <input data-key="baby" value="{{baby}}" maxlength="12" bindinput="input" placeholder="家人看到的宝宝昵称"/>
+        <view class="note">你是宝宝的谁？</view>
+        <view class="chips">
+          <button wx:for="{{relations}}" wx:key="*this" class="{{name===item?'picked':''}}" bindtap="choose" data-key="name" data-value="{{item}}">{{item}}</button>
+          <button bindtap="toggle" data-key="custom">其他</button>
+        </view>
+        <input wx:if="{{custom}}" data-key="name" value="{{name}}" maxlength="12" bindinput="input" placeholder="填写你的称呼"/>
+        <button class="primary" disabled="{{busy||!baby||!name}}" bindtap="act" data-cmd="create">创建家庭并开启记录</button>
+        <view class="note">只共享今后的照护记录和主动发布的时光。</view>
+      </view>
+      <button class="quiet" bindtap="toggle" data-key="manual">已有邀请码？{{manual?'收起':'加入家庭 ›'}}</button>
+      <view wx:if="{{manual}}" class="card">
+        <input data-key="code" value="{{code}}" bindinput="input" placeholder="粘贴一次性邀请码"/>
+        <button class="primary" bindtap="act" data-cmd="join">查看邀请</button>
+      </view>
+      <button class="quiet" wx:if="{{family.baby}}" bindtap="act" data-cmd="unlink">解除账号昵称关联</button>
+    </block>
+    <view wx:elif="{{family.role==='legacy'}}" class="card">检测到旧家庭 · {{roles[family.legacyRole]}}。原资料保留，暂未迁移，请勿重复建家。
+      <navigator wx:if="{{family.epoch}}" url="/pages/history/history?epoch={{family.epoch}}">按旧授权回看历史 ›</navigator>
+      <block wx:if="{{family.legacyRole!=='pending'}}">
+        <view class="hint">旧共同记录涉及 {{family.days}} 天 · 最近一次个人投影 {{family.projected}} 笔。离线备份和照片仍在原设备。</view>
+        <view wx:if="{{family.blocked}}">请先回原版本处理未结束的睡眠和待批申请。</view>
+        <block wx:elif="{{family.legacyRole==='owner'}}">
+          <view>尚有 {{family.waiting}} 名成员需确认旧设备已处理完毕。</view>
+          <input data-key="baby" value="{{baby}}" bindinput="input" maxlength="12" placeholder="确认家人可见的宝宝昵称"/>
+          <button disabled="{{family.waiting||busy}}" bindtap="act" data-cmd="migrate">核对并切换到新版</button>
+        </block>
+        <button wx:else bindtap="act" data-cmd="consent">{{family.agreed?'已确认 · 重新核对':'核对旧设备并确认'}}</button>
+      </block>
+    </view>
+    <view wx:elif="{{family.role==='pending'}}" class="card"><view class="headline">⌛ 等待家人确认</view><view class="note">请和邀请人核对申请尾号 {{family.checkId}}。通过后自动打开已共享的记录。</view><button bindtap="act" data-cmd="leave">取消申请</button></view>
+    <view wx:elif="{{family.role==='offered'}}" class="card">申请已批准
+      <button bindtap="act" data-cmd="acceptRange">确认查看范围并加入</button>
+      <button bindtap="act" data-cmd="leave">拒绝加入</button>
+    </view>
+    <block wx:else>
+      <view class="card">
+        <view class="headline">{{family.baby||"我的家庭"}}</view><view class="badge">{{icons[family.role]}} {{family.name}} · {{roles[family.role]}}</view>
+        <navigator wx:if="{{family.archive}}" url="/pages/history/history?epoch={{family.archive}}&amp;cut={{family.cutDay}}">升级前历史 · 单独回看 ›</navigator>
+        <view wx:if="{{family.stopped}}">家庭共享已停止</view>
+        <button wx:elif="{{family.baby}}" class="primary" bindtap="open">{{family.write?'开始记录':'查看记录'}}</button>
+        <block wx:elif="{{family.owner}}">
+          <input data-key="baby" value="{{baby}}" maxlength="12" bindinput="input" placeholder="输入家人可见的宝宝昵称"/>
+          <button bindtap="act" data-cmd="share" class="primary">开启家庭记录</button>
+        </block>
+        <view wx:else>等待家庭所有者开启宝宝共享</view>
+        <block wx:if="{{family.transfer}}">
+          <button bindtap="act" data-cmd="accept">接受所有者转让</button>
+          <button bindtap="act" data-cmd="decline">拒绝转让</button>
+        </block>
+      </view>
+      <view class="card" wx:if="{{family.manager&&!family.stopped&&family.members.length>1}}">
+        <view class="headline">家庭成员 · {{family.members.length}}</view>
+        <view wx:for="{{family.members}}" wx:key="id" class="person">
+          <view class="line"><view>{{icons[item.proposed||item.role]}} {{item.name}} · {{roles[item.role]}}</view>
+            <button class="quiet" wx:if="{{item.id!==family.member&&item.role!=='owner'&&item.role!=='pending'&&(family.owner||item.role!=='admin')}}" bindtap="choose" data-key="expanded" data-value="{{expanded===item.id?'':item.id}}">{{expanded===item.id?'收起':'管理'}}</button>
+          </view>
+          <view wx:if="{{item.startDay}}" class="note">{{item.startDay}} 至 {{item.endDay||'以后不限'}}</view>
+          <view wx:if="{{item.checkId}}" class="note">请与本人核对申请尾号 {{item.checkId}}</view>
+          <block wx:if="{{(expanded===item.id||item.role==='pending')&&item.id!==family.member&&item.role!=='owner'&&(family.owner||item.role!=='admin')}}">
+            <button class="primary" wx:if="{{item.role==='pending'}}" bindtap="act" data-member="{{item.id}}" data-cmd="approve">批准加入 · {{roles[item.proposed||"viewer"]}}</button>
+            <block wx:elif="{{item.role!=='offered'}}">
+              <template is="viewDates" data="{{first:editStart,last:editEnd,editing:true}}"/>
+              <button wx:for="{{family.owner?['viewer','writer','admin']:['viewer','writer']}}" wx:for-item="access" wx:key="*this" data-cmd="role" data-member="{{item.id}}" data-role="{{access}}" bindtap="act">{{icons[access]}} {{access==='viewer'?'应用只读日期':'设为'+roles[access]}}</button>
+              <button wx:if="{{family.owner}}" bindtap="act" data-member="{{item.id}}" data-cmd="offer">发起转让</button>
+            </block>
+            <button bindtap="act" data-member="{{item.id}}" data-cmd="remove">{{item.role==='pending'?'拒绝':'移除'}}</button>
+          </block>
+        </view>
+      </view>
+      <view class="card" wx:if="{{family.manager&&family.baby&&!family.stopped}}">
+        <view class="line"><view class="headline">邀请家人</view><button wx:if="{{family.members.length>1}}" class="quiet" bindtap="toggle" data-key="showInvite">{{showInvite?'收起':'＋ 添加成员'}}</button></view>
+        <block wx:if="{{family.members.length===1||showInvite||invite}}">
+        <view class="note">家里怎么称呼对方？</view>
+        <view class="chips"><button wx:for="{{available}}" wx:key="*this" class="{{relation===item?'picked':''}}" bindtap="choose" data-key="relation" data-value="{{item}}">{{item}}</button></view>
+        <view class="note">照护记录与家庭时光</view>
+        <view class="choices">
+          <button wx:for="{{['viewer','writer']}}" wx:key="*this" class="{{preset===item?'picked':''}}" data-key="preset" data-value="{{item}}" bindtap="choose">
+            <view>{{icons[item]}} {{item==='viewer'?'仅查看':'查看和添加'}}</view>
+          </button>
+        </view>
+        <template wx:if="{{preset==='viewer'}}" is="viewDates" data="{{first:startDay,last:endDay,editing:false}}"/>
+        <view wx:else class="note">可查看全部家庭历史，也可以添加记录和时光。</view>
+        <button wx:if="{{!invite}}" disabled="{{busy}}" class="primary" bindtap="act" data-cmd="invite">生成邀请卡</button>
+        <block wx:else>
+          <button class="primary" open-type="share">发给微信好友</button>
+          <button class="quiet" data-key="manual" bindtap="toggle">15 分钟有效 · 查看备用码</button>
+          <text wx:if="{{manual}}" selectable="true">{{invite}}</text>
+        </block>
+        </block>
+      </view>
+      <button class="quiet" bindtap="toggle" data-key="manage">{{manage?'收起':'更多家庭设置'}}</button>
+      <block wx:if="{{manage}}">
+      <button wx:if="{{family.manager&&!family.stopped}}" bindtap="act" data-cmd="cancelInvite">作废上次邀请</button>
+      <block wx:if="{{family.owner}}">
+        <button bindtap="act" data-cmd="{{family.stopped?'resume':'stop'}}">{{family.stopped?'恢复':'停止'}}共享</button>
+        <button wx:if="{{family.stopped}}" bindtap="act" data-cmd="dissolve">解散家庭</button>
+      </block>
+      <button wx:else bindtap="act" data-cmd="leave">退出家庭</button>
+      </block>
+    </block>
+  </block>
+</view>

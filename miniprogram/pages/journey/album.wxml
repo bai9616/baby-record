@@ -1,0 +1,16 @@
+<view wx:if="{{album}}" class="familyAlbum">
+  <view class="hint" wx:if="{{albumRange}}">{{albumRange}}</view>
+  <view class="hint" wx:if="{{albumError}}">{{albumError}} <navigator url="/pages/family/family">查看家庭 ›</navigator></view>
+  <view class="card" wx:if="{{albumWrite&&albumCompose}}">
+    <textarea auto-height maxlength="300" disabled="{{albumBusy}}" value="{{albumText}}" placeholder="今天有什么想和家人分享？" bindinput="albumInput"/>
+    <image wx:if="{{albumPhoto}}" src="{{albumPhoto}}" mode="aspectFill" class="thumb"/>
+    <view class="albumRow">
+      <button wx:if="{{albumPhoto}}" disabled="{{albumBusy}}" bindtap="albumRemovePhoto">移除图片</button>
+      <button wx:else disabled="{{albumBusy}}" bindtap="albumPick">{{albumLab?'＋ 示例插画':'＋ 选一张照片'}}</button>
+      <button class="sendMoment" disabled="{{albumBusy||(!albumText&&!albumPhoto)}}" bindtap="albumPublish">{{albumBusy?'发布中…':'发布给家人'}}</button>
+    </view>
+    <view class="hint">发布后，现有和以后加入的家人都可按权限查看。</view>
+  </view>
+  <view wx:if="{{!albumPosts.length&&!albumError}}" class="hint">这里会显示家人主动分享的时光。</view>
+  <canvas type="2d" id="albumCanvas" style="position:fixed;left:-1200px;top:-1200px;width:2px;height:2px"/>
+</view>

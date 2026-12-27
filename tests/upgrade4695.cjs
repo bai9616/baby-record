@@ -9,7 +9,9 @@ const fsm={readFile({filePath,encoding,success}){success({data:files.get(filePat
 assert.equal(require(path.join(root,'project.config.json')).appid,require('../miniprogram/project.config.json').appid)
 global.wx={getStorageSync:k=>structuredClone(mem.get(k)),setStorageSync:(k,v)=>mem.set(k,structuredClone(v)),getFileSystemManager:()=>fsm,env:{USER_DATA_PATH:'/fiction'}}
 const old=require(path.join(root,'utils/store.js'))
-const reload=()=>{const p=require.resolve('../miniprogram/utils/store.js');delete require.cache[p];return require(p)}
+const target=process.env.TJ_DUAL_ROOT?path.join(process.env.TJ_DUAL_ROOT,'miniprogram'):path.join(__dirname,'../miniprogram')
+assert.equal(require(path.join(root,'project.config.json')).appid,require(path.join(target,'project.config.json')).appid)
+const reload=()=>{const p=require.resolve(path.join(target,'utils/store.js'));delete require.cache[p];return require(p)}
 const db=old.load()
 db.baby={...db.baby,name:'虚构样本',birth:'2026-10-12',extra:42}
 db.records=[{id:'sample',type:'feed',ts:1700000000000,ml:80,future:true}]
@@ -53,5 +55,5 @@ for(const bad of [{alien:true}, {schemaVersion:-1,records:[]},'']){
 }
 again.readPhotoBase64(photo).then(data=>{
  assert.equal(data,'data:image/jpeg;base64,'+bytes.toString('base64'))
- console.log('4695b57 fixture upgrade OK')
+ console.log('fixture upgrade OK',root,target)
 })

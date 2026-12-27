@@ -1,3 +1,6 @@
+const album=require('./album')
+const auth=require('../../utils/session')
+const accountMode=require('../../utils/accountMode')
 const S=require('../../utils/store')
 const R=require('../../utils/route')
 const P=require('../../utils/photo')
@@ -26,13 +29,27 @@ Page({
     this.setData({drafts:[],reports:[],readyCount:0,pendingCount:0,skipped:0})
     if(wx.hideLoading)wx.hideLoading()
   },
-  onUnload(){this.invalidateImport()},
+  onUnload(){album.hide(this);this.invalidateImport()},
+  onHide(){
+    if(this.albumPicking){clearInterval(this.albumTimer);this.setData({cards:[],growthDays:[],growthList:[],selDetail:null});return}
+    album.hide(this)
+  },
+  refreshFamily(){album.refresh(this)},
+  switchSource(){
+    if(this.data.growthSheet||this.data.drafts.length||this.data.reports.length)return tip('请先完成当前编辑')
+    auth.select(!this.data.album)
+    this.setData({jarPanel:''})
+    this.onShow()
+  },
   toggleJar(e){
     if(this.data.family)return
     const panel=e.currentTarget.dataset.panel
     this.setData({jarPanel:this.data.jarPanel===panel?'':panel})
   },
   onShow(){
+    if(accountMode.gate&&!auth.token())return wx.switchTab({url:'/pages/me/me'})
+    if(accountMode.gate)auth.select(true)
+    if(album.show(this))return
     if(this.data.jarPanel)this.setData({jarPanel:""})
     this.refreshCleanup()
     if(this.data.family&&(this.data.drafts.length||this.data.reports.length))this.invalidateImport()
@@ -52,7 +69,8 @@ Page({
   // R-045 成长记录：日记/身高体重/里程碑/独立体检，草稿单独保存，切换不丢。
   growthTitles:{diary:'成长日记',growth:'身高体重',milestone:'成长里程碑',exam:'体检记录'},
   persistDraft(sheet){
-    try{ if(sheet)wx.setStorageSync(DRAFT_KEY,sheet); else wx.removeStorageSync(DRAFT_KEY); }catch(e){}
+    if(this.data.album)return
+    try{ if(sheet)wx.setStorageSync(require("../../utils/localScope").key(DRAFT_KEY),sheet); else wx.removeStorageSync(require("../../utils/localScope").key(DRAFT_KEY)); }catch(e){}
     this.setData({hasDraft:!!sheet});
   },
   groupGrowthDays(rows){
@@ -78,11 +96,15 @@ Page({
     const day=this.data.selectedDay||S.todayStr();
     const sheet={kind,title:this.growthTitles[kind],date:day,text:'',height:'',weight:'',
       photos:[],removedIds:[],shared:false,error:'',editId:'',base:'',origTs:null,photoBase:{}};
+    if(this.data.album){
+      if(!this.data.albumWrite||!['diary','growth'].includes(kind))return
+      sheet.draftKey=Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)
+    }
     this.setData({growthSheet:sheet});this.persistDraft(sheet);
   },
   resumeDraft(){
     if(this.data.family)return; // 家人面不恢复本人成长草稿
-    let sheet=null; try{sheet=wx.getStorageSync(DRAFT_KEY)}catch(e){}
+    let sheet=null; try{sheet=wx.getStorageSync(require("../../utils/localScope").key(DRAFT_KEY))}catch(e){}
     if(sheet&&sheet.kind)this.setData({growthSheet:{...sheet,title:this.growthTitles[sheet.kind]||'成长记录'}});
     else this.setData({hasDraft:false});
   },
@@ -93,6 +115,7 @@ Page({
   growthShared(e){const sheet={...this.data.growthSheet,shared:!!e.detail.value};
     this.setData({growthSheet:sheet});this.persistDraft(sheet);},
   chooseGrowthPhotos(){
+    if(this.data.album)return album.pick(this)
     const sheet=this.data.growthSheet; if(!sheet||this.data.family)return;
     const remain=9-(sheet.photos||[]).length;
     if(remain<=0)return tip('最多选 9 张');
@@ -117,6 +140,7 @@ Page({
     this.setData({growthSheet:next});this.persistDraft(next);
   },
   editGrowth(e){
+    if(this.data.album)return album.edit(this,e.currentTarget.dataset.id)
     if(this.data.family)return;
     const db=S.load(),r=db.records.find(x=>x.id===e.currentTarget.dataset.id);
     if(!r)return tip('记录不存在');
@@ -135,6 +159,7 @@ Page({
     wx.pageScrollTo({scrollTop:0,duration:200});
   },
   async saveGrowth(){
+    if(this.data.album)return album.save(this)
     const sheet=this.data.growthSheet;
     if(!sheet||this.growthSaving||this.data.family)return;
     const now=Date.now();
@@ -208,6 +233,7 @@ Page({
     }finally{this.growthSaving=false;}
   },
   deleteGrowth(e){
+    if(this.data.album)return album.remove(this,e.currentTarget.dataset.id)
     if(this.data.family)return;
     const id=e.currentTarget.dataset.id;
     wx.showModal({title:'删除这条成长记录？',content:'关联照片副本一并删除，不删手机相册原件。',
@@ -228,12 +254,12 @@ Page({
       }});
   },
   draw(){
-    const db=S.load(),{stop,family,limit}=this.data
+    const db=this.data.album?album.database(this):S.load(),{stop,family,limit}=this.data
     const today=S.todayStr()
     // 复审整改 P1：家人面无选日详情（切换时已清理，这里再兜底），
     // 家人展示模型不带年龄/推导阶段/生日等未授权信息。
     const sel=family?'':(this.data.selectedDay||'')
-    const [from,to]=range(db,stop)
+    const [from,to]=this.data.album?[]:range(db,stop)
     // 复审整改 P1 分页：成长记录与卡片共用 limit 翻页（older 同步扩两处），
     // 不再固定 30 条漏显；选日视图成长记录全量显示当天，不被全部视图 limit 截断。
     // 成长列表只放日记/测量；体检与旧里程碑在里程碑处展示一次。家人严格 family===true，
@@ -246,7 +272,7 @@ Page({
     const growthPage=sel?growthAll:growthAll.slice(0,limit)
     const growthMore=!sel&&growthAll.length>limit
     const growthList=growthPage
-      .map(r=>({id:r.id,type:r.type,day:R.dayOf(r.ts),time:family?'':S.fmtTime(r.ts),
+      .map(r=>({id:r.id,own:!!r.own,type:r.type,day:R.dayOf(r.ts),time:family?'':S.fmtTime(r.ts),
         title:r.type==='growth'?('📏 '+S.recordTitle(r))
           :'📖 成长日记 · '+(r.text||'照片'),
         // 缩略图仅同日子照片；跨日照片只在拍摄日照片墙展示，归属不随翻页改变
@@ -256,11 +282,17 @@ Page({
     // R-045-T01 同日统一组装：照片按拍摄时间升序、日记/测量/体检/接种各一处、
     // 里程碑生成展示不写库、家人严格 family===true（逻辑在 photoTimeline 独立模块）。
     // 去重按实际展示集合：父日记不在当前成长列表页时子照片进照片墙，不漏显不重复。
-    const groups=T.dayGroups(db,{family,today,events:V.events(db),
+    const groups=T.dayGroups(db,{family,today,events:this.data.album?[]:V.events(db),
       shownParentIds:growthPage.map(r=>r.id),
       vaccineNames:Object.fromEntries(S.VACCINES.map(v=>[v[0],v[2]])),
       checkupNames:Object.fromEntries(S.CHECKUP_NODES.map(v=>[v[0],v[2]])),
       title:r=>S.recordTitle(r),fmtTime:ts=>S.fmtTime(ts)})
+    if(this.data.album){
+      const standalone=new Map(db.records.filter(r=>r.type==='photo'&&!r.parentId&&r.own).map(r=>[r.id,r.sourceId]))
+      for(const group of Object.values(groups))for(const pic of group.pics){
+        if(standalone.has(pic.id))pic.sourceId=standalone.get(pic.id)
+      }
+    }
     let dates=Object.keys(groups).filter(d=>!from||(d>=from&&d<=to))
     if(family)dates=Object.keys(groups)
     dates=T.orderDates(dates,today)
@@ -273,8 +305,8 @@ Page({
       const big=c.milestones.length>0||c.plans.length>0
       return {...c,big,open:!!(this.data.openDays||{})[d]}
     })
-    const actions=family?[]:(types[stop]||[]).map(k=>({k,title:titles[k]||S.TYPES[k].label}))
-    const pending=family?[]:M.todayTodos(db,S.todayStr()).filter(t=>!t.done)
+    const actions=family||this.data.album?[]:(types[stop]||[]).map(k=>({k,title:titles[k]||S.TYPES[k].label}))
+    const pending=family||this.data.album?[]:M.todayTodos(db,S.todayStr()).filter(t=>!t.done)
     const focus=pending.find(t=>t.vaccine) || pending[0]
     const selGroup=sel?groups[sel]:null
     const selDetail=sel?{date:sel,age:selGroup?selGroup.age:T.draftLabel(sel,db.baby.birth,db.due),
@@ -282,8 +314,13 @@ Page({
       milestones:selGroup?selGroup.milestones:[]}:null
     // R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（如未来阶段）禁用实际补录
     const hist=family?null:this.histRange(db,stop)
-    let hasDraft=false; try{hasDraft=!family&&!!wx.getStorageSync(DRAFT_KEY)}catch(e){}
-    this.setData({growthList,growthDays:this.groupGrowthDays(growthList),hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,
+    let hasDraft=false; try{hasDraft=!this.data.album&&!family&&!!wx.getStorageSync(require("../../utils/localScope").key(DRAFT_KEY))}catch(e){}
+    const growthDays=this.groupGrowthDays(growthList)
+    if(this.data.album)for(const group of growthDays){
+      const prev=this.data.growthDays?.find(g=>g.day===group.day)
+      if(prev)group.open=prev.open
+    }
+    this.setData({growthList,growthDays,hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,
       more:!sel&&(win.more||growthMore),birth:family?'':db.baby.birth,selectedDay:sel,
       empty:!sel&&!cards.length&&!growthList.length,stageName:family?'':(R.labels[stop]||''),selDetail,
       rangeFrom:hist?hist[0]:'',rangeTo:hist?hist[1]:today,canAdd:!!hist,
@@ -291,6 +328,7 @@ Page({
   },
   station(e){
     const stop=+e.currentTarget.dataset.i
+    if(this.data.album)return this.visit(stop)
     if(stop>=2&&!S.load().baby.birth){this.setData({pending:stop,birthday:true,picked:''});return}
     this.visit(stop)
   },
@@ -316,12 +354,12 @@ Page({
   },
   makeCurrent(){this.setCurrent(this.data.stop);tip('已设为当前阶段')},
   // R-029-01 历史范围：阶段起止与今天取交集，空区间返回 null（与记录表单共用 route 口径）
-  histRange(db,stop){return R.histRange(db,stop)},
+  histRange(db,stop){return this.data.album?['1900-01-01',this.data.today]:R.histRange(db,stop)},
   pickDay(e){
     // R-029 在所浏览阶段内选任意日期（含无记录日），看当天详情；R-029-01 选择时校验不跨阶段、不进未来
     const d=e.detail.value
     if(!d)return
-    const hist=this.histRange(S.load(),this.data.stop)
+    const hist=this.histRange(this.data.album?null:S.load(),this.data.stop)
     if(!hist||d<hist[0]||d>hist[1])return tip('只能选这个阶段内、今天以前的日期')
     this.setData({selectedDay:d});this.draw()
   },
@@ -376,8 +414,9 @@ Page({
       growthSheet:null,feedback:false,feedbackText:''});this.draw()
     wx.pageScrollTo({scrollTop:0,duration:0})
   },
-  older(){this.setData({limit:this.data.limit+30});this.draw()},
+  older(){if(this.data.album&&!this.data.more&&this.data.albumMore)return album.refresh(this,this.albumState.page-1);this.setData({limit:this.data.limit+30});this.draw()},
   preview(e){
+    if(this.data.album)return album.preview(this,e.currentTarget.dataset.id)
     // 第十一轮同类审计：家人预览大图按最新库复验，改私密后旧卡片不得再打开；
     // 预览列表也只含最新仍家人可见的照片。自己看时保持原行为。
     if(this.data.family){
@@ -398,11 +437,53 @@ Page({
     if(this.data.family){drafts=[];reports=[]} // D-45 预览隔离：私密草稿与诊断一律不进家人预览
     // R-045-T01 草稿按拍摄/指定日期预填阶段+已满月龄+出生天数供核对；
     // 无日期（元数据缺失/时区不明）不编造、不静默用导入日，仍待核对。
-    const db=S.load()
+    const db=this.data.album?{baby:{}}:S.load()
     drafts=drafts.map(d=>({...d,ageLabel:d.date?T.draftLabel(d.date,db.baby.birth,db.due):''}))
     const readyCount=drafts.filter(d=>d.ready||d.id).length
     this.setData({drafts,reports,readyCount,pendingCount:drafts.length-readyCount,
       skipped:reports.length,today:S.todayStr()})
+  },
+  shortcutTime(e){
+    const i=Number(e.currentTarget.dataset.i),row=this.data.drafts[i]
+    if(!this.data.albumLab||!this.data.albumWrite||this.busy||!row||row.date||this.data.family)return
+    const raw=String(e.detail.value||'').trim()
+    if(!raw)return
+    const parsed=/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(raw)&&P.stamp(raw,this.data.today)
+    if(!parsed)return tip('请粘贴单张照片的有效时间')
+    this.updateDrafts(this.data.drafts.map((d,j)=>j===i?{...d,date:parsed.date,time:parsed.time,
+      label:'快捷指令时间，请与照片核对',ready:false}:d))
+  },
+  fillOriginalTime(e){
+    const i=+e.currentTarget.dataset.i,d=this.data.drafts[i],s=this.albumState,gen=this.importGen
+    const active=()=>s&&this.albumState===s&&this.importGen===gen&&this.data.albumWrite&&!s.saving&&
+      !this.busy&&this.data.drafts[i]?.opId===d?.opId&&!this.data.drafts[i]?.date
+    if(!d||!active()||this.albumPicking)return
+    this.albumPicking=true
+    wx.chooseMessageFile({count:1,type:'file',complete:()=>{this.albumPicking=false},success:async r=>{
+      try{
+        const f=r.tempFiles[0]
+        if(!active())return
+        if(await P.checkFile(f))throw Error()
+        const info=await P.inspect({...f,tempFilePath:f.path||f.tempFilePath},this.data.today,'原文件')
+        if(!active())return
+        if(!info.ready)return tip('原文件也未读到可靠拍摄日期')
+        this.updateDrafts(this.data.drafts.map((x,j)=>j===i?{...x,date:info.date,time:info.time,
+          label:'来自所选原文件，请核对日期',ready:false,report:info.report}:x))
+      }catch(_){if(active())tip('请选同一张照片的原文件')}
+    }})
+  },
+  replacePixels(e){
+    const i=+e.currentTarget.dataset.i,d=this.data.drafts[i],s=this.albumState
+    if(this.busy||!this.data.albumWrite||!d?.processingError||!s||s.saving)return
+    this.albumPicking=true
+    wx.chooseMedia({count:1,mediaType:['image'],sourceType:['album'],sizeType:['compressed'],
+      complete:()=>{this.albumPicking=false},
+      success:r=>{
+        const path=r.tempFiles[0]?.tempFilePath
+        if(!path||this.albumState!==s||this.data.drafts[i]?.opId!==d.opId||this.busy)return
+        this.updateDrafts(this.data.drafts.map((x,j)=>j===i?{...x,path,ready:false,
+          processingError:'',label:'请核对替换照片和原日期',report:'已更换画面，日期沿用原文件，请核对后确认'}:x))
+      }})
   },
   diagnose(e){
     if(this.data.family)return // D-45 诊断含坐标等私密信息，预览中不可见不可复制
@@ -427,14 +508,16 @@ Page({
   chat(){this.pick('chat')},
   file(){this.pick('file')},
   pick(source){
+    if(this.data.album)return album.batch(this,source==='file'?'file':'album')
     if(this.data.jarPanel)this.setData({jarPanel:""})
     if(this.busy||this.data.family)return
     this.busy=true
     const gen=(this.importGen=(this.importGen||0)+1) // D-45 本次导入 token
-    const alive=()=>gen===this.importGen&&!this.data.family
+    const alive=()=>gen===this.importGen&&!this.data.family&&!this.data.album
     const callbacks={
       success:async res=>{
         if(!alive())return // 已切预览/取消/卸载/被新一批取代：迟到回调直接丢弃
+        let automatic=false
         const rejected={unsupported:0,unreadable:0,corrupt:0}
         wx.showLoading({title:'读取拍摄日期',mask:true})
         try{
@@ -453,6 +536,7 @@ Page({
             drafts.push(item)
           }
           if(!alive())return
+          automatic=drafts.length>1&&drafts.some(d=>d.auto&&d.ready)
           this.updateDrafts(drafts,reports)
           wx.pageScrollTo({scrollTop:0,duration:0})
         }catch(_){
@@ -466,6 +550,9 @@ Page({
         if(rejected.unsupported)reasons.push(rejected.unsupported+' 个文件未识别为支持的图片。支持 JPEG、PNG、HEIC、HEIF、WebP。')
         if(rejected.corrupt)reasons.push(rejected.corrupt+' 个文件图片已损坏或不完整，已跳过，请换原图重试。')
         if(rejected.unreadable)reasons.push(rejected.unreadable+' 个文件无法读取，请先在微信聊天里打开文件并下载完整后重试。')
+        if(automatic&&alive()){
+          try{await this.save()}catch(_){this.busy=false;wx.hideLoading();tip('未能确认保存结果，请核对后重试')}
+        }
         if(reasons.length)wx.showModal({title:'已跳过部分文件',content:reasons.join('\n'),showCancel:false})
 
       },fail:e=>{if(!alive())return;this.busy=false;if(!/cancel/.test(e.errMsg))tip('未能选择照片，请检查授权')}}
@@ -571,12 +658,13 @@ Page({
   },
   async save(){
     if(this.busy||this.data.family)return
+    if(this.data.album)return album.publishBatch(this)
     const selected=this.data.drafts.filter(d=>d.ready||d.id)
     if(!selected.length)return tip('请先选择或确认日期')
     const pending=this.data.drafts.filter(d=>!d.ready&&!d.id)
     this.busy=true
     const gen=(this.importGen=(this.importGen||0)+1) // D-45 保存同样受代次约束
-    const alive=()=>gen===this.importGen&&!this.data.family
+    const alive=()=>gen===this.importGen&&!this.data.family&&!this.data.album
     // R-010-D 照片处理是异步的：处理期间绝不持有旧库整表保存。先逐张处理图片、
     // 收集按记录 ID 的增量变更，全部处理完再重新读取最新库提交增量，
     // 保护期间并发新增/修改/删除的数据（旧版在此丢失并发新增的 90mL 喂奶）。
@@ -646,9 +734,9 @@ Page({
       }
     }
     wx.hideLoading();if(gen===this.importGen)this.busy=false
-    const remain=pending.concat(failed)
+    const remain=this.data.drafts.filter(d=>pending.includes(d)||failed.includes(d))
     const summary=T.importSummary(appliedDrafts)
-    this.updateDrafts(remain,[])
+    this.updateDrafts(remain,remain.length?this.data.reports:[])
     // R-045-T01 全部保存成功后回看最新拍摄日：跨阶段只切浏览站，不改当前阶段；
     // 仍有待核对/失败草稿时留在确认页重试，不跳转。
     if(saved&&!remain.length&&summary.latestDate){

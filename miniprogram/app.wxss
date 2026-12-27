@@ -77,3 +77,18 @@ page {
 .seg{flex-wrap:wrap}.seg-btn{min-width:150rpx}
 .check-row>text,.check-row>view{min-width:0}
 canvas{max-width:100%}
+
+.inviteWelcome{text-align:center;padding:46rpx 10rpx 16rpx}
+.inviteWelcome .seal{background:#fce7d5;width:128rpx;height:128rpx;border-radius:50%;margin:0 auto 32rpx;font-size:64rpx;line-height:128rpx}
+.inviteWelcome .headline,.members .headline{font-size:38rpx;font-weight:650;letter-spacing:1rpx}
+.inviteWelcome .note,.members .note{font-size:26rpx;line-height:1.65;color:#79635c;margin:20rpx 0}
+.members .badge{display:inline-block;background:#e6f3ed;color:#265e51;padding:8rpx 22rpx;border-radius:48rpx;margin:18rpx 0 8rpx;font-size:26rpx}
+.members .line,.members .choices,.members .chips{display:flex;align-items:center;gap:14rpx;justify-content:space-between}
+.members .chips{flex-wrap:wrap;justify-content:flex-start}
+.members .chips button,.members .choices button{margin:0;background:#faf5ef;border:2rpx solid transparent;color:#624b44;font-size:28rpx}
+.members .choices button{flex:1;padding:26rpx 4rpx}
+.members .chips .picked,.members .choices .picked{background:#e8f4ef;border-color:#42816e;color:#245a4c;font-weight:bold}
+.members .quiet{background:transparent;color:#82635b;font-size:26rpx}
+.members button::after,.inviteWelcome button::after{border:none}
+.members .primary,.inviteWelcome .primary{background:#276956;color:#fff;font-size:30rpx;line-height:92rpx;padding:0;border-radius:28rpx;margin-top:32rpx}
+.members .primary[disabled],.inviteWelcome .primary[disabled]{opacity:.6}

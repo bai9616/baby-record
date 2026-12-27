@@ -1,6 +1,7 @@
 <view class="wrap">
  <view class="card">
   <view class="card-title">家庭历史 · 北京时间</view>
+  <view wx:if="{{archive}}" class="hint">升级前的原始记录。旧快照无法确认逐笔作者，不并入新版统计。</view>
   <view class="nav"><text data-n="-1" bindtap="move">前一天</text><picker mode="date" end="{{end}}" value="{{date}}" bindchange="pick">{{date}} ﹀</picker><text wx:if="{{date!==end}}" data-n="1" bindtap="move">后一天</text></view>
   <view class="hint">{{busy?'加载中…':error}}</view>
   <button wx:if="{{error}}" bindtap="refresh">刷新</button>
