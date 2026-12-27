@@ -2,8 +2,26 @@ const S=require('../../utils/store'),B=require('../../utils/backup'),V=require('
 const scope=require('../../utils/localScope')
 const originalCloud=()=>scope.key(S.KEY)===S.KEY&&!!require('../../utils/familySync').local()
 const Zip=require('../../utils/portableZip')
-const api=(name,args)=>new Promise((resolve,reject)=>wx[name]({...args,success:resolve,fail:()=>reject(Error('已取消或微信未能完成操作'))}))
-const random=async length=>new Uint8Array((await api('getRandomValues',{length})).randomValues)
+function failure(name,e){
+  const reason=String(e?.errMsg||'')
+  const code=Number.isInteger(e?.errCode)?'（'+e.errCode+'）':''
+  if(name==='getRandomValues')return Error('生成加密材料失败，请升级微信后再试'+code)
+  const action=({shareFileMessage:'转发文件',chooseMessageFile:'选择备份',showModal:'显示确认框'})[name]||'微信操作'
+  if(/cancel/i.test(reason))return Error('已取消'+action)
+  if(/gesture|user tap/i.test(reason))return Error('微信要求手动点击，请再次点转发')
+  if(/size|too large|exceed/i.test(reason))return Error(action+'失败，文件大小超出微信限制'+code)
+  if(/permission|auth deny/i.test(reason))return Error(action+'失败，微信未授权'+code)
+  return Error(action+'失败，请重试'+code)
+}
+const api=(name,args)=>new Promise((resolve,reject)=>{
+  try{wx[name]({...args,success:resolve,fail:e=>reject(failure(name,e))})}
+  catch(e){reject(failure(name,e))}
+})
+async function random(length){
+  const bytes=new Uint8Array((await api('getRandomValues',{length})).randomValues)
+  if(bytes.length!==length)throw Error('加密材料长度异常，已停止备份')
+  return bytes
+}
 Page({
  data:{pw:'',repeat:'',pwHint:'',busy:false,msg:'',preview:null},
  onShow(){
@@ -24,7 +42,44 @@ Page({
    try{return await api(name,args)}finally{if(this.native===ticket)this.native=null}
  },
  onUnload(){this.reset()},
- reset(){this.native=null;this.setData({archived:[]});this.visible=false;this.job=null;this.pending=null;this.setData({pw:'',repeat:'',pwHint:'',preview:null,busy:false})},
+ waitForTap(filePath,fileName,label,alive){
+   return new Promise((resolve,reject)=>{
+     this.outgoing={filePath,fileName,alive,resolve,reject}
+     this.setData({pw:'',repeat:'',pwHint:'',shareLabel:label,sending:false,msg:'已生成并校验，尚未转发。请点上方按钮发送给文件传输助手。'})
+   })
+ },
+ async shareVolume(){
+   const item=this.outgoing
+   if(!item||item.sending)return
+   if(!item.alive()){this.cancelExport();return}
+   item.sending=true
+   try{
+     // Invoke synchronously from bindtap, before any await or setData.
+     const result=this.external('shareFileMessage',{filePath:item.filePath,fileName:item.fileName})
+     this.setData({sending:true,msg:'等待微信确认转发…'})
+     await result
+     if(this.outgoing!==item)return
+     this.outgoing=null
+     this.setData({shareLabel:'',sending:false,msg:'转发完成，正在核对备份…'})
+     item.resolve()
+   }catch(e){
+     if(this.outgoing!==item)return
+     item.sending=false
+     this.setData({sending:false,msg:e.message+'。本卷仍在，点转发即可重试。'})
+   }
+ },
+ cancelExport(){
+   const item=this.outgoing
+   if(!item||item.sending)return
+   this.outgoing=null
+   this.setData({shareLabel:'',sending:false})
+   item.reject(Error('已停止导出，原资料未动。未集齐的分卷不可恢复。'))
+ },
+ reset(){
+   if(this.outgoing)this.outgoing.reject(Error('已离开备份页'))
+   this.outgoing=null
+   this.setData({shareLabel:'',sending:false})
+   this.native=null;this.setData({archived:[]});this.visible=false;this.job=null;this.pending=null;this.setData({pw:'',repeat:'',pwHint:'',preview:null,busy:false})},
  input(e){
    const key=e.currentTarget.dataset.k,value=e.detail.value
    if(this.job||!this.visible||!['pw','repeat'].includes(key)||typeof value!=='string'||this.data[key]===value)return
@@ -59,12 +114,15 @@ Page({
      if(typeof wx.shareFileMessage!=='function')throw Error('当前微信不支持文件转发，请升级微信')
      if(!pw||pw.trim().length<10||pw!==repeat)throw Error(this.data.pwHint||'请填写两次相同密码')
      const db=S.load(),base=V.fingerprint(db)
+     this.setData({msg:'正在收集记录和照片…'})
      const {payload}=await B.buildFullBackup(db,S.readPhotoBase64)
      payload.meta.family=originalCloud()?await V.familyArchive(alive):null
      payload.meta.created=Date.now()
      const id=Array.from(await random(16),b=>b.toString(16).padStart(2,'0')).join('')
      const set=V.volumes(payload,id)
      for(let i=0;i<set.count;i++){
+     if(!alive())return
+     this.setData({msg:'正在加密第 '+(i+1)+' / '+set.count+' 卷…'})
      const buffer=Zip.pack(await V.encrypt(set.part(i),pw,random))
      if(buffer.byteLength>V.MAX)throw Error('单卷过大，请保留本机资料')
      if(!alive())return
@@ -75,8 +133,9 @@ Page({
        const check=new Uint8Array(fs.readFileSync(filePath)),bytes=new Uint8Array(buffer)
        if(check.length!==bytes.length||!check.every((b,i)=>b===bytes[i]))throw Error('文件写入校验失败')
        V.guard(base)
-       this.setData({msg:'第 '+(i+1)+' / '+set.count+' 卷，请逐卷发送到文件传输助手并另存。'})
-       await this.external('shareFileMessage',{filePath,fileName})
+       await this.waitForTap(filePath,fileName,'转发第 '+(i+1)+' / '+set.count+' 卷',alive)
+       if(!alive())return
+       V.guard(base)
      }finally{try{fs.unlinkSync(filePath)}catch(_){}}
      }
      if(alive()){
