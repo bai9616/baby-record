@@ -3,7 +3,7 @@ const Zip=require('../../utils/portableZip')
 const api=(name,args)=>new Promise((resolve,reject)=>wx[name]({...args,success:resolve,fail:()=>reject(Error('已取消或微信未能完成操作'))}))
 const random=async length=>new Uint8Array((await api('getRandomValues',{length})).randomValues)
 Page({
- data:{pw:'',repeat:'',busy:false,msg:'',preview:null},
+ data:{pw:'',repeat:'',pwHint:'',busy:false,msg:'',preview:null},
  onShow(){
    this.visible=true
    try{
@@ -14,7 +14,7 @@ Page({
    }catch(_){this.setData({archived:[]})}
  },
  onHide(){
-   if(this.native&&this.job){this.setData({pw:'',repeat:''});return}
+   if(this.native&&this.job){this.setData({pw:'',repeat:'',pwHint:''});return}
    this.reset()
  },
  async external(name,args){
@@ -22,8 +22,27 @@ Page({
    try{return await api(name,args)}finally{if(this.native===ticket)this.native=null}
  },
  onUnload(){this.reset()},
- reset(){this.native=null;this.setData({archived:[]});this.visible=false;this.job=null;this.pending=null;this.setData({pw:'',repeat:'',preview:null,busy:false})},
- input(e){this.pending=null;this.setData({[e.currentTarget.dataset.k]:e.detail.value,preview:null})},
+ reset(){this.native=null;this.setData({archived:[]});this.visible=false;this.job=null;this.pending=null;this.setData({pw:'',repeat:'',pwHint:'',preview:null,busy:false})},
+ input(e){
+   const key=e.currentTarget.dataset.k,value=e.detail.value
+   if(this.job||!this.visible||!['pw','repeat'].includes(key)||typeof value!=='string'||this.data[key]===value)return
+   this.setPasswords({...this.data,[key]:value})
+ },
+ setPasswords({pw,repeat}){
+   this.pending=null
+   const pwHint=!pw?'请输入备份密码':pw.trim().length<10?'密码至少需要 10 个字符':
+     !repeat?'已输入密码。导出请再输入一次':pw===repeat?'两次密码一致':'两次密码不一致，请核对'
+   this.setData({pw,repeat,pwHint,preview:null,msg:''})
+ },
+ submitBackup(e){
+   if(this.job||!this.visible)return
+   const values=e.detail.value
+   if(typeof values?.pw!=='string'||typeof values?.repeat!=='string'){
+     this.setData({msg:'未读取到密码，请重新输入'});return
+   }
+   this.setPasswords(values)
+   return this.exportFile()
+ },
  async run(task){
    if(this.job)return
    const job=this.job={},alive=()=>this.visible&&this.job===job
@@ -36,7 +55,7 @@ Page({
      this.pending=null
      const {pw,repeat}=this.data
      if(typeof wx.shareFileMessage!=='function')throw Error('当前微信不支持文件转发，请升级微信')
-     if(!pw||pw!==repeat)throw Error('请填写两次相同密码')
+     if(!pw||pw.trim().length<10||pw!==repeat)throw Error(this.data.pwHint||'请填写两次相同密码')
      const db=S.load(),base=V.fingerprint(db)
      const {payload}=await B.buildFullBackup(db,S.readPhotoBase64)
      payload.meta.family=await V.familyArchive(alive)
@@ -60,13 +79,14 @@ Page({
      }
      if(alive()){
        if(payload.meta.family&&V.fingerprint(await V.familyArchive(alive))!==V.fingerprint(payload.meta.family))throw Error('家庭资料已变化，请重新导出')
-       V.guard(base);this.setData({pw:'',repeat:'',msg:'已转发 '+set.count+' 卷，尚未验证。请从微信将每卷存入手机「文件」，再从手机发回文件传输助手选回验证。'})}
+       V.guard(base);this.setData({pw:'',repeat:'',pwHint:'',msg:'已转发 '+set.count+' 卷，尚未验证。请从微信将每卷存入手机「文件」，再从手机发回文件传输助手选回验证。'})}
    })
  },
  pick(){
    return this.run(async alive=>{
      this.pending=null
      const pw=this.data.pw
+     if(!pw)throw Error('请先在第一个框输入导出时的密码')
      const db=S.load(),base=V.fingerprint(db),take=V.collect()
      let p=null
      while(!p){
@@ -99,7 +119,7 @@ Page({
      const safe=sameLocal||!wx.getStorageInfoSync().keys.includes(S.KEY)
      const info=B.inspectBackup(p.db)
      this.pending=!identical&&safe?{p,base,sameLocal}:null
-     this.setData({pw:'',repeat:'',msg:identical?'已验证，和当前资料完全一致，无需恢复。':safe?'试恢复通过，确认后才会替换本机资料。':'备份可读取，但与本机资料不同。已阻止覆盖，请保留两份资料。',preview:{team:p.meta.family?.rows?.length||0,...V.diff(db,p.db),...info,created:new Date(p.meta.created).toLocaleString(),ready:!!this.pending}})
+     this.setData({pw:'',repeat:'',pwHint:'',msg:identical?'已验证，和当前资料完全一致，无需恢复。':safe?'试恢复通过，确认后才会替换本机资料。':'备份可读取，但与本机资料不同。已阻止覆盖，请保留两份资料。',preview:{team:p.meta.family?.rows?.length||0,...V.diff(db,p.db),...info,created:new Date(p.meta.created).toLocaleString(),ready:!!this.pending}})
    })
  },
  restore(){

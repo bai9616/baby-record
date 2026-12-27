@@ -2,14 +2,20 @@
  <view class="card">
   <view class="card-title">备份到手机 · 1.0.5</view>
   <view class="hint">管理员原设备开启共享时会额外导出云端共同记录，恢复为离线档案，不恢复权限。含档案、记录、照片、疫苗、睡眠和设置。仅限本人保管，密码丢失无法找回。大文件自动分卷，必须保存全部分卷。</view>
-  <input class="field" password disabled="{{busy}}" placeholder="备份密码（至少 10 个字符）" data-k="pw" value="{{pw}}" bindinput="input" maxlength="128"/>
-  <input class="field" password disabled="{{busy}}" placeholder="导出时再次输入，恢复时留空" data-k="repeat" value="{{repeat}}" bindinput="input" maxlength="128"/>
-  <button disabled="{{busy}}" class="orange" bindtap="exportFile">生成加密 ZIP 并转发</button>
+  <form bindsubmit="submitBackup">
+    <view class="pwTitle">备份密码 <text>至少 10 个字符</text></view>
+    <view class="pwBox"><input class="pwInput" name="pw" type="text" password="{{true}}" disabled="{{busy}}" placeholder="输入备份密码" placeholder-style="color:#886E62" data-k="pw" value="{{pw}}" bindinput="input" bindblur="input" maxlength="128" cursor-spacing="30"/></view>
+    <view class="pwTitle">再次输入密码 <text>选回验证时留空</text></view>
+    <view class="pwBox"><input class="pwInput" name="repeat" type="text" password="{{true}}" disabled="{{busy}}" placeholder="再输入一遍相同的密码" placeholder-style="color:#886E62" data-k="repeat" value="{{repeat}}" bindinput="input" bindblur="input" maxlength="128" cursor-spacing="30"/></view>
+    <view class="pwStatus" wx:if="{{pwHint}}">{{pwHint}}</view>
+    <button class="vaultAction export" disabled="{{busy}}" form-type="submit">{{busy?'处理中…':'生成加密 ZIP 并转发'}}</button>
+  </form>
+  <view class="pwStatus" wx:if="{{msg}}">{{msg}}</view>
   <view class="hint">① 发送给自己的文件传输助手。仅转发不算独立保存。</view>
   <view class="hint">② iPhone 打开文件，点右上角「…」或分享，选择「用其他应用打开」→「存储到文件」→「我的 iPhone」。安卓请另存到手机文件夹。每卷都要保存，无需解压。</view>
   <view class="hint">③ 从手机的文件管理器把 ZIP 发回文件传输助手，输入原密码，选回全部分卷验证。验证不改资料。恢复前请停止家庭共享。</view>
-  <button disabled="{{busy}}" bindtap="pick">选回 ZIP 或旧版 .tjar 验证</button>
-  <view class="hint">{{msg}}</view>
+  <button class="vaultAction" disabled="{{busy}}" bindtap="pick">选回备份验证</button>
+  <view class="hint">支持 ZIP 和旧版 .tjar 文件</view>
  </view>
  <view wx:if="{{preview}}" class="card">
   <view class="card-title">{{preview.created}}</view>

@@ -104,3 +104,5 @@ input{box-sizing:border-box;width:100%}
 .page .daybar{margin:14rpx 0}
 
 .dayHead{padding:24rpx 0;color:#A44230;font-weight:600;font-size:28rpx}.dayHead .sub{font-weight:400}
+
+input { height: 92rpx; min-height: 44px; padding: 0 16rpx; line-height: normal; }

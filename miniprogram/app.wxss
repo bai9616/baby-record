@@ -77,3 +77,6 @@ page {
 .seg{flex-wrap:wrap}.seg-btn{min-width:150rpx}
 .check-row>text,.check-row>view{min-width:0}
 canvas{max-width:100%}
+
+/* Reserve the full line box for native iOS input text. */
+input.field { height: 92rpx; min-height: 44px; padding: 0 22rpx; line-height: normal; }
