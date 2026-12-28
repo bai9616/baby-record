@@ -1,0 +1,28 @@
+name: 开发经验检查
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  lessons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 核对经验条目与复盘说明
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          node scripts/lessons.cjs check
+          if git diff --quiet "$BASE...$HEAD_SHA" -- miniprogram cloudfunctions web; then exit 0; fi
+          section() {
+            git show "$1:AGENTS.md" | sed -n '/<!-- lessons:start -->/,/<!-- lessons:end -->/p'
+          }
+          ancestor=$(git merge-base "$BASE" "$HEAD_SHA")
+          if [ -n "$(section "$HEAD_SHA")" ] && [ "$(section "$ancestor")" != "$(section "$HEAD_SHA")" ]; then exit 0; fi
+          if grep -Eq '无新增经验[：: ，,]+[^[:space:]]+' <<< "$BODY"; then exit 0; fi
+          echo '请更新 AGENTS.md 经验区，或在 PR 正文写“无新增经验”并说明原因。'
+          exit 1
