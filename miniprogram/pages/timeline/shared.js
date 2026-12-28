@@ -12,18 +12,22 @@ function clock(p){
   return s?.serverTime?s.serverTime+Math.max(0,Date.now()-s.verified):Date.now()
 }
 function hide(p){
+  p.careRows=[]
+  p.careById=null
   p.setup=null
   p.personalPresets=null
+  p.customPresets=null
   if(!p.ledger&&!p.data.sharedMode)return
   clearInterval(p.poll)
   p.ledger=null
-  p.setData({...blank,...(p.localQuick||{})})
+  p.setData({...blank,...(p.localQuick||{}),panel:"",extras:false,groups:[],todos:[],week:null,sleepTrend:[],sleepDN:null,late:null,batch:null,detail:null,milkReview:null,presetText:""})
   p.localQuick=null
 }
 function personal(p,remote,excluded){
   if(mode.gate)return []
   try{
     const db=require('../../utils/store').load()
+    p.customPresets=Array.isArray(db.feedPresets)&&db.feedPresets.length?require("../../utils/insights").feedPresets(db):null
     p.personalPresets=require('../../utils/insights').feedPresets(db)
     p.setData({historyError:''})
     return require('./history')(db,remote,excluded)
@@ -36,12 +40,15 @@ function offline(p,date){
   const rows=personal(p,[])
   if(!rows.length)return
   const today=L.day(Date.now())
+  p.careRows=rows
+  p.careById=new Map(rows.map(r=>[r.id,r]))
   const house={write:false,offline:true}
   const sharedView=L.view(rows,date||today,house)
+  const groups=groupRows(rows,house)
   const d=sharedView.today
   const last=rows.filter(x=>['milk','breast'].includes(x.type)&&x.ts<=Date.now()).sort((a,b)=>b.ts-a.ts)[0]
-  p.setData({house,sharedDay:date||today,sharedToday:today,selectedDay:date||today,isToday:!date||date===today,
-    sharedView,lastFeed:last?L.dateTime(last.ts)+' · '+L.describe(last):'暂无',summary:{feedMl:d.milk,feedCount:d.feeds,diaperTotal:d.diapers,missingMl:d.unknown},
+  p.setData({house,groups,sharedDay:date||today,sharedToday:today,selectedDay:date||today,isToday:!date||date===today,
+    sharedView,lastFeed:last?L.dateTime(last.ts)+' · '+L.describe(last):'暂无',summary:{recordCount:sharedView.details.length,feedMl:d.milk,feedCount:d.feeds,diaperTotal:d.diapers,missingMl:d.unknown},
     sleepToday:d.sleep+'分钟',daySleep:d.sleep+'分钟'})
 }
 function lock(p,message){
@@ -71,11 +78,14 @@ function render(p){
   const past=s.history?.records||[]
   const archived=require('./history')({records:past},[]).map(r=>({...r,local:false,archived:true,name:'家庭历史'}))
   const rows=remote.concat(archived,personal(p,remote,new Set(past.map(r=>r.source))))
+  p.careRows=rows
+  p.careById=new Map(rows.map(r=>[r.id,r]))
   const mine=rows.filter(x=>x.type==='milk'&&x.value&&!x.review&&!x.deleted&&
     (x.local||x.author===s.me.member||x.archived&&s.me.past?.author)).sort((a,b)=>b.ts-a.ts)
   const recent=mine[0]?.value||0
-  const presets=[...new Set([recent,...(p.personalPresets||[]),60,90,120,150,180].filter(Boolean))].slice(0,5)
+  const presets=p.customPresets||[...new Set([recent,...(p.personalPresets||[]),60,90,120,150,180].filter(Boolean))].slice(0,5)
   const sharedView=L.view(rows,p.data.sharedDay,s.me)
+  const groups=groupRows(rows,s.me)
   const minutes=n=>Math.floor(n/60)+'小时'+n%60+'分'
   const last=rows.filter(x=>!x.deleted&&!x.review&&['milk','breast'].includes(x.type)&&x.ts<=clock(p)).sort((a,b)=>b.ts-a.ts)[0]
   const timer=sharedView.timer
@@ -84,10 +94,18 @@ function render(p){
     feedPresets:presets,lastFeedMl:mine[0]?.value||0,daySleep:dur,sleepToday:dur,sleeping:!!timer,
     sleepingDur:timer?minutes(Math.max(0,Math.floor((clock(p)-timer.ts)/60000))):'',
     lastFeed:last?L.dateTime(last.ts)+' · '+L.describe(last):'暂无',
-    summary:{feedMl:sharedView.today.milk,feedCount:sharedView.today.feeds,diaperTotal:sharedView.today.diapers,missingMl:sharedView.today.unknown},
+    groups,summary:{recordCount:sharedView.details.filter(r=>!r.review).length,feedMl:sharedView.today.milk,feedCount:sharedView.today.feeds,diaperTotal:sharedView.today.diapers,missingMl:sharedView.today.unknown},
     pendingCount:(s.me.members||[]).filter(x=>x.role==='pending').length,house:s.me,sharedFrom:L.dateTime(s.me.from),sharedPaused:q.paused?L.dateTime(q.paused):'',
     sharedPresets:presets,sharedLast:mine[0]?.value||0,
     sharedQueue,sharedView})
+  if(s.saved){
+    const r=s.rows.get(s.saved.id)
+    if(r&&r.version===s.saved.version)p.setData({undo:{kind:'family',id:r.id,version:r.version,label:L.describe(r)}})
+    s.saved=null
+  }
+  if(p.data.undo?.kind==='family'&&p.data.undo.version!==s.rows.get(p.data.undo.id)?.version)p.setData({undo:null})
+  p.refreshCareSummary?.()
+  if(p.data.detail)p.refreshDetail()
 }
 async function refresh(p){
   const s=p.ledger
@@ -125,9 +143,11 @@ async function refresh(p){
 function show(p){
   if(!mode.enabled)return false
   p.setData({accountFeature:true})
-  if(!auth.selected()||!auth.token())return false
+  if(!auth.selected()||!auth.token()){hide(p);return false}
   p.clearSleepTimer?.()
   hide(p)
+  p.setData({late:null,detail:null,batch:null,panel:"",extras:false})
+  p.loadQuickOrder?.()
   p.localQuick={}
   for(const k of Object.keys(quickBlank))p.localQuick[k]=p.data[k]??quickBlank[k]
   const s=p.ledger={started:Date.now(),rows:new Map(),cursor:0,token:auth.token()}
@@ -136,20 +156,25 @@ function show(p){
   p.setData({...blank,...quickBlank,quickStyle:order.layout(order.read()),sharedOrder,familyLoading:true,sharedMode:true,selectedDay:L.day(Date.now()),sharedDay:L.day(Date.now()),sharedToday:L.day(Date.now())})
   refresh(p)
   p.poll=setInterval(()=>{
-    if(!valid(p,s)||Date.now()-(s.verified||s.started)>60000)return lock(p,'请重新核对家庭授权')
+    if(!valid(p,s))return
+    if(Date.now()-(s.verified||s.started)>60000)return lock(p,'请重新核对家庭授权')
     refresh(p)
   },8000)
   return true
 }
 function enqueue(p,items){
   const s=p.ledger
-  if(!valid(p,s)||!s.me?.write||Date.now()-s.verified>60000)return lock(p,'请重新核对家庭授权')
+  if(!valid(p,s)||!s.me?.write||Date.now()-s.verified>60000){
+    p.setData({sharedError:'请重新核对家庭授权'})
+    return false
+  }
   try{
     L.open(s.scope).add(items)
     p.setData({sharedForm:false,pendingFeed:0,pendingDiaper:'',customFeed:'',showCustom:false,sharedDraft:'',sharedEdit:null,sharedTime:'',sharedError:'',sharedDiaper:''})
-    render(p)
-    refresh(p)
-  }catch(_){p.setData({sharedError:'待传保存未确认，请检查空间并核对后重试'})}
+  }catch(_){p.setData({sharedError:'待传保存未确认，请检查空间并核对后重试'});return false}
+  render(p)
+  refresh(p)
+  return true
 }
 function submit(p,kind,value){
   const {sharedDay,sharedTime,sharedEdit,house}=p.data
@@ -241,13 +266,7 @@ const methods={
     const row=s.rows.get(id)
     if(!row)return
     const mine=row.author===s.me.member
-    if(kind==='edit'){
-      this.setData({sharedForm:true,sharedEdit:{...row,mine},sharedDay:L.day(row.ts),sharedTime:'',sharedType:row.type,
-        sharedDiaper:row.type==='diaper'?row.value:'',
-        sharedDraft:row.type==='diaper'?'':row.type==='sleep'?String(Math.round((row.end-row.ts)/60000)):String(row.value??'')})
-      wx.pageScrollTo?.({selector:'#shared-form',duration:180})
-      return
-    }
+    if(kind==='edit')return beginEdit(this,row)
     const item={kind,target:id,version:row.version,confirmOther:!mine}
     if(kind==='finish')item.end=clock(this)
     confirm(this,({finish:'确认结束这次睡眠？',undo:'撤销 '+row.name+' 的这笔记录？',
@@ -279,16 +298,11 @@ const methods={
   }
 }
 // Route the original page controls to the scoped ledger without touching local records.
-function openForm(p,type){
-  if(!p.data.house?.write)return
-  p.setData({sharedForm:true,sharedType:type,sharedTime:'',sharedDraft:'',sharedDiaper:'',sharedEdit:null},
-    ()=>wx.pageScrollTo?.({selector:'#shared-form',duration:160}))
-}
 function quickSave(p,type,value){
   if(!p.data.house?.write||p.data.sharedEdit)return
   if(!p.data.isToday){
-    openForm(p,type)
-    p.setData(type==='diaper'?{sharedDiaper:value}:{sharedDraft:String(value??'')})
+    p.openLate({currentTarget:{dataset:{tab:type==='milk'?'feed':type}}})
+    p.setData({late:{...p.data.late,...(type==='diaper'?{diaperKind:diaper(value)}:{ml:value,customMl:String(value)})}})
     return
   }
   p.setData({sharedTime:''})
@@ -297,14 +311,10 @@ function quickSave(p,type,value){
 const scoped={
   pickDay(e){this.setData({pendingFeed:0,pendingDiaper:''});this.sharedDate(e)},
   backToday(){this.pickDay({detail:{value:this.data.sharedToday}})},
-  openDetail(){wx.pageScrollTo?.({selector:'#family-details',duration:160})},
-  openLate(e){openForm(this,e.currentTarget.dataset.tab==='sleep'?'sleep':'milk')},
-  openBatch(){openForm(this,'batch')},
   chooseFeed(e){this.setData({pendingFeed:+e.currentTarget.dataset.ml,pendingFeedDay:this.data.selectedDay})},
   cancelFeed(){this.setData({pendingFeed:0})},
   confirmFeed(){if(this.data.pendingFeed&&this.data.pendingFeedDay===this.data.selectedDay)quickSave(this,'milk',this.data.pendingFeed)},
   toggleCustom(){this.setData({showCustom:!this.data.showCustom})},
-  onInput(e){this.setData({customFeed:e.detail.value})},
   chooseCustomFeed(){
     const v=this.data.customFeed.trim()
     if(!/^\d+$/.test(v)||+v<1||+v>2000)return this.setData({sharedError:'请填写 1 至 2000 ml'})
@@ -339,4 +349,102 @@ function bind(page){
   }
   return page
 }
-module.exports={methods,show,hide,bind}
+
+const diaper=v=>({'尿湿':'尿','便便':'便'})[v]||v
+// Project authorized rows into the original form model. Never persist this view in the personal database.
+function asRecord(r){
+  const base={id:r.id,ts:r.ts,note:r.familyNote||''}
+  if(r.type==='sleep'&&r.legacyMinutes!==undefined)return {...base,type:'sleep',minutes:r.legacyMinutes}
+  if(r.type==='sleep')return {...base,type:'sleep',startTs:r.ts,endTs:r.end,minutes:Math.round((r.end-r.ts)/60000)}
+  if(r.type==='diaper')return {...base,type:'diaper',kind:diaper(r.value)}
+  const kind={milk:'奶粉',food:'辅食',breast:'母乳'}[r.type]
+  return {...base,type:'feed',kind,ml:r.type==='milk'?r.value||0:0,mlMissing:r.type==='milk'&&r.value===null,
+    minutes:r.type==='breast'?r.value:0,food:r.type==='food'?r.value:''}
+}
+function groupRows(rows,house){
+  const S=require('../../utils/store')
+  const groups=[]
+  for(const r of rows.filter(r=>!r.review&&!r.deleted).sort((a,b)=>b.ts-a.ts)){
+    const day=S.fmtDay(r.ts)
+    if(groups[groups.length-1]?.day!==day)groups.push({day,items:[]})
+    const timer=r.type==='sleep'&&!r.end
+    const item=S.decorate(asRecord(r))
+    const source=r.local?'仅自己可见':r.archived?'家庭历史':r.name+(r.endedBy?' · '+r.endedBy+' 结束':'')
+    groups[groups.length-1].items.push({id:r.id,ico:item.ico,color:item.color,time:item.time,
+      title:timer?'睡眠计时中':item.title,note:[source,r.familyNote].filter(Boolean).join(' · '),
+      canChange:!!(!timer&&!r.local&&!r.archived&&house.write&&(house.manager||r.author===house.member))})
+  }
+  return groups
+}
+function careData(p,pending){
+  const rows=(p.careRows||[]).filter(r=>!r.deleted&&!r.review)
+  if(pending&&p.ledger?.scope){
+    for(const item of L.open(p.ledger.scope).read().items){
+      if(item.kind==='add')rows.push({...item.row,id:item.opId})
+    }
+  }
+  return {records:rows.filter(r=>r.type!=='sleep'||r.end).map(asRecord),
+    sleepingStart:rows.find(r=>r.type==='sleep'&&!r.end)?.ts,
+    lastFeedMl:p.data.lastFeedMl,feedPresets:p.data.feedPresets}
+}
+function asRow(rec){
+  const base={ts:rec.ts,familyNote:rec.note||''}
+  if(rec.type==='sleep')return {...base,type:'sleep',end:rec.endTs}
+  if(rec.type==='diaper')return {...base,type:'diaper',value:({'尿':'尿湿','便':'便便'})[rec.kind]||rec.kind}
+  if(rec.kind==='辅食')return {...base,type:'food',value:rec.food}
+  if(rec.kind==='母乳')return {...base,type:'breast',value:rec.minutes}
+  return {...base,type:'milk',value:rec.mlMissing?null:rec.ml}
+}
+function detailInfo(p,id){
+  const r=p.careById?.get(id)
+  return {sourceName:r?.name||'',canChange:!!(r&&!r.local&&!r.archived&&!r.deleted&&!r.review&&p.data.house?.write&&
+    (r.author===p.data.house.member||p.data.house.manager))}
+}
+function changeDetail(p,id,kind){
+  if(!detailInfo(p,id).canChange)return
+  p.sharedAction({currentTarget:{dataset:{id,kind}}})
+}
+function beginEdit(p,r){
+  if(!detailInfo(p,r.id).canChange||r.type==='sleep'&&!r.end)return
+  const rec=asRecord(r), S=require('../../utils/store')
+  p.closeDetail()
+  p.openLate({currentTarget:{dataset:{tab:rec.type}}})
+  const late={...p.data.late,editId:r.id,version:r.version,date:L.day(r.ts),time:S.fmtTime(r.ts),note:rec.note}
+  if(rec.type==='feed')Object.assign(late,{feedKind:rec.kind,food:rec.food,minutes:rec.minutes||'',mlMissing:rec.mlMissing,customMl:rec.ml?String(rec.ml):''})
+  if(rec.type==='diaper')late.diaperKind=rec.kind
+  if(rec.type==='sleep')Object.assign(late,{startDate:L.day(r.ts),startTime:S.fmtTime(r.ts),endDate:L.day(r.end),endTime:S.fmtTime(r.end)})
+  p.setData({late})
+}
+function saveCare(p,record,keep){
+  const {late,house}=p.data
+  const fail=error=>p.setData({late:{...late,error,savedMsg:''}})
+  const row=asRow(record)
+  if(!valid(p,p.ledger))return fail('请重新核对账号和家庭权限')
+  if(!house?.write||row.ts<house.from||row.ts>clock(p)||row.end>clock(p))return fail('时间超出家庭可记录范围')
+  if((row.type==='food'||row.familyNote)&&!house.careForm)return fail('家庭服务尚未更新，辅食和备注未保存')
+  if(row.familyNote.length>500||row.type==='food'&&row.value.length>500)return fail('备注或辅食请控制在500字以内')
+  let item={kind:'add',row}
+  if(late.editId){
+    const old=p.ledger?.rows.get(late.editId)
+    if(!old||old.version!==late.version||!detailInfo(p,old.id).canChange)return fail('记录已变化，请重新打开核对')
+    if(old.type!==row.type)return fail('更正时请保持原来的记录类型')
+    if(Math.floor(row.ts/60000)===Math.floor(old.ts/60000))row.ts=old.ts
+    if(row.end&&Math.floor(row.end/60000)===Math.floor(old.end/60000))row.end=old.end
+    item={kind:'edit',row,target:old.id,version:old.version,previous:L.describe(old),confirmOther:old.author!==house.member}
+  }
+  const save=()=>{
+    if(p.data.late!==late)return
+    if(!enqueue(p,[item]))return fail('未确认保存，请核对权限和待传记录')
+    p.setData({late:keep&&!late.editId?{...late,error:'',savedMsg:'已加入待传，请核对下一条时间'}:null})
+  }
+  if(item.confirmOther)return confirm(p,'确认更正其他成员的记录？',save)
+  save()
+}
+function saveBatch(p,rows){
+  const fail=error=>p.setData({batch:{...p.data.batch,error}})
+  if(!valid(p,p.ledger))return fail('请重新核对账号和家庭权限')
+  if(!p.data.house?.write||rows.some(r=>r.ts<p.data.house.from||r.ts>clock(p)))return fail('含家庭可记录范围外的时间，请核对')
+  if(!enqueue(p,rows.map(r=>({kind:'add',row:{type:'milk',value:r.ml,ts:r.ts}}))))return fail('请核对权限和待传记录')
+  p.setData({batch:null})
+}
+module.exports={methods,show,hide,bind,render,careData,detailInfo,changeDetail,saveCare,saveBatch}

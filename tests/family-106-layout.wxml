@@ -1,0 +1,37 @@
+<view class="coop" wx:if="{{sharedMode&&house&&sharedView}}">
+    <view class="card entrybox" wx:if="{{house.write&&sharedForm}}" id="shared-form">
+      <view class="formhead"><text>{{sharedEdit?'更正 · '+sharedEdit.name:house.name+' 记录'}}</text><picker mode="time" bindchange="sharedClock">{{sharedTime||(sharedEdit?'保留原时间':sharedDay===sharedToday?'现在':'选补录时间')}} ﹀</picker></view>
+      <view class="choices" wx:if="{{!sharedEdit}}">
+        <button wx:for="{{sharedOrder}}" wx:key="key" class="{{sharedType===item.key||(item.key==='milk'&&(sharedType==='batch'||sharedType==='breast'))?'chosen':''}}" data-type="{{item.key}}" bindtap="sharedTab">{{item.title}}</button>
+      </view>
+      <view class="subnav" wx:if="{{!sharedEdit&&(sharedType==='milk'||sharedType==='breast'||sharedType==='batch')}}">
+        <text data-type="milk" class="{{sharedType==='milk'?'on':''}}" bindtap="sharedTab">奶粉</text>
+        <text data-type="breast" class="{{sharedType==='breast'?'on':''}}" bindtap="sharedTab">亲喂</text>
+        <text data-type="batch" class="{{sharedType==='batch'?'on':''}}" bindtap="sharedTab">批量补录</text>
+      </view>
+      <block wx:if="{{sharedType==='milk'}}">
+        <view wx:if="{{sharedLast}}" class="hint">本人上次已同步 {{sharedLast}} mL</view>
+        <view class="choices amounts">
+          <button wx:for="{{sharedPresets}}" wx:key="*this" data-value="{{item}}" class="{{sharedDraft==item?'chosen':''}}" bindtap="sharedPick">{{item}}</button>
+        </view>
+      </block>
+      <view class="choices" wx:if="{{sharedType==='diaper'}}">
+        <button wx:for="{{['尿湿','便便','混合']}}" wx:key="*this" data-value="{{item}}" class="{{sharedDiaper===item?'chosen':''}}" bindtap="sharedPick">{{item}}</button>
+      </view>
+      <textarea wx:elif="{{sharedType==='batch'}}" maxlength="1500" value="{{sharedDraft}}" bindinput="sharedInput" placeholder="每行填时间和奶量，如 08:30 120。跨日可在行首加 YYYY-MM-DD。"/>
+      <block wx:else>
+        <block wx:if="{{sharedType==='sleep'&&!sharedEdit}}">
+          <button class="mainAction" wx:if="{{sharedView.timer}}" data-kind="finish" data-id="{{sharedView.timer.id}}" bindtap="sharedAction">宝宝醒了 · 结束计时</button>
+          <button class="mainAction" wx:elif="{{sharedDay===sharedToday&&!sharedTime}}" data-type="sleep" data-value="empty" bindtap="sharedAdd">开始睡眠</button>
+          <view class="hint">补录已结束的睡眠，请先选择入睡时间。</view>
+        </block>
+        <view class="amount"><input type="number" maxlength="4" value="{{sharedDraft}}" bindinput="sharedInput" placeholder="{{sharedType==='milk'?'自定义奶量':'填写时长'}}"/><text>{{sharedType==='milk'?'mL':'分钟'}}</text></view>
+      </block>
+      <button class="mainAction" bindtap="sharedAdd" data-type="{{sharedType}}" data-value="{{sharedDiaper}}" disabled="{{sharedType==='diaper'?!sharedDiaper:!sharedDraft}}">{{sharedEdit?'保存更正':sharedType==='batch'?'预览并核对':sharedType==='sleep'?'保存睡眠补录':'确认记录'}}</button>
+      <view class="subnav">
+        <text wx:if="{{sharedType==='milk'}}" data-type="milk" data-value="empty" bindtap="sharedAdd">奶量未知</text>
+        <text bindtap="sharedCancel">取消填写</text>
+        <text bindtap="sharedExpand">同步管理 ﹀</text>
+      </view>
+    </view>
+</view>

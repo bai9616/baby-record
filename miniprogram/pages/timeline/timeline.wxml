@@ -59,18 +59,18 @@
   </view>
   <view class="quickStack" wx:if="{{!sharedMode||(house.write&&!sharedForm)}}">
   <view data-id="sleep" style="{{quickStyle.sleep}}" class="quickSortable {{movingQuick==='sleep'?'dragActive':''}} card jarSleep">
-    <view class="row top-line"><view class="section-name"><text wx:if="{{!sharedMode}}" class="quickGrip" aria-label="拖动排序" data-id="sleep" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>快捷睡眠</view><text class="hint">{{sleeping ? '已睡 '+sleepingDur : lastWake}}</text></view>
+    <view class="row top-line"><view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="sleep" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>快捷睡眠</view><text class="hint">{{sleeping ? '已睡 '+sleepingDur : lastWake}}</text></view>
     <view class="moon" wx:if="{{isToday}}" bindtap="toggleSleep" data-action="{{sleeping ? 'end' : 'start'}}">{{sleeping ? '☾　结束睡眠' : '☾　开始睡眠'}}</view>
     <view class="moon" wx:else bindtap="openLate" data-tab="sleep">补录睡眠</view>
   </view>
   <view data-id="feed" style="{{quickStyle.feed}}" class="quickSortable {{movingQuick==='feed'?'dragActive':''}} card fast">
     <view class="row top-line">
-      <view class="section-name"><text wx:if="{{!sharedMode}}" class="quickGrip" aria-label="拖动排序" data-id="feed" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>快捷喂奶 <text class="unit">ml</text></view>
+      <view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="feed" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>快捷喂奶 <text class="unit">ml</text></view>
       <text class="hint">{{isToday?'今天':'当天'}} {{summary.feedCount}} 次</text>
     </view>
     <view class="seg doses"><view wx:for="{{feedPresets}}" wx:key="*this" class="seg-btn {{pendingFeed === item ? 'on' : ''}}" bindtap="chooseFeed" data-ml="{{item}}">{{item}}</view></view>
 
-    <view class="row options"><text class="link" wx:if="{{!sharedMode}}" bindtap="showMilkReview">{{milkReview?"收起":"近7天参考"}}</text><text class="link" bindtap="toggleCustom">{{showCustom?"收起":"自定义奶量"}}</text><text class="link" wx:if="{{!sharedMode}}" bindtap="editPresets">{{editingPresets?"取消修改":"改预设"}}</text></view>
+    <view class="row options"><text class="link" bindtap="showMilkReview">{{milkReview?"收起":"近7天参考"}}</text><text class="link" bindtap="toggleCustom">{{showCustom?"收起":"自定义奶量"}}</text><text class="link" bindtap="editPresets">{{editingPresets?"取消修改":"改预设"}}</text></view>
     <view class="milkReview" wx:if="{{milkReview}}">
       <view>{{milkReview.age}} · {{milkReview.weight}}</view>
       <view>{{milkReview.count ? '奶粉每顿平均 '+milkReview.average+' ml（'+milkReview.count+' 次）' : '暂无已填奶量'}} · 母乳 {{milkReview.breast}} 次</view>
@@ -98,7 +98,7 @@
 
     </view>
   <view data-id="diaper" style="{{quickStyle.diaper}}" class="quickSortable {{movingQuick==='diaper'?'dragActive':''}} card fast jarDiaper">
-    <view class="row top-line"><view class="section-name"><text wx:if="{{!sharedMode}}" class="quickGrip" aria-label="拖动排序" data-id="diaper" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>快捷尿布</view><text class="hint">{{isToday?'今天':'当天'}} {{summary.diaperTotal}} 次</text></view>
+    <view class="row top-line"><view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="diaper" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>快捷尿布</view><text class="hint">{{isToday?'今天':'当天'}} {{summary.diaperTotal}} 次</text></view>
     <view class="seg">
       <view class="seg-btn {{pendingDiaper === '尿' ? 'on' : ''}}" bindtap="chooseDiaper" data-kind="尿">尿湿</view>
       <view class="seg-btn {{pendingDiaper === '便' ? 'on' : ''}}" bindtap="chooseDiaper" data-kind="便">便便</view>
@@ -111,14 +111,12 @@
 
   </view>
   </view>
-  <view class="jarFoot" wx:if="{{sharedMode&&house.write&&!sharedForm}}"><view bindtap="openBatch">手动批量补录喂奶</view><view bindtap="openLate" data-tab="feed">亲喂与补录 ›</view></view>
-  <include src="shared.wxml"/>
-  </block>
-  <block wx:if="{{!sharedMode}}">
-  <view class="jarFoot"><view bindtap="openBatch">手动批量补录喂奶</view><view bindtap="toggleExtras">{{extras || panel ? '收起' : '更多'}} {{extras || panel ? '⌃' : '⌄'}}</view></view>
+  <view class="jarFoot"><view wx:if="{{!sharedMode||house.write}}" bindtap="openBatch">手动批量补录喂奶</view><view bindtap="toggleExtras">{{extras || panel ? '收起' : '更多'}} {{extras || panel ? '⌃' : '⌄'}}</view></view>
   <block wx:if="{{extras || panel}}">
-    <view class="row jarLinks"><text class="link" bindtap="openLate" data-tab="sleep">补录睡眠</text><text class="link" bindtap="openFeedback">反馈</text><text class="link" bindtap="goSettings">设置</text></view>
+    <view class="row jarLinks"><text wx:if="{{!sharedMode||house.write}}" class="link" bindtap="openLate" data-tab="sleep">补录睡眠</text><text class="link" bindtap="openFeedback">反馈</text><text class="link" bindtap="goSettings">设置</text></view>
+  <view wx:if="{{sharedMode&&house.write}}" class="link" bindtap="sharedExpand">同步管理</view>
   <view class="card toolbox">
+    <block wx:if="{{!sharedMode||house.write}}">
     <view class="fold" data-panel="more" bindtap="togglePanel">
       <text>更多记录</text><text class="fold-meta">睡眠补录、身高体重等 {{panel === 'more' ? '收起' : '展开'}}</text>
     </view>
@@ -131,7 +129,7 @@
 
     </view>
     <view class="fold" data-panel="todo" bindtap="togglePanel">
-      <text>今日待办</text><text class="fold-meta">{{todoCount}} 项未完成 {{panel === 'todo' ? '收起' : '展开'}}</text>
+      <text>{{sharedMode?'今日待办（个人）':'今日待办'}}</text><text class="fold-meta">{{todoCount}} 项未完成 {{panel === 'todo' ? '收起' : '展开'}}</text>
     </view>
     <view class="detail" wx:if="{{panel === 'todo'}}">
     <view class="row"><view class="card-title" style="margin:0;">提醒管理</view>
@@ -156,6 +154,7 @@
     <view class="hint" style="margin-top:16rpx;">接种计划提前 7 天显示，过期后保留 7 天供核对。点项目登记，忽略仅隐藏该次提醒。待办仅在小程序内显示。</view>
 
     </view>
+    </block>
     <view class="fold" id="week-summary" data-panel="trend" bindtap="togglePanel">
       <text>近 7 天汇总</text><text class="fold-meta">喂奶 · 尿布 · 睡眠 {{panel === 'trend' ? '收起' : '展开'}}</text>
     </view>
@@ -215,18 +214,22 @@
           <view class="item-title">{{item.title}}</view>
           <view class="item-note" wx:if="{{item.note}}">{{item.note}}</view>
         </view>
+        <button wx:if="{{sharedMode&&item.canChange}}" size="mini" catchtap="editDetail" data-id="{{item.id}}">编辑</button>
+        <block wx:if="{{!sharedMode}}">
         <button wx:if="{{item.type === 'feed'}}" size="mini" catchtap="editFeed" data-id="{{item.id}}">编辑</button>
         <button wx:if="{{item.type === 'sleep'}}" size="mini" catchtap="editSleep" data-id="{{item.id}}">编辑</button>
         <button wx:if="{{item.type === 'diaper' || item.type === 'growth' || item.type === 'note'}}" size="mini" catchtap="editGeneric" data-id="{{item.id}}" data-type="{{item.type}}">编辑</button>
+        </block>
         <view class="item-time">{{item.time}}</view>
       </view>
     </block>
-    <view class="hint" style="text-align:center;margin-top:20rpx;">长按一条记录可以删除</view>
+    <view class="hint" style="text-align:center;margin-top:20rpx;" wx:if="{{!sharedMode||house.write}}">{{sharedMode?'长按可编辑的记录可以撤销':'长按一条记录可以删除'}}</view>
   </block>
   <view class="card" wx:else><view class="empty">还没有记录，点上方按钮记第一笔吧</view></view>
 
 
   </block>
+  <include src="shared.wxml"/>
   <view class="shade" wx:if="{{detail}}">
     <scroll-view scroll-y class="card sheet">
       <view class="row"><view class="section-name">{{detail.title}}</view><text class="link" bindtap="closeDetail">关闭</text></view>
@@ -248,9 +251,9 @@
       </block>
       <view class="item" wx:for="{{detail.rows}}" wx:key="id">
         <view class="item-body"><view class="item-title">{{item.title}}</view>
-          <view class="item-note">{{item.dayText}} {{item.timeText}}<text wx:if="{{item.sub}}"> · {{item.sub}}</text></view></view>
-        <button size="mini" catchtap="editDetail" data-id="{{item.id}}">编辑</button>
-        <button size="mini" catchtap="delDetail" data-id="{{item.id}}">删除</button>
+          <view class="item-note">{{item.dayText}} {{item.timeText}}<text wx:if="{{sharedMode}}"> · {{item.sourceName}} {{item.note}}</text><text wx:if="{{item.sub}}"> · {{item.sub}}</text></view></view>
+        <button wx:if="{{!sharedMode||item.canChange}}" size="mini" catchtap="editDetail" data-id="{{item.id}}">编辑</button>
+        <button wx:if="{{!sharedMode||item.canChange}}" size="mini" catchtap="delDetail" data-id="{{item.id}}">删除</button>
       </view>
       <view class="empty" wx:if="{{!detail.rows.length && !detail.error}}">这个范围还没有记录</view>
     </scroll-view>
@@ -258,7 +261,7 @@
 
   <view class="shade" wx:if="{{late}}">
     <scroll-view scroll-y class="card sheet">
-      <view class="row"><view class="section-name">补录记录</view><text class="link" bindtap="closeLate">关闭</text></view>
+      <view class="row"><view class="section-name">{{late.editId?'编辑记录':'补录记录'}}</view><text class="link" bindtap="closeLate">关闭</text></view>
       <view class="seg" style="margin:18rpx 0;">
         <view class="seg-btn {{late.tab === 'feed' ? 'on' : ''}}" bindtap="lateTab" data-tab="feed">喂奶</view>
         <view class="seg-btn {{late.tab === 'diaper' ? 'on' : ''}}" bindtap="lateTab" data-tab="diaper">尿布</view>
@@ -313,13 +316,13 @@
           <picker mode="time" value="{{late.endTime}}" data-k="endTime" bindchange="lateInput"><view class="field">{{late.endTime}}</view></picker>
         </view>
       </block>
-      <view class="field-label">备注（可选）</view>
+      <view class="field-label">备注（可选）{{sharedMode?' · 家庭成员可见':''}}</view>
       <input class="field" value="{{late.note}}" data-k="note" bindinput="lateInput" />
       <view class="err" wx:if="{{late.error}}">{{late.error}}</view>
       <view class="okmsg" wx:if="{{late.savedMsg}}">{{late.savedMsg}}</view>
       <view class="row" style="margin-top:24rpx;">
-        <view class="plain-btn" bindtap="saveLate" data-keep="1">保存并继续</view>
-        <view class="primary-btn" style="margin:0;padding:20rpx 44rpx;" bindtap="saveLate">保存补录</view>
+        <view wx:if="{{!late.editId}}" class="plain-btn" bindtap="saveLate" data-keep="1">保存并继续</view>
+        <view class="primary-btn" style="margin:0;padding:20rpx 44rpx;" bindtap="saveLate">{{late.editId?'保存修改':'保存补录'}}</view>
       </view>
     </scroll-view>
   </view>

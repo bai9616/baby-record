@@ -7,7 +7,11 @@ function check(ok,userMessage='操作未获授权，请刷新'){
 function clean(row,from,now){
   const {type,ts}=row||{}
   check(Number.isSafeInteger(ts)&&ts>=from&&ts<=now,'记录时间超出共享范围')
-  if(type==='milk'){
+  if(row.familyNote!==undefined)check(typeof row.familyNote==='string'&&row.familyNote.length<=500,'备注最多500字')
+  const note=row.familyNote?{familyNote:row.familyNote}:{}
+  if(type==='food'){
+    check(typeof row.value==='string'&&row.value.trim()&&row.value.length<=500,'请核对辅食内容')
+  }else if(type==='milk'){
     check(row.value===null||Number.isInteger(row.value)&&row.value>0&&row.value<=2000,'请核对奶量')
   }else if(type==='breast'){
     check(Number.isInteger(row.value)&&row.value>0&&row.value<=720,'请核对亲喂分钟')
@@ -15,9 +19,9 @@ function clean(row,from,now){
     check(['尿湿','便便','混合'].includes(row.value),'请核对尿布类型')
   }else{
     check(type==='sleep'&&(row.end===null||Number.isSafeInteger(row.end)&&row.end>ts&&row.end<=now),'请核对睡眠起止')
-    return {type,ts,end:row.end}
+    return {...note,type,ts,end:row.end}
   }
-  return {type,ts,value:row.value}
+  return {...note,type,ts,value:row.value}
 }
 async function mutate(tx,g,m,e,now){
   check(m.role!=='viewer'&&!g.stopped)
@@ -40,7 +44,7 @@ async function mutate(tx,g,m,e,now){
   if(added||kind==='edit'){
     const row=clean(e.row,m.from,now)
     if(!added)check(old.type===row.type&&!old.review,'请先核对记录')
-    r={...row,id:added?id():old.id,author:added?m.id:old.author,name:added?m.name:old.name}
+    r={...(!added&&old.familyNote&&e.row.familyNote===undefined?{familyNote:old.familyNote}:{}),...row,id:added?id():old.id,author:added?m.id:old.author,name:added?m.name:old.name}
     if(row.type==='sleep'){
       if(!added)check((old.end===null)===(row.end===null),'请使用接力结束计时')
       if(row.end)r.endedBy=old?.endedBy||m.name

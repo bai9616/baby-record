@@ -23,8 +23,8 @@ function summary(rows,from,to){
     }else if(r.ts>=from&&r.ts<to){
       if(r.type==='diaper')s.diapers++
       else{
-        s.feeds++
         if(r.type==='food')continue
+        s.feeds++
         if(r.type==='breast')s.breast+=r.value
         else if(r.value===null)s.unknown++
         else s.milk+=r.value
@@ -42,7 +42,7 @@ function view(rows,date,me){
     .map(x=>dateTime(x.ts)+' '+describe(x)+' · '+x.name)
   const details=list.filter(x=>x.ts<to&&(x.ts>=from||x.type==='sleep'&&x.legacyMinutes===undefined&&(!x.end||x.end>from)))
     .map(x=>({...x,when:dateTime(x.ts),text:describe(x),mine:x.author===me.member}))
-  return {details,handover,today:summary(list,from,to),week:summary(list,to-7*DAY,to),
+  return {details,pending:details.filter(r=>r.review),handover,today:summary(list,from,to),week:summary(list,to-7*DAY,to),
     month:summary(list,start(date.slice(0,7)+'-01'),to),timer:list.find(x=>x.type==='sleep'&&!x.end)||null}
 }
 function prefix(){
@@ -100,8 +100,13 @@ async function sync(state,valid){
     for(const item of box.items){
       if(!valid()||queue.read().paused)return
       try{
+        if(!me.careForm&&(item.row?.familyNote||item.row?.type==='food')){
+          state.problem='家庭服务未更新，含辅食或家庭备注的记录已保留在待传列表'
+          break
+        }
         const {previous,...payload}=item
-        await auth.request('record',{...payload,scope:me.scope})
+        const receipt=await auth.request('record',{...payload,scope:me.scope})
+        if(item.kind==='add'&&receipt?.id&&!receipt.review)state.saved=receipt
       }catch(err){
         state.problem=err.message
         if(/授权|登录|切换|暂停|连不上|暂时不可用/.test(err.message))throw err
