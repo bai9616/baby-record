@@ -1,0 +1,8 @@
+{
+  "description": "疫苗V3 UI临时预览工程（虚构数据，不上传、不发布）",
+  "compileType": "miniprogram",
+  "libVersion": "3.4.0",
+  "appid": "touristappid",
+  "projectname": "vaccine-v3-ui-preview",
+  "setting": { "es6": true, "minified": false }
+}

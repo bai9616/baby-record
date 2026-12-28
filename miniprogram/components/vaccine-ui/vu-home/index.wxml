@@ -1,0 +1,71 @@
+<view class="vu {{theme==='dark'?'dark':''}} {{largeFont?'large':''}}">
+  <view class="row">
+    <view class="btn grow" bindtap="fire" data-event="tapregion" data-intent="region">{{model.regionLabel || '接种地 · 未选择'}} ›</view>
+    <view class="btn grow" bindtap="fire" data-event="tapadjust" data-intent="adjust-plan">调整方案 ›</view>
+  </view>
+  <view wx:if="{{model.loading}}" class="card"><view class="empty">正在加载…状态：加载中</view></view>
+  <view wx:elif="{{model.errorText}}" class="card">
+    <view class="banner bad">加载失败：{{model.errorText}}</view>
+    <view class="btn primary" bindtap="fire" data-event="tapretry" data-intent="retry">重新加载</view>
+  </view>
+  <block wx:else>
+    <view class="card" wx:if="{{model.planState==='unset'}}">
+      <view class="title">还没有选接种方案</view>
+      <view class="sub">状态：未设方案。可以先按接种证记录，也可以选接种方案预览后再加入日历。</view>
+      <view class="wrap-row" style="margin-top:20rpx">
+        <view class="btn primary grow" bindtap="fire" data-event="taprecord" data-intent="record-by-book">按接种证记录</view>
+        <view class="btn grow" bindtap="fire" data-event="tapcreateplan" data-intent="create-plan">选接种方案</view>
+      </view>
+    </view>
+    <view class="card" wx:elif="{{model.planState==='empty'}}">
+      <view class="title">已选择 0 项</view>
+      <view class="sub">状态：明确空方案。没有隐式待办；仍可按接种证记录，或重新调整方案。</view>
+      <view class="wrap-row" style="margin-top:20rpx">
+        <view class="btn primary grow" bindtap="fire" data-event="taprecord" data-intent="record-by-book">按接种证记录</view>
+        <view class="btn grow" bindtap="fire" data-event="tapadjust" data-intent="adjust-plan">调整方案</view>
+      </view>
+    </view>
+    <view class="card" wx:else>
+      <view class="sub">下一次</view>
+      <block wx:if="{{model.next}}">
+        <view class="title">{{model.next.dateLabel}} · {{model.next.title}}</view>
+        <view style="margin-top:10rpx"><text class="tag {{model.next.statusTone}}">{{model.next.statusLabel}}</text><text class="tag grey">{{model.next.kindLabel}}</text></view>
+        <view class="sub" wx:if="{{model.next.note}}">{{model.next.note}}</view>
+      </block>
+      <view wx:else>
+        <view class="title">暂无已安排日期</view>
+        <view class="sub">状态：无未来计划。这不表示全部打完，可按接种证记录或调整方案。</view>
+      </view>
+      <view class="sub" wx:if="{{model.countsLabel}}">{{model.countsLabel}}</view>
+      <view class="btn primary" style="margin-top:20rpx" bindtap="fire" data-event="taprecord" data-intent="record">记录接种</view>
+    </view>
+    <view class="card">
+      <view class="row">
+        <view class="btn" bindtap="fire" data-event="tapmonth" data-intent="prev-month">上月</view>
+        <view class="title" bindtap="fire" data-event="tapmonth" data-intent="pick-month">{{model.monthLabel}} ▾</view>
+        <view class="btn" bindtap="fire" data-event="tapmonth" data-intent="next-month">下月</view>
+      </view>
+      <view class="grid weekdays"><view wx:for="{{model.weekdays}}" wx:key="*this">{{item}}</view></view>
+      <view class="grid">
+        <block wx:for="{{model.cells}}" wx:key="key">
+          <view wx:if="{{item.day}}" class="cell {{item.selected?'sel':''}} {{item.today?'today':''}}" bindtap="fire" data-event="tapday" data-intent="day" data-id="{{item.id}}">
+            <view>{{item.day}}</view>
+            <view class="marks"><text wx:for="{{item.marks}}" wx:key="label" class="mark {{item.tone}}">{{item.label}}</text></view>
+          </view>
+          <view wx:else class="cell blank"></view>
+        </block>
+      </view>
+      <view class="sub">标记说明：●计划　✓已接种　!待核对。状态同时有文字，不只靠颜色。点日期看当日多项。</view>
+      <view class="title" style="margin-top:24rpx">{{model.dayTitle}}</view>
+      <view wx:if="{{!model.dayItems.length}}" class="empty">{{model.emptyText || '当天没有接种安排。状态：空'}}</view>
+      <view class="item" wx:for="{{model.dayItems}}" wx:key="id" bindtap="fire" data-event="tapitem" data-intent="open" data-id="{{item.id}}">
+        <view class="item-body">
+          <view class="item-title">{{item.title}}</view>
+          <view class="item-sub" wx:if="{{item.sub}}">{{item.sub}}</view>
+          <view style="margin-top:8rpx"><text class="tag {{item.statusTone}}">{{item.statusLabel}}</text><text class="tag grey" wx:if="{{item.kindLabel}}">{{item.kindLabel}}</text></view>
+        </view>
+        <view class="chev">›</view>
+      </view>
+    </view>
+  </block>
+</view>

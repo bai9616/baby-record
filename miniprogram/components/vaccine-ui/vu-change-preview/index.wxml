@@ -1,0 +1,26 @@
+<view class="vu {{theme==='dark'?'dark':''}} {{largeFont?'large':''}}">
+  <view class="card">
+    <view class="title">{{model.title || '变更预览'}}</view>
+    <view class="sub">{{model.fromLabel}} → {{model.toLabel}}</view>
+    <view class="banner warn" wx:if="{{model.warningText}}">{{model.warningText}}</view>
+    <view class="sub">取消回到原选择，不改库。已打记录和已有预约不会被静默覆盖。</view>
+  </view>
+  <view class="card" wx:for="{{model.groups}}" wx:key="key">
+    <view class="row"><view class="title">{{item.label}}</view><text class="tag {{item.tone}}">{{item.countLabel}}</text></view>
+    <view wx:if="{{!item.items.length}}" class="empty">这一组没有项目。状态：空</view>
+    <view class="item" wx:for="{{item.items}}" wx:key="id" bindtap="fire" data-event="tapitem" data-intent="open-diff" data-id="{{item.id}}">
+      <view class="item-body">
+        <view class="item-title">{{item.title}}</view>
+        <view class="item-sub" wx:if="{{item.before}}">原来：{{item.before}}</view>
+        <view class="item-sub" wx:if="{{item.after}}">变为：{{item.after}}</view>
+        <view class="item-sub" wx:if="{{item.note}}">{{item.note}}</view>
+      </view>
+      <view class="chev">›</view>
+    </view>
+  </view>
+  <view class="wrap-row">
+    <view class="btn grow" bindtap="fire" data-event="tapcancel" data-intent="cancel-preview">取消，回到原选择</view>
+    <view wx:if="{{model.canConfirm}}" class="btn primary grow" bindtap="fire" data-event="tapconfirm" data-intent="confirm-preview">{{model.confirmLabel || '确认加入日历'}}</view>
+    <view wx:else class="btn primary disabled grow">暂不能确认（有待核对）</view>
+  </view>
+</view>

@@ -1,0 +1,12 @@
+<view>
+  <view style="display:flex;flex-wrap:wrap;gap:12rpx;padding:20rpx 28rpx">
+    <view bindtap="go" data-view="home">UI-01 首页</view>
+    <view bindtap="go" data-view="register">UI-02 登记</view>
+    <view bindtap="go" data-view="aftercare">UI-03 观察</view>
+    <view bindtap="go" data-view="success">保存成功（模拟）</view>
+  </view>
+  <vu-home wx:if="{{view==='home'}}" model="{{home}}" bind:taprecord="onEvent" bind:tapitem="onEvent" />
+  <vu-register wx:elif="{{view==='register'}}" model="{{register}}" bind:tapsave="onEvent" bind:tapretry="onEvent" />
+  <vu-state wx:elif="{{view==='success'}}" model="{{state}}" bind:tapaction="onEvent" bind:tapsecondary="onEvent" />
+  <vu-aftercare wx:else model="{{aftercare}}" bind:tapclose="onEvent" />
+</view>

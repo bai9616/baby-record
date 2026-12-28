@@ -1,0 +1,53 @@
+<view class="vu {{theme==='dark'?'dark':''}} {{largeFont?'large':''}}">
+  <view class="card">
+    <view class="title">{{model.title}}</view>
+    <view style="margin-top:10rpx"><text class="tag">{{model.modeLabel}}</text><text class="tag grey" wx:if="{{model.sharedLabel}}">{{model.sharedLabel}}</text></view>
+    <view class="sub">{{model.hint}}</view>
+    <view class="banner bad" wx:if="{{model.saveState==='failed'}}">未能保存，请重试。状态：保存失败，已填写内容保留在本页，没有离开页面。安全信息仍可打开。</view>
+    <view class="banner warn" wx:if="{{model.saveState==='conflict'}}">记录有更新，请重新核对。状态：冲突。你未提交的输入保留供比对，可查看差异并重新载入。</view>
+    <view class="banner info" wx:if="{{model.saveState==='saving'}}">正在保存…状态：保存中，请勿重复点击。</view>
+    <view class="field-label">接种日期（原名、日期、剂次优先）</view>
+    <view class="field" bindtap="fire" data-event="tappickdate" data-intent="pick-date">{{model.dateLabel || '点选日期'}} ›</view>
+    <view class="field-label">门诊 / 接种地（可选）</view>
+    <input class="field" value="{{model.place}}" placeholder="比如：社区卫生服务中心" data-field="place" bindinput="onField" />
+  </view>
+  <view class="card" wx:for="{{model.items}}" wx:key="id">
+    <view class="row"><view class="title">{{item.name}}</view><text class="tag {{item.statusTone}}">{{item.statusLabel}}</text></view>
+    <view class="sub">{{item.doseLabel}}<text wx:if="{{item.routeLabel}}"> · {{item.routeLabel}}</text></view>
+    <view class="field-label">产品原名（按接种证）</view>
+    <input class="field" value="{{item.name}}" data-id="{{item.id}}" data-field="name" bindinput="onField" />
+    <view class="field-label">剂次</view>
+    <view class="field" bindtap="fire" data-event="tappickdose" data-intent="pick-dose" data-id="{{item.id}}">{{item.doseLabel || '不清楚'}} ›</view>
+    <view class="err" wx:if="{{item.errorText}}">{{item.errorText}}</view>
+    <view class="btn" style="margin-top:18rpx" bindtap="fire" data-event="tapexpand" data-intent="expand" data-id="{{item.id}}">{{item.expanded?'收起批号、费用和备注':'展开批号、费用和备注（可选）'}}</view>
+    <block wx:if="{{item.expanded}}">
+      <view class="field-label">批号（可选）</view>
+      <input class="field" value="{{item.lot}}" placeholder="按接种证填写" data-id="{{item.id}}" data-field="lot" bindinput="onField" />
+      <view class="field-label">实际支付（可选，0 元和未填写分开）</view>
+      <input class="field" value="{{item.feeText}}" placeholder="未填写" type="digit" data-id="{{item.id}}" data-field="fee" bindinput="onField" />
+      <view class="field-label">备注（可选）</view>
+      <input class="field" value="{{item.note}}" placeholder="可选" data-id="{{item.id}}" data-field="note" bindinput="onField" />
+    </block>
+    <view wx:if="{{item.removable}}" class="btn danger" style="margin-top:18rpx" bindtap="fire" data-event="tapremove" data-intent="remove-item" data-id="{{item.id}}">移除这一项</view>
+  </view>
+  <view class="btn" wx:if="{{model.canAddMore}}" bindtap="fire" data-event="tapadd" data-intent="add-item">＋ 再加一种（同次接种）</view>
+  <view class="wrap-row" style="margin-top:22rpx">
+    <view class="btn grow" bindtap="openConfirm">取消</view>
+    <view wx:if="{{model.saveState==='conflict'}}" class="btn grow" bindtap="fire" data-event="tapreload" data-intent="reload">查看差异并重新载入</view>
+    <view wx:if="{{model.saveState==='failed'}}" class="btn primary grow" bindtap="fire" data-event="tapretry" data-intent="retry-save">重试保存</view>
+    <view wx:elif="{{model.saveState==='saving'}}" class="btn primary disabled grow">保存中…</view>
+    <view wx:else class="btn primary grow" bindtap="fire" data-event="tapsave" data-intent="save">{{model.saveLabel || '保存本次接种'}}</view>
+  </view>
+  <view class="sub" wx:if="{{model.demoNote}}">{{model.demoNote}}</view>
+  <block wx:if="{{showConfirm}}">
+    <view class="sheet-mask" bindtap="closeConfirm"></view>
+    <view class="sheet">
+      <view class="title">取消这次登记？</view>
+      <view class="sub">未保存的输入会离开本页；已保存的记录不受影响。</view>
+      <view class="wrap-row" style="margin-top:22rpx">
+        <view class="btn grow" bindtap="closeConfirm">继续填写</view>
+        <view class="btn danger grow" bindtap="confirm" data-event="tapcancel" data-intent="cancel">确认取消</view>
+      </view>
+    </view>
+  </block>
+</view>

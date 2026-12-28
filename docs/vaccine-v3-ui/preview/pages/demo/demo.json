@@ -1,0 +1,12 @@
+{
+  "navigationBarTitleText": "疫苗V3 UI演示（虚构）",
+  "usingComponents": {
+    "vu-home": "/components/vaccine-ui/vu-home/index",
+    "vu-register": "/components/vaccine-ui/vu-register/index",
+    "vu-aftercare": "/components/vaccine-ui/vu-aftercare/index",
+    "vu-region-plan": "/components/vaccine-ui/vu-region-plan/index",
+    "vu-change-preview": "/components/vaccine-ui/vu-change-preview/index",
+    "vu-detail": "/components/vaccine-ui/vu-detail/index",
+    "vu-state": "/components/vaccine-ui/vu-state/index"
+  }
+}

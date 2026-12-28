@@ -1,0 +1,53 @@
+.vu{font-size:30rpx;color:#4A302B;background:#FFF8EF;padding:24rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));box-sizing:border-box;line-height:1.6;overflow-wrap:anywhere}
+.vu.large{font-size:36rpx}
+.vu.dark{background:#241a17;color:#f5e6dc}
+.card{background:#fff;border:1rpx solid #f3e2d8;border-radius:28rpx;padding:28rpx;margin-bottom:22rpx;box-sizing:border-box}
+.dark .card{background:#32241f;border-color:#4a352d}
+.title{font-size:1.27em;font-weight:800;line-height:1.4}
+.sub{color:#795E56;font-size:.9em;margin-top:8rpx}
+.dark .sub{color:#c9a894}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16rpx}
+.wrap-row{display:flex;flex-wrap:wrap;gap:16rpx}
+.btn{min-height:88rpx;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:22rpx;padding:16rpx 24rpx;box-sizing:border-box;font-size:1em;background:#FFE7DC;color:#A44230;border:1rpx solid #f3c9b8}
+.dark .btn{background:#453027;color:#ffb59d;border-color:#5c4034}
+.btn.primary{background:#FF9870;color:#4A302B;font-weight:800;border-color:#FF9870}
+.btn.disabled{background:#FFE7DC;color:#795E56;font-weight:400}
+.dark .btn.disabled{background:#3a2b25;color:#a98a7a}
+.btn.danger{background:#fff;color:#b3261e;border-color:#e8b4ae}
+.dark .btn.danger{background:#32241f}
+.btn.grow{flex:1;min-width:200rpx}
+.tag{display:inline-block;padding:4rpx 16rpx;border-radius:999rpx;background:#FFE7DC;color:#A44230;font-size:.83em;font-weight:700;margin-right:10rpx}
+.dark .tag{background:#453027;color:#ffb59d}
+.tag.ok{background:#e2f2e9;color:#11775c}.tag.warn{background:#fff1cf;color:#7a5200}.tag.bad{background:#fde4e1;color:#b3261e}.tag.grey{background:#f1e7e0;color:#795E56}
+.dark .tag.ok{background:#1e3a30;color:#7fd6b2}.dark .tag.warn{background:#453a1c;color:#ffd97a}.dark .tag.bad{background:#472622;color:#ffab9e}.dark .tag.grey{background:#3a2b25;color:#c9a894}
+.item{display:flex;gap:18rpx;align-items:flex-start;padding:22rpx 0;border-top:1rpx solid #f6e8df;min-height:88rpx;box-sizing:border-box}
+.dark .item{border-color:#453027}
+.item-body{flex:1;min-width:0}
+.item-title{font-weight:700}
+.item-sub{color:#795E56;font-size:.87em;margin-top:4rpx}
+.dark .item-sub{color:#c9a894}
+.chev{color:#A44230;font-weight:700;flex:none;padding-top:6rpx}
+.banner{border-radius:22rpx;padding:22rpx 24rpx;margin-bottom:22rpx;background:#fff1cf;color:#5c4300;border:1rpx solid #ecd28f}
+.banner.bad{background:#fde4e1;color:#7c1d16;border-color:#e8b4ae}
+.banner.ok{background:#e2f2e9;color:#0d5c46;border-color:#a9d8c2}
+.banner.info{background:#FFE7DC;color:#6d3325;border-color:#f3c9b8}
+.dark .banner{background:#453a1c;color:#ffe1a1;border-color:#6b5a26}
+.dark .banner.bad{background:#472622;color:#ffc4bb;border-color:#7c3a33}
+.dark .banner.ok{background:#1e3a30;color:#a9e8cd;border-color:#2e5c4b}
+.dark .banner.info{background:#453027;color:#ffd9c9;border-color:#5c4034}
+.field-label{font-size:.87em;color:#795E56;margin:22rpx 0 10rpx}
+.dark .field-label{color:#c9a894}
+.field{background:#FFF8EF;border:1rpx solid #f3e2d8;border-radius:18rpx;padding:22rpx;font-size:1.07em;width:100%;box-sizing:border-box;min-height:88rpx;color:#4A302B}
+.dark .field{background:#241a17;border-color:#4a352d;color:#f5e6dc}
+.err{color:#b3261e;font-size:.87em;margin-top:8rpx;font-weight:600}
+.dark .err{color:#ffab9e}
+.sheet-mask{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(61,44,41,.45);z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:#FFF8EF;border-radius:36rpx 36rpx 0 0;padding:32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));max-height:85vh;overflow-y:auto;box-sizing:border-box}
+.dark .sheet{background:#32241f}
+.seg{display:flex;flex-wrap:wrap;gap:14rpx}
+.seg-btn{flex:1;min-width:180rpx;min-height:88rpx;display:flex;align-items:center;justify-content:center;text-align:center;border:1rpx solid #f3e2d8;border-radius:20rpx;background:#fff;padding:14rpx;box-sizing:border-box}
+.dark .seg-btn{background:#241a17;border-color:#4a352d}
+.seg-btn.on{background:#FF9870;color:#4A302B;border-color:#A44230;font-weight:800}
+.empty{text-align:center;color:#795E56;padding:48rpx 16rpx;line-height:1.8}
+.dark .empty{color:#c9a894}
+

@@ -1,0 +1,51 @@
+<view class="vu {{theme==='dark'?'dark':''}} {{largeFont?'large':''}}">
+  <view class="card">
+    <view class="title">接种后观察</view>
+    <view class="sub">{{model.visitLabel}}</view>
+    <view style="margin-top:10rpx">
+      <text class="tag warn" wx:if="{{model.context==='onsite'}}">刚在门诊接种</text>
+      <text class="tag grey" wx:elif="{{model.context==='history'}}">历史回看 · 不重新计时</text>
+      <text class="tag grey" wx:elif="{{model.context==='public'}}">公共求助 · 无需登录</text>
+      <text class="tag bad" wx:elif="{{model.context==='save-failed'}}">保存未成功 · 先看安全信息</text>
+      <text class="tag grey" wx:if="{{model.offline}}">离线可读</text>
+    </view>
+    <view class="banner info" wx:if="{{model.context==='history'}}">接种当时应在门诊留观至少30分钟。此处是历史记录，不重新计时。</view>
+    <view class="banner bad" wx:if="{{model.context==='save-failed'}}">未能保存，请重试。这不影响先看下面的求助信息；不要把本次当作已保存。</view>
+  </view>
+  <view class="card" wx:for="{{model.alerts}}" wx:key="id">
+    <view class="title">{{item.title}}</view>
+    <view style="margin-top:8rpx">{{item.text}}</view>
+  </view>
+  <view class="card">
+    <view class="title">共用提示（只显示一次）</view>
+    <view class="item" wx:for="{{model.common}}" wx:key="title">
+      <view class="item-body"><view class="item-title">{{item.title}}</view><view>{{item.text}}</view></view>
+    </view>
+    <view class="wrap-row" style="margin-top:18rpx">
+      <view class="btn danger grow" bindtap="fire" data-event="tapcall120" data-intent="call-120">拨打 120（点击后确认）</view>
+      <view class="btn grow" wx:if="{{model.canRecordSymptom}}" bindtap="fire" data-event="tapsymptom" data-intent="record-symptom">记录接种后出现的症状</view>
+    </view>
+    <view class="sub">严重情况先求助，不等待填写表单。症状记录完全自愿，不自动判断原因。</view>
+  </view>
+  <view class="card" wx:for="{{model.products}}" wx:key="id">
+    <view class="row"><view class="title">{{item.name}}</view><text class="tag">{{item.doseLabel}}</text></view>
+    <view class="sub">重点观察时间：{{item.windowLabel}}</view>
+    <view class="field-label">可能出现</view>
+    <view wx:for="{{item.reactions}}" wx:key="*this">· {{item}}</view>
+    <view class="field-label">护理与专属警示</view>
+    <view>{{item.careText}}</view>
+    <view class="sub" wx:if="{{item.sourceLabel}}">依据：{{item.sourceLabel}}</view>
+  </view>
+  <view class="card" wx:if="{{model.unknownNote}}">
+    <view class="title">品种还不清楚</view>
+    <view>{{model.unknownNote}}</view>
+  </view>
+  <view class="card" wx:if="{{model.sources.length}}">
+    <view class="title">依据与版本</view>
+    <view class="item" wx:for="{{model.sources}}" wx:key="id">
+      <view class="item-body"><view class="item-title">{{item.title}}</view><view class="item-sub">{{item.meta}}</view></view>
+      <view class="btn" bindtap="fire" data-event="tapcopysource" data-intent="copy-source" data-id="{{item.id}}">复制依据地址</view>
+    </view>
+  </view>
+  <view class="btn" bindtap="fire" data-event="tapclose" data-intent="close">关闭本次展示（详情里仍可回看）</view>
+</view>

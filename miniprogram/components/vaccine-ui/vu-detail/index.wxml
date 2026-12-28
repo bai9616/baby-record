@@ -1,0 +1,35 @@
+<view class="vu {{theme==='dark'?'dark':''}} {{largeFont?'large':''}}">
+  <view class="card">
+    <view class="title">{{model.title}}</view>
+    <view style="margin-top:10rpx"><text class="tag {{model.statusTone}}">{{model.statusLabel}}</text><text class="tag grey">{{model.kindLabel}}</text></view>
+    <view class="banner info" wx:if="{{model.kind==='family-public'}}">家庭视图只展示公共资料：不显示私人名称、数量、备注和提醒，也没有登记或修改入口。</view>
+    <view class="item" wx:for="{{model.dates}}" wx:key="label">
+      <view class="item-body"><view class="item-sub">{{item.label}}</view><view class="item-title">{{item.value}}</view></view>
+    </view>
+    <view class="item" wx:for="{{model.fields}}" wx:key="label">
+      <view class="item-body"><view class="item-sub">{{item.label}}</view><view>{{item.value}}</view></view>
+    </view>
+    <view class="sub" wx:if="{{model.note}}">{{model.note}}</view>
+  </view>
+  <view class="card" wx:if="{{model.impacts.length}}">
+    <view class="title">关联变化</view>
+    <view wx:for="{{model.impacts}}" wx:key="*this">· {{item}}</view>
+  </view>
+  <view class="card" wx:if="{{model.actions.length}}">
+    <view class="title">可以做什么</view>
+    <view class="wrap-row" style="margin-top:16rpx">
+      <view wx:for="{{model.actions}}" wx:key="id" class="btn grow {{item.tone==='danger'?'danger':''}} {{item.tone==='primary'?'primary':''}}" bindtap="fire" data-event="tapaction" data-intent="action" data-id="{{item.id}}">{{item.label}}</view>
+    </view>
+  </view>
+  <block wx:if="{{model.confirm.visible}}">
+    <view class="sheet-mask" bindtap="fire" data-event="tapcancelconfirm" data-intent="cancel-confirm"></view>
+    <view class="sheet">
+      <view class="title">{{model.confirm.title}}</view>
+      <view wx:for="{{model.confirm.lines}}" wx:key="*this" style="margin-top:10rpx">· {{item}}</view>
+      <view class="wrap-row" style="margin-top:22rpx">
+        <view class="btn grow" bindtap="fire" data-event="tapcancelconfirm" data-intent="cancel-confirm">先不操作</view>
+        <view class="btn {{model.confirm.danger?'danger':'primary'}} grow" bindtap="fire" data-event="tapconfirm" data-intent="confirm" data-id="{{model.confirm.id}}">{{model.confirm.confirmLabel}}</view>
+      </view>
+    </view>
+  </block>
+</view>

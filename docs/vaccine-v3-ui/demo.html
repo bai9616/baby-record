@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>疫苗 V3 UI 演示（虚构数据）</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f3e2d8;color:#4A302B}
+header{padding:14px 16px;background:#fff8ef;border-bottom:1px solid #f3e2d8}
+header h1{font-size:18px;margin:0 0 6px}header p{margin:0;color:#795E56;font-size:13px;line-height:1.6}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;background:#fff8ef}
+.toolbar button,.nav button{border:1px solid #f3c9b8;background:#FFE7DC;color:#A44230;border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer;min-height:40px}
+.toolbar button.on,.nav button.on{background:#FF9870;color:#4A302B;font-weight:700}
+.nav{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 12px;background:#fff8ef}
+.stage{display:flex;justify-content:center;padding:18px 8px 40px}
+.phone{width:390px;max-width:100%;background:#FFF8EF;border:1px solid #e5c9b8;border-radius:28px;overflow:hidden;box-shadow:0 8px 30px rgba(74,48,43,.18)}
+.phone.w320{width:320px}.phone.w440{width:440px}
+.screen{padding:14px 14px calc(18px + env(safe-area-inset-bottom));font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.screen.large{font-size:18px}
+.phone.dark{background:#241a17;color:#f5e6dc}
+.card{background:#fff;border:1px solid #f3e2d8;border-radius:16px;padding:14px;margin-bottom:12px}
+.dark .card{background:#32241f;border-color:#4a352d}
+.title{font-size:1.27em;font-weight:800}.sub{color:#795E56;font-size:.9em;margin-top:4px}.dark .sub{color:#c9a894}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}.wrap{display:flex;flex-wrap:wrap;gap:8px}
+.btn{flex:1;min-width:120px;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:12px;padding:8px 12px;background:#FFE7DC;color:#A44230;border:1px solid #f3c9b8;cursor:pointer;font-size:1em}
+.dark .btn{background:#453027;color:#ffb59d;border-color:#5c4034}
+.btn.primary{background:#FF9870;color:#4A302B;font-weight:800}.btn.danger{background:#fff;color:#b3261e;border-color:#e8b4ae}
+.dark .btn.danger{background:#32241f}.btn:disabled{opacity:.65;cursor:default}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;background:#FFE7DC;color:#A44230;font-size:.83em;font-weight:700;margin:2px 6px 2px 0}
+.tag.ok{background:#e2f2e9;color:#11775c}.tag.warn{background:#fff1cf;color:#7a5200}.tag.bad{background:#fde4e1;color:#b3261e}.tag.grey{background:#f1e7e0;color:#795E56}
+.banner{border-radius:12px;padding:11px 12px;margin-bottom:12px;background:#fff1cf;color:#5c4300;border:1px solid #ecd28f}
+.banner.bad{background:#fde4e1;color:#7c1d16}.banner.ok{background:#e2f2e9;color:#0d5c46}.banner.info{background:#FFE7DC;color:#6d3325}
+.item{display:flex;gap:10px;padding:11px 0;border-top:1px solid #f6e8df;cursor:pointer}.item .body{flex:1;min-width:0}
+.grid{display:flex;flex-wrap:wrap;text-align:center}.grid>div{width:14.28%}
+.cell{min-height:52px;padding:5px 1px;border-radius:9px;cursor:pointer}.cell.sel{background:#FFE7DC;outline:2px solid #A44230}
+.dark .cell.sel{background:#453027}.marks{font-size:.7em;line-height:1.5}
+input.field{width:100%;min-height:48px;border:1px solid #f3e2d8;border-radius:10px;padding:10px;font-size:1.07em;background:#FFF8EF;color:inherit}
+.dark input.field{background:#241a17;border-color:#4a352d}
+label{display:block;font-size:.87em;color:#795E56;margin:12px 0 5px}.dark label{color:#c9a894}
+.err{color:#b3261e;font-weight:600;font-size:.87em}
+.seg{display:flex;flex-wrap:wrap;gap:7px}.seg button{flex:1;min-width:100px;min-height:48px;border-radius:10px;border:1px solid #f3e2d8;background:#fff;cursor:pointer;font-size:1em;color:inherit}
+.dark .seg button{background:#241a17;border-color:#4a352d}.seg button.on{background:#FF9870;color:#4A302B;font-weight:800}
+.steps{font-size:13px;color:#795E56;padding:10px 14px 0}
+.sheet{border-top:2px solid #f3c9b8;background:#FFF8EF;padding:14px}.dark .sheet{background:#32241f}
+.kbd-note{font-size:13px;color:#795E56;padding:0 16px 14px;background:#fff8ef}
+</style></head><body>
+<header><h1>疫苗 V3 前端 UI 演示</h1>
+<p>全部为虚构数据。模拟保存明确标注，<b>不会写入</b>任何真实记录。对应组件在 miniprogram/components/vaccine-ui/，本页仅为可点击预览。</p></header>
+<div class="toolbar" id="toolbar"></div>
+<nav class="nav" id="nav"></nav>
+<div class="kbd-note">视觉回归：切换 320 / 390 / 440 宽度、大字体、深色；状态均有文字，不只靠颜色。键盘遮挡与底部安全区需真机验证（本页仅预留安全区内边距）。</div>
+<div class="stage"><div class="phone" id="phone"><div class="steps" id="steps"></div><div class="screen" id="screen"></div><div id="sheet"></div></div></div>
+<script>
+var S={view:'home',width:390,dark:false,large:false,day:'2026-06-11',items:2,save:'idle',scenario:'flow',region:'陕西省 › 西安市',mode:'mixed',je:'',ha:'hai',expanded:false,confirm:'',flowStep:1};
+var NAV=[['home','UI-01 首页/月历'],['register','UI-02 登记'],['aftercare','UI-03 观察'],['region','UI-04 接种地/方案'],['preview','UI-05 变更预览'],['detail','UI-06 详情'],['states','UI-07 状态/回归']];
+var COMMON=[['在门诊','接种后在现场留观至少30分钟，有任何不适立即告诉医护人员。无异常再离开。'],
+['立即呼救','呼吸困难、口唇发紫、面部或喉咙突然肿胀、抽搐、突然瘫软或叫不醒，或发热伴按压不褪色的皮疹，立即呼救。还在门诊就喊医护人员，离开后立即拨打120。'],
+['马上就医','未满3个月体温达到38℃，或3至6个月达到39℃，应立即就医。任何年龄如反复呕吐、明显少尿、拒奶、精神很差或持续哭闹难以安抚，也要马上就医，不必等到体温升高。'],
+['及时就诊','发热持续不退、局部红肿扩大、出现新皮疹或症状越来越重，及时就医并告知接种单位。说清疫苗名称、实种时间和症状开始时间。'],
+['在家照护','轻微不适且精神、进食尚好时，让孩子休息，按平常方式喂奶或提供适龄饮品，留意体温、精神、吃奶和尿量。不自行预防性使用退热药。'],
+['提醒','这些是可能出现的表现。接种后出现症状也可能与其他疾病有关，不能只凭时间判断原因。任何时候出现危险信号都要立即处理。']];
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function tag(t,c){return '<span class="tag '+(c||'')+'">'+esc(t)+'</span>'}
+function btn(label,act,cls){return '<button class="btn '+(cls||'')+'" data-act="'+act+'">'+esc(label)+'</button>'}
+function renderToolbar(){
+ document.getElementById('toolbar').innerHTML=[320,390,440].map(function(w){return '<button data-w="'+w+'" class="'+(S.width===w?'on':'')+'">'+w+'px</button>'}).join('')
+ +'<button data-t="dark" class="'+(S.dark?'on':'')+'">深色</button><button data-t="large" class="'+(S.large?'on':'')+'">大字体</button>'
+ +'<button data-t="reset">重置演示</button>';
+ document.getElementById('nav').innerHTML=NAV.map(function(n){return '<button data-v="'+n[0]+'" class="'+(S.view===n[0]?'on':'')+'">'+n[1]+'</button>'}).join('');
+ var p=document.getElementById('phone');p.className='phone'+(S.width===320?' w320':S.width===440?' w440':'')+(S.dark?' dark':'');
+ document.getElementById('screen').className='screen'+(S.large?' large':'');
+ document.getElementById('steps').textContent='首批流程：月历进入 → 同次两种 → 保存成功（模拟）→ 观察 → 历史回看。当前视图：'+S.view;
+}
+function home(){
+ var cells='';var marks={9:'●计划',10:'●门诊已约',11:'!待核对',18:'✓已接种'};
+ for(var i=0;i<3;i++)cells+='<div class="cell"></div>';
+ for(var d=1;d<=30;d++){var date='2026-06-'+(d<10?'0':'')+d;cells+='<div class="cell '+(S.day===date?'sel':'')+'" data-day="'+date+'"><div>'+d+'</div><div class="marks">'+(marks[d]||'')+'</div></div>'}
+ var dayItems=S.day==='2026-06-11'
+  ? item('五联（虚构）','个人计划 6月9日 · 门诊已约 6月10日','已过计划日 · 待核对','warn','自己计划')
+   +item('口服轮状（虚构）','同日第二项，登记一项后另一项仍在','已过计划日 · 待核对','warn','自己计划')
+  : S.day==='2026-06-18'? item('乙肝 第3剂（虚构）','实种日显示已打','已登记接种','ok','实种')
+  : '<p class="sub">当天没有接种安排。状态：空</p>';
+ return '<div class="wrap">'+btn(S.region+' ›','region')+btn('调整方案 ›','region')+'</div>'
+ +'<div class="card" style="margin-top:12px"><div class="sub">下一次</div><div class="title">6月11日 · 五联、口服轮状（虚构）</div>'
+ +tag('已过计划日 · 待核对','warn')+tag('自己计划','grey')+'<div class="sub">已登记 5 剂 · 待安排 2 项 · 待核对 2 项（不以固定总数作分母）</div>'
+ +'<div class="wrap" style="margin-top:10px">'+btn('记录接种','register','primary')+'</div></div>'
+ +'<div class="card"><div class="row">'+btn('上月','noop')+'<div class="title">2026年6月 ▾</div>'+btn('下月','noop')+'</div>'
+ +'<div class="grid sub">'+['一','二','三','四','五','六','日'].map(function(x){return '<div>'+x+'</div>'}).join('')+'</div>'
+ +'<div class="grid">'+cells+'</div><p class="sub">标记说明：●计划　✓已接种　!待核对。状态同时有文字。点日期看当日多项。</p>'
+ +'<div class="title">'+esc(S.day)+' 当日</div>'+dayItems+'</div>'
+ +'<div class="card"><div class="title">其他首页状态</div><div class="wrap" style="margin-top:10px">'
+ +btn('无方案','home-unset')+btn('明确空方案','home-empty')+btn('已约','home-booked')+btn('同日部分完成','home-partial')+'</div>'
+ +'<div id="homeState" style="margin-top:10px"></div></div>';
+}
+function item(t,sub,st,tone,kind){return '<div class="item" data-act="detail"><div class="body"><b>'+esc(t)+'</b><div class="sub">'+esc(sub)+'</div>'+tag(st,tone)+tag(kind,'grey')+'</div><div>›</div></div>'}
+function register(){
+ var names=[['五联（虚构）','第1剂 · 注射'],['五价口服轮状（虚构）','第1剂 · 口服']];
+ var cards='';
+ for(var i=0;i<S.items;i++){cards+='<div class="card"><div class="row"><div class="title">'+names[i][0]+'</div>'+tag('待保存','warn')+'</div>'
+  +'<div class="sub">'+names[i][1]+'</div><label>产品原名（按接种证）</label><input class="field" value="'+names[i][0]+'">'
+  +'<label>剂次</label><div class="btn" style="justify-content:flex-start">'+names[i][1].split(' · ')[0]+' ›</div>'
+  +(S.save==='invalid'&&i===1?'<div class="err">第二项日期早于出生日期，请核对。状态：字段错误，其余输入保留。</div>':'')
+  +'<div class="wrap" style="margin-top:10px">'+btn(S.expanded?'收起批号、费用和备注':'展开批号、费用和备注（可选）','expand')+'</div>'
+  +(S.expanded?'<label>批号（可选）</label><input class="field" placeholder="按接种证填写"><label>实际支付（可选，0 元和未填写分开）</label><input class="field" placeholder="未填写"><label>备注（可选）</label><input class="field" placeholder="可选">':'')
+  +(S.items>1?'<div class="wrap" style="margin-top:10px">'+btn('移除这一项','remove','danger')+'</div>':'')+'</div>'}
+ var banner=S.save==='failed'?'<div class="banner bad">未能保存，请重试。状态：保存失败（模拟），已填写内容保留在本页。安全信息仍可打开。</div>'
+  :S.save==='conflict'?'<div class="banner">记录有更新，请重新核对。状态：冲突（模拟）。未提交输入保留供比对。</div>'
+  :S.save==='saving'?'<div class="banner info">正在保存…状态：保存中（模拟），请勿重复点击。</div>':'';
+ return '<div class="card"><div class="title">记录接种</div>'+tag('刚在门诊接种')+tag('同次共用日期与门诊','grey')
+ +'<p class="sub">单剂沿用现有快捷路径；多品种按需点“再加一种”。现场和补录入口可辨，默认不凭日期自动勾选现场。</p>'+banner
+ +'<label>接种日期</label><div class="btn" style="justify-content:flex-start">2026-06-11 ›</div>'
+ +'<label>门诊 / 接种地（可选）</label><input class="field" value="虚构社区卫生服务中心"></div>'+cards
+ +(S.items<2?'<div class="wrap">'+btn('＋ 再加一种（同次接种）','add')+'</div>':'')
+ +'<div class="wrap" style="margin-top:12px">'+btn('取消','cancel-reg')
+ +(S.save==='conflict'?btn('查看差异并重新载入','reload'):'')
+ +(S.save==='failed'?btn('重试保存（模拟）','save-ok','primary'):S.save==='saving'?'<button class="btn primary" disabled>保存中…</button>':btn('保存本次接种（模拟）','save-ok','primary'))+'</div>'
+ +'<div class="wrap" style="margin-top:8px">'+btn('模拟保存失败','save-fail')+btn('模拟冲突','save-conflict')+btn('仅登记一项','single')+btn('补录入口','backfill')+'</div>'
+ +'<p class="sub">模拟保存不会写入。更正本剂与再记一剂在详情页区分。</p>';
+}
+function aftercare(ctx){
+ ctx=ctx||S.ctx||'onsite';
+ var head=ctx==='history'?tag('历史回看 · 不重新计时','grey')+'<div class="banner info">接种当时应在门诊留观至少30分钟。此处是历史记录，不重新计时。</div>'
+  :ctx==='public'?tag('公共求助 · 无需登录','grey'):ctx==='failed'?tag('保存未成功 · 先看安全信息','bad')+'<div class="banner bad">未能保存，请重试。不要把本次当作已保存。</div>'
+  :tag('刚在门诊接种','warn');
+ var prods='<div class="card"><div class="row"><div class="title">五联（虚构）</div>'+tag('第1剂')+'</div><p class="sub">重点观察时间：前1至2天</p><label>可能出现</label><div>· 针口疼痛、红肿，可能发热、哭闹增多、吃得少。</div><label>护理与专属警示</label><div>持续哭闹哄不好或整条肢体明显肿胀时马上就医。轻微针口不适可用干净凉湿毛巾轻敷。</div><p class="sub">依据：R05、R15、R16、R07</p></div>'
+ +'<div class="card"><div class="row"><div class="title">口服轮状病毒疫苗（虚构）</div>'+tag('第1剂')+'</div><p class="sub">重点观察时间：任何时候都要留意，尤其是第1、2剂后的一周</p><label>可能出现</label><div>· 可能短暂烦躁、轻微腹泻或呕吐。注意吃奶、精神和尿量。</div><label>护理与专属警示</label><div>若一阵阵剧烈哭闹、蜷腿像肚子痛，或反复呕吐、便血、突然虚弱，立即去儿科急诊排查肠套叠。不要等到便血，也不要等下次提醒。任何剂次后都要留意。留意吃奶、呕吐和尿量。就诊时告诉医生口服轮状疫苗的日期。</div><p class="sub">依据：R05、R17、R18、R04</p></div>';
+ if(ctx==='unknown')prods='<div class="card"><div class="title">品种还不清楚（虚构原名：流感，途径不明）</div><p>展示通用安全提示并建议查接种证，不猜产品；途径不明时不显示针口反应，也不按鼻喷处理。</p></div>';
+ if(ctx==='nasal')prods='<div class="card"><div class="row"><div class="title">流感减毒活（鼻喷）（虚构）</div>'+tag('本季1剂')+'</div><p class="sub">重点观察时间：接种后头几天</p><label>可能出现</label><div>· 可能流鼻涕、鼻塞或头痛。</div><label>护理与专属警示</label><div>若出现喘鸣及时就医，出现呼吸困难立即呼救。请留意精神、进食和体温，向接种门诊咨询持续的不适。</div><p class="sub">依据：R05。鼻喷不显示针口反应。</p></div>';
+ if(ctx==='oral')prods='<div class="card"><div class="row"><div class="title">口服脊灰 bOPV（虚构）</div>'+tag('全程第3剂')+'</div><p class="sub">重点观察时间：接种后头几天</p><label>可能出现</label><div>· 可能短暂发热、恶心、呕吐或腹泻。</div><label>护理与专属警示</label><div>反复呕吐或尿量明显减少要马上就医。如果服苗后很快吐出，告诉接种医生，由门诊判断如何处理。</div><p class="sub">依据：R10。口服不显示针口反应。</p></div>';
+ return '<div class="card"><div class="title">接种后观察</div><p class="sub">虚构到诊：2026-06-11 · 五联 + 口服轮状同次登记</p>'+head
+ +(S.offline?tag('离线可读','grey'):'')+'</div>'
+ +'<div class="card"><div class="title">共用提示（只显示一次，专属危险信号直接可见）</div>'
+ +COMMON.map(function(c){return '<div class="item"><div class="body"><b>'+c[0]+'</b><div>'+c[1]+'</div></div></div>'}).join('')
+ +'<div class="wrap" style="margin-top:10px">'+btn('拨打 120（点击后确认）','call120','danger')+btn('记录接种后出现的症状','noop')+'</div>'
+ +'<p class="sub">严重情况先求助，不等待填写表单。不启用倒计时。</p></div>'+prods
+ +'<div class="card"><div class="title">其他观察场景</div><div class="wrap" style="margin-top:10px">'
+ +btn('未知品种','ctx-unknown')+btn('口服','ctx-oral')+btn('鼻喷','ctx-nasal')+btn('断网','ctx-offline')+btn('无登录公共求助','ctx-public')+btn('补录回看','ctx-history')+'</div></div>'
+ +'<div class="wrap">'+btn('历史回看（详情）','detail')+btn('关闭本次展示','home')+'</div>';
+}
+function region(){
+ var examples=[['陕西省 › 西安市','国家程序参考 · 西安市；陕西2026非免疫规划方案完整附件待核，费用待核。来源 S43、S44、S60。'],
+ ['上海市','本市程序列脊灰灭活四剂、麻腮风三剂；水痘1岁和4岁，甲肝两剂。来源 S17、S18。'],
+ ['江苏省','四剂脊灰灭活和两剂水痘，出生日期边界需核对；旧表口服与灭活不可叠加。来源 S20、S21。'],
+ ['新疆维吾尔自治区 › 新疆生产建设兵团','兵团为管理单位选项，不增算为第32个省级地区；乙脑扩围边界交门诊核对。来源 S03、S04。'],
+ ['地方活动示例（灵武市）','仅灵武市线索，正式范围、库存及期限待门诊核实，其他地市不套用。适用范围：灵武市。']];
+ return '<div class="card"><div class="title">接种地和方案</div><p class="sub">选择实际接种的省份，不读取定位。先预览，不写库。</p>'
+ +'<label>接种地</label><div class="btn" style="justify-content:flex-start">'+esc(S.region)+' ›</div>'
+ +'<label>方案模式（沿用原页三种模式）</label><div class="seg">'+[['free','全免费'],['mixed','免费＋自费'],['custom','自定义']].map(function(m){return '<button data-mode="'+m[0]+'" class="'+(S.mode===m[0]?'on':'')+'">'+m[1]+(S.mode===m[0]?'（已选）':'')+'</button>'}).join('')+'</div>'
+ +'<p class="sub">目录“免费参考”仅作筛选；个人费用结论需核对，默认待核。</p></div>'
+ +'<div class="card"><div class="title">乙脑剂型</div><div class="seg"><button data-je="jel" class="'+(S.je==='jel'?'on':'')+'">乙脑减毒活</button><button data-je="jei" class="'+(S.je==='jei'?'on':'')+'">乙脑灭活</button></div>'
+ +(!S.je?'<div class="banner" style="margin-top:10px">状态：未选剂型。只留一个待核入口，不把两支都加入计划。</div>':'<p class="sub">已选一支，另一支不加入。</p>')+'</div>'
+ +'<div class="card"><div class="title">甲肝剂型</div><div class="seg"><button data-ha="hal" class="'+(S.ha==='hal'?'on':'')+'">甲肝减毒活</button><button data-ha="hai" class="'+(S.ha==='hai'?'on':'')+'">甲肝灭活（已选）</button></div></div>'
+ +'<div class="card"><div class="title">项目示例（虚构）</div>'
+ +item('麻腮风 第1剂','8月龄参考','费用：待核','warn','来源：国家程序参考')
+ +item('五联 第1剂','与百白破、脊灰、Hib 逐剂核对','费用：待核','warn','适用范围：按门诊方案')
+ +item('水痘 第1剂','地方程序差异需核对','费用：待核','warn','适用范围：见地区示例')
+ +'</div><div class="card"><div class="title">地区示例（虚构演示）</div>'
+ +examples.map(function(e){return '<div class="item"><div class="body"><b>'+e[0]+'</b><div class="sub">'+e[1]+'</div></div><div>›</div></div>'}).join('')+'</div>'
+ +'<div class="wrap">'+btn('先不确定','home')+btn('查看变化预览','preview','primary')+'</div>';
+}
+function preview(){
+ var groups=[['保留','ok',[['乙肝 第3剂（已打）','实种 2026-06-18','保留不变','已打不可静默覆盖']]],
+ ['新增','ok',[['口服脊灰待核项','—','新增待核对','上海转陕西示例：新增口服冲突待核']]],
+ ['改期','warn',[['五联 第2剂','原约 2026-07-11','变为 2026-07-18','已有预约改期需确认']]],
+ ['移出','grey',[['上海脊灰灭活后续项','原计划','移出未来计划','历史保留']]],
+ ['可能重复','bad',[['百白破相关项','五联已覆盖？','可能重复','五联改四联示例：逐项核对']]],
+ ['待核对','warn',[['乙脑剂型','未选','待核对','未选剂型不生成两套']]]];
+ return '<div class="card"><div class="title">变更预览</div><p class="sub">上海市 → 陕西省（虚构示例）；另含五联改四联、已有预约、已打不可静默覆盖。</p>'
+ +'<div class="banner">有待核对与可能重复项，确认前请逐项核对。取消回到原选择，不改库。</div></div>'
+ +groups.map(function(g){return '<div class="card"><div class="row"><div class="title">'+g[0]+'</div>'+tag(g[2].length+' 项',g[1])+'</div>'
+  +g[2].map(function(it){return '<div class="item"><div class="body"><b>'+it[0]+'</b><div class="sub">原来：'+it[1]+'</div><div class="sub">变为：'+it[2]+'</div><div class="sub">'+it[3]+'</div></div><div>›</div></div>'}).join('')+'</div>'}).join('')
+ +'<div class="wrap">'+btn('取消，回到原选择','region')+btn('确认加入日历（模拟）','preview-ok','primary')+'</div>';
+}
+function detail(){
+ return '<div class="card"><div class="title">五联 第1剂（虚构）</div>'+tag('已登记接种','ok')+tag('实种','grey')
+ +'<div class="item"><div class="body"><div class="sub">个人计划日</div><b>2026-06-09</b></div></div>'
+ +'<div class="item"><div class="body"><div class="sub">门诊预约日</div><b>2026-06-10</b></div></div>'
+ +'<div class="item"><div class="body"><div class="sub">实种日期</div><b>2026-06-11</b></div></div>'
+ +'<p class="sub">三日期分开显示；日历只在实种日显示已打，原约日期留在详情。</p></div>'
+ +'<div class="card"><div class="title">关联变化</div><div>· 更正或撤销后，受影响计划回到待核对</div><div>· 观察备注不自动归给其他疫苗</div><div>· 同次多种逐条更正</div></div>'
+ +'<div class="card"><div class="title">可以做什么</div><div class="wrap" style="margin-top:10px">'
+ +btn('再记一剂','register')+btn('更正本剂','correct')+btn('接种后观察','ctx-history')
+ +btn('暂缓','confirm-hold')+btn('改期','confirm-reschedule')+btn('仅撤销这一剂','confirm-void-one','danger')+btn('撤销本次全部','confirm-void-all','danger')+'</div></div>'
+ +'<div class="card"><div class="title">家庭视图（公共资料）</div><div class="banner info">家庭视图只展示公共资料：不显示私人名称、数量、备注和提醒，也没有登记或修改入口。</div>'
+ +item('接种后观察公共指引','通用求助可查','公共资料','grey','只读')+'</div>';
+}
+function states(){
+ return '<div class="card"><div class="title">视觉回归与状态</div><p class="sub">长名称、空态、加载失败、大字体、深浅主题、键盘遮挡、底部安全区、双击及返回后状态。状态有文字，不只靠颜色。</p></div>'
+ +'<div class="card"><div class="title">13价肺炎球菌结合疫苗（虚构长名称示例，窄屏换行不截断）</div>'+tag('状态：待核对','warn')+'<p class="sub">来源与状态在 320px、大字体下仍可见；保存按钮不被遮挡（真机待验键盘）。</p></div>'
+ +'<div class="card"><div class="empty" style="text-align:center;color:#795E56;padding:20px">当天没有接种安排。<br>状态：空</div><div class="wrap">'+btn('返回','home')+'</div></div>'
+ +'<div class="card"><div class="banner bad">加载失败：网络不可用（模拟）。状态：失败</div><div class="wrap">'+btn('重新加载','states','primary')+'</div></div>'
+ +'<div class="card"><div class="banner info">正在加载…状态：加载中</div><div class="banner ok">已记下这次接种（模拟）。状态：保存成功（模拟，未写入）</div>'
+ +'<p class="sub">双击保存：保存中按钮禁用，只派发一次意图（组件层）；返回后状态由外部传入 model 恢复，组件不自行存业务状态。</p>'
+ +'<div class="wrap">'+btn('双击保存演示','double-save','primary')+'</div><div id="dbl"></div></div>';
+}
+var VIEWS={home:home,register:register,aftercare:function(){return aftercare()},region:region,preview:preview,detail:detail,states:states};
+function render(){renderToolbar();document.getElementById('screen').innerHTML=VIEWS[S.view]();
+ document.getElementById('sheet').innerHTML=S.confirm?sheet(S.confirm):''}
+function sheet(kind){
+ var map={'cancel-reg':['取消这次登记？','未保存的输入会离开本页；已保存的记录不受影响。','确认取消','home'],
+ 'confirm-hold':['暂缓这一项？','暂缓后保留原品种及备注，进入待安排，不生成“今天”。','确认暂缓','detail'],
+ 'confirm-reschedule':['改期？','请说明更改哪类日期：个人计划日或门诊预约日。原日期保留在详情。','确认改期（模拟）','detail'],
+ 'confirm-void-one':['仅撤销这一剂？','只撤销五联这一剂；同次口服轮状保留。受影响计划回到待核对，观察备注留在撤销历史。','确认仅撤销这一剂','detail'],
+ 'confirm-void-all':['撤销本次全部？','撤销本次全部两剂。受影响计划回到待核对，不自动生成补种日。','确认撤销本次全部','detail'],
+ 'call120':['拨打 120？','点击确认后才调用电话（演示不拨打）。境外请联系当地急救。','确认拨打（演示）','aftercare']};
+ var m=map[kind];if(!m)return '';
+ return '<div class="sheet"><div class="title">'+m[0]+'</div><p>'+m[1]+'</p><div class="wrap">'+btn('先不操作','sheet-close')+btn(m[2],'sheet-ok','danger')+'</div></div>';
+}
+document.addEventListener('click',function(e){
+ var t=e.target.closest('[data-w],[data-t],[data-v],[data-act],[data-day],[data-mode],[data-je],[data-ha]');if(!t)return;
+ if(t.dataset.w){S.width=+t.dataset.w;render();return}
+ if(t.dataset.t){if(t.dataset.t==='reset'){S.view='home';S.save='idle';S.items=2;S.ctx='onsite';S.offline=false;S.confirm=''}else S[t.dataset.t]=!S[t.dataset.t];render();return}
+ if(t.dataset.v){S.view=t.dataset.v;S.confirm='';render();return}
+ if(t.dataset.day){S.day=t.dataset.day;render();return}
+ if(t.dataset.mode){S.mode=t.dataset.mode;render();return}
+ if(t.dataset.je){S.je=t.dataset.je;render();return}
+ if(t.dataset.ha){S.ha=t.dataset.ha;render();return}
+ var a=t.dataset.act;
+ if(a==='noop')return;
+ if(a==='home'){S.view='home'}else if(a==='register'){S.view='register';S.save='idle'}
+ else if(a==='region'){S.view='region'}else if(a==='preview'){S.view='preview'}
+ else if(a==='detail'){S.view='detail'}else if(a==='states'){S.view='states'}
+ else if(a==='add'){S.items=2}else if(a==='remove'){S.items=1}
+ else if(a==='single'){S.items=1;S.save='idle'}
+ else if(a==='expand'){S.expanded=!S.expanded}
+ else if(a==='save-fail'){S.save='failed'}else if(a==='save-conflict'){S.save='conflict'}
+ else if(a==='reload'){S.save='idle'}
+ else if(a==='save-ok'){S.save='saving';render();setTimeout(function(){S.save='idle';S.view='success';render()},450);return}
+ else if(a==='backfill'){S.view='register';S.save='idle';setTimeout(function(){alert('补录入口（演示）：默认补录，不凭日期自动勾选现场；补录保存后只给回看入口，不弹现场观察。')},10)}
+ else if(a==='correct'){S.view='register';S.save='idle';setTimeout(function(){alert('更正本剂（演示）：只改这一剂，与“再记一剂”区分。')},10)}
+ else if(a.indexOf('ctx-')===0){S.ctx=a.slice(4);if(S.ctx==='offline'){S.offline=true;S.ctx='onsite'}S.view='aftercare'}
+ else if(a==='call120'){S.confirm='call120'}
+ else if(a.indexOf('confirm-')===0||a==='cancel-reg'){S.confirm=a}
+ else if(a==='sheet-close'){S.confirm=''}
+ else if(a==='sheet-ok'){S.confirm='';S.view='detail'}
+ else if(a==='preview-ok'){alert('模拟确认：未写入。取消则回到原选择。')}
+ else if(a==='double-save'){document.getElementById('dbl').innerHTML='<div class="banner info">已派发一次保存意图（模拟），第二次点击被保存中状态拦截。</div>';return}
+ else if(a.indexOf('home-')===0){var m={'home-unset':'状态：未设方案。显示“按接种证记录”和“选接种方案”，无隐式待办。','home-empty':'状态：明确空方案，已选择 0 项。保留空选项，不补 22 条预约。','home-booked':'状态：门诊已约。显示门诊日期优先，记录本身不会向医院预约。','home-partial':'状态：同日部分完成。已打一项，另一预约仍在，待办由 2 项变 1 项。'};
+   document.getElementById('homeState').innerHTML='<div class="banner info">'+m[a]+'</div>';return}
+ render();
+});
+VIEWS.success=function(){return '<div class="card" style="text-align:center;padding:24px 14px"><div class="title">已记下这次接种（模拟）</div><p class="sub">状态：保存成功（模拟，未写入）。现场登记仅弹一次观察卡。</p>'+tag('模拟保存 · 未写入','warn')
+ +'<div class="wrap" style="margin-top:14px">'+btn('查看接种后观察','ctx-onsite','primary')+btn('历史回看','detail')+'</div></div>'};
+var q=new URLSearchParams(location.search);
+if(q.get('view')&&VIEWS[q.get('view')])S.view=q.get('view');
+if(q.get('ctx'))S.ctx=q.get('ctx');
+if(q.get('w'))S.width=+q.get('w');
+if(q.get('dark'))S.dark=true;if(q.get('large'))S.large=true;
+if(q.get('save'))S.save=q.get('save');
+render();
+</script></body></html>

@@ -1,0 +1,1 @@
+{ "desc": "临时预览", "rules": [{ "action": "disallow", "page": "*" }] }

@@ -1,0 +1,13 @@
+<view class="vu {{theme==='dark'?'dark':''}} {{largeFont?'large':''}}">
+  <view class="card">
+    <view style="text-align:center;padding:24rpx 8rpx">
+      <view class="title">{{model.title}}</view>
+      <view class="sub" style="font-size:1em">{{model.text}}</view>
+      <view style="margin-top:12rpx"><text class="tag {{model.tone}}">状态：{{model.statusLabel}}</text></view>
+      <view class="wrap-row" style="margin-top:24rpx" wx:if="{{model.actionLabel}}">
+        <view class="btn primary grow" bindtap="fire" data-event="tapaction" data-intent="primary">{{model.actionLabel}}</view>
+        <view class="btn grow" wx:if="{{model.secondaryLabel}}" bindtap="fire" data-event="tapsecondary" data-intent="secondary">{{model.secondaryLabel}}</view>
+      </view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,6 @@
+{
+  "pages": ["pages/demo/demo"],
+  "window": { "navigationBarTitleText": "疫苗V3 UI临时预览（虚构）", "navigationBarBackgroundColor": "#FFF8EF", "navigationBarTextStyle": "black", "backgroundColor": "#FFF8EF" },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

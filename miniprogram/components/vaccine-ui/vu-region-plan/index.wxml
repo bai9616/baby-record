@@ -1,0 +1,50 @@
+<view class="vu {{theme==='dark'?'dark':''}} {{largeFont?'large':''}}">
+  <view class="card">
+    <view class="title">接种地和方案</view>
+    <view class="sub">选择实际接种的省份，不读取定位，不按户籍推断。先预览，不写库。</view>
+    <view class="field-label">接种地</view>
+    <view class="field" bindtap="fire" data-event="tapregion" data-intent="region">{{model.regionLabel || '未选择 · 先看全国参考'}} ›</view>
+    <view class="sub" wx:if="{{model.scopeNote}}">{{model.scopeNote}}</view>
+    <view class="field-label">方案模式（三种模式沿用原页）</view>
+    <view class="seg">
+      <view wx:for="{{model.modes}}" wx:key="id" class="seg-btn {{item.selected?'on':''}}" bindtap="fire" data-event="tapmode" data-intent="mode" data-id="{{item.id}}">{{item.label}}{{item.selected?'（已选）':''}}</view>
+    </view>
+    <view class="sub">{{model.modeHint}}</view>
+  </view>
+  <view class="card" wx:for="{{model.choiceGroups}}" wx:key="id">
+    <view class="title">{{item.title}}</view>
+    <view class="sub">{{item.hint}}</view>
+    <view class="seg" style="margin-top:16rpx">
+      <view wx:for="{{item.options}}" wx:key="id" class="seg-btn {{item.selected?'on':''}}" bindtap="fire" data-event="tapchoice" data-intent="choice" data-id="{{item.id}}" data-group="{{item.groupId}}">{{item.label}}{{item.selected?'（已选）':''}}</view>
+    </view>
+    <view class="banner warn" wx:if="{{item.unselected}}">状态：未选剂型。未选时只留一个待核入口，不把两支都加入计划。</view>
+  </view>
+  <view class="card">
+    <view class="title">{{model.listTitle}}</view>
+    <view wx:if="{{!model.items.length}}" class="empty">没有可展示项目。状态：空，可返回或先不确定。</view>
+    <view class="item" wx:for="{{model.items}}" wx:key="id" bindtap="fire" data-event="tapitem" data-intent="toggle-item" data-id="{{item.id}}">
+      <view class="item-body">
+        <view class="item-title">{{item.selected?'☑':'☐'}} {{item.name}}</view>
+        <view class="item-sub" wx:if="{{item.note}}">{{item.note}}</view>
+        <view style="margin-top:8rpx">
+          <text class="tag {{item.feeTone}}">费用：{{item.feeLabel}}</text>
+          <text class="tag grey" wx:if="{{item.scopeLabel}}">适用范围：{{item.scopeLabel}}</text>
+          <text class="tag ok" wx:if="{{item.lockedLabel}}">{{item.lockedLabel}}</text>
+        </view>
+        <view class="item-sub" wx:if="{{item.sourceLabel}}">来源：{{item.sourceLabel}}</view>
+      </view>
+      <view class="chev">›</view>
+    </view>
+  </view>
+  <view class="card" wx:if="{{model.examples.length}}">
+    <view class="title">地区示例（虚构演示）</view>
+    <view class="item" wx:for="{{model.examples}}" wx:key="id" bindtap="fire" data-event="tapexample" data-intent="example" data-id="{{item.id}}">
+      <view class="item-body"><view class="item-title">{{item.title}}</view><view class="item-sub">{{item.note}}</view></view>
+      <view class="chev">›</view>
+    </view>
+  </view>
+  <view class="wrap-row">
+    <view class="btn grow" bindtap="fire" data-event="tapskip" data-intent="undecided">先不确定</view>
+    <view class="btn primary grow" bindtap="fire" data-event="tappreview" data-intent="preview">查看变化预览</view>
+  </view>
+</view>
