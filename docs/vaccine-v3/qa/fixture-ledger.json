@@ -1,0 +1,166 @@
+{
+  "format": 1,
+  "childId": "example01",
+  "revision": 1,
+  "contentVersion": "CN-20261228-dev.3",
+  "legacyFingerprint": "c394e5d5138dddac2e91b60a7167100b967335bae169d75f0e5d441f1987f5c8",
+  "lastOp": {
+    "id": "syntheticOp1",
+    "payloadFingerprint": "46c0f23bb3f2166baac9dccc76fcbc67b3cbad901db0e9ca01992fbd742d2425"
+  },
+  "selection": {
+    "mode": "mixed",
+    "region": {
+      "province": "610000",
+      "city": "西安市",
+      "district": null,
+      "corps": false
+    },
+    "program": "national",
+    "je": null,
+    "ha": null
+  },
+  "plans": [
+    {
+      "id": "p1",
+      "productKey": "opt_five",
+      "displayName": "五联",
+      "route": "injection",
+      "productDose": 1,
+      "seriesDose": null,
+      "season": null,
+      "region": {
+        "province": "610000",
+        "city": "西安市",
+        "district": null,
+        "corps": false
+      },
+      "fee": "verify",
+      "note": null,
+      "sourceVersion": "CN-20261228-dev.3",
+      "clinic": null,
+      "state": "confirmed",
+      "targets": [
+        "DTaP-1",
+        "POLIO-1",
+        "HIB-1"
+      ],
+      "manualDate": "2026-06-09",
+      "appointmentDate": "2026-06-10",
+      "referenceStart": null,
+      "referenceEnd": null,
+      "remind": true,
+      "replaces": null
+    },
+    {
+      "id": "p2",
+      "productKey": "opt_rota5",
+      "displayName": "五价轮状 RV5",
+      "route": "oral",
+      "productDose": 1,
+      "seriesDose": null,
+      "season": null,
+      "region": {
+        "province": "610000",
+        "city": "西安市",
+        "district": null,
+        "corps": false
+      },
+      "fee": "verify",
+      "note": null,
+      "sourceVersion": "CN-20261228-dev.3",
+      "clinic": null,
+      "state": "confirmed",
+      "targets": [
+        "ROTA-A-1"
+      ],
+      "manualDate": "2026-06-09",
+      "appointmentDate": "2026-06-10",
+      "referenceStart": null,
+      "referenceEnd": null,
+      "remind": true,
+      "replaces": null
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "productKey": "opt_five",
+      "displayName": "五联",
+      "route": "injection",
+      "productDose": 1,
+      "seriesDose": null,
+      "season": null,
+      "region": {
+        "province": "610000",
+        "city": "西安市",
+        "district": null,
+        "corps": false
+      },
+      "fee": "verify",
+      "note": null,
+      "sourceVersion": "CN-20261228-dev.3",
+      "clinic": null,
+      "visitId": "visit1",
+      "actualDate": "2026-06-11",
+      "actualTime": null,
+      "status": "active",
+      "entry": "site",
+      "lot": null,
+      "paidFen": null,
+      "careVersion": "2026-12-28.2"
+    },
+    {
+      "id": "e2",
+      "productKey": "opt_rota5",
+      "displayName": "五价轮状 RV5",
+      "route": "oral",
+      "productDose": 1,
+      "seriesDose": null,
+      "season": null,
+      "region": {
+        "province": "610000",
+        "city": "西安市",
+        "district": null,
+        "corps": false
+      },
+      "fee": "verify",
+      "note": null,
+      "sourceVersion": "CN-20261228-dev.3",
+      "clinic": null,
+      "visitId": "visit1",
+      "actualDate": "2026-06-11",
+      "actualTime": null,
+      "status": "active",
+      "entry": "site",
+      "lot": null,
+      "paidFen": null,
+      "careVersion": "2026-12-28.2"
+    }
+  ],
+  "links": [
+    {
+      "id": "l1",
+      "planId": "p1",
+      "eventId": "e1",
+      "state": "active",
+      "confirmedBy": "clinic_checked",
+      "credits": [
+        "DTaP-1",
+        "POLIO-1",
+        "HIB-1"
+      ]
+    },
+    {
+      "id": "l2",
+      "planId": "p2",
+      "eventId": "e2",
+      "state": "active",
+      "confirmedBy": "user_match",
+      "credits": []
+    }
+  ],
+  "observations": [],
+  "reviews": [],
+  "notices": []
+}

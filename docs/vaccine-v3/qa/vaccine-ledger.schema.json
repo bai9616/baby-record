@@ -1,0 +1,946 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "小陶罐个人库 db.immunization v1",
+  "description": "适用单个本机宝宝。仅校验结构，业务约束按交付清单。null 表示未知，禁止推断。",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "region": {
+      "type": "object",
+      "properties": {
+        "province": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "city": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "district": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "corps": {
+          "type": "boolean"
+        },
+        "raw": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 90
+          }
+        }
+      },
+      "required": [
+        "province",
+        "city",
+        "district",
+        "corps"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "corps": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "province": {
+                "const": "650000"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "productKey": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 90
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "route": {
+          "enum": [
+            "injection",
+            "oral",
+            "nasal",
+            "unknown"
+          ]
+        },
+        "productDose": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seriesDose": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "season": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "region": {
+          "$ref": "#/$defs/region"
+        },
+        "fee": {
+          "enum": [
+            "national",
+            "local",
+            "conditional",
+            "self",
+            "verify"
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sourceVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "hold",
+            "review",
+            "cancelled"
+          ]
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "uniqueItems": true
+        },
+        "manualDate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "appointmentDate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "referenceStart": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "referenceEnd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "remind": {
+          "type": "boolean"
+        },
+        "clinic": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "replaces": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "originRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "ext": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "productKey",
+        "displayName",
+        "route",
+        "productDose",
+        "seriesDose",
+        "season",
+        "region",
+        "fee",
+        "note",
+        "sourceVersion",
+        "state",
+        "targets",
+        "manualDate",
+        "appointmentDate",
+        "referenceStart",
+        "referenceEnd",
+        "remind",
+        "clinic",
+        "replaces"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "confirmed"
+              }
+            }
+          },
+          "then": {
+            "anyOf": [
+              {
+                "properties": {
+                  "manualDate": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "appointmentDate": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "productKey": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 90
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "route": {
+          "enum": [
+            "injection",
+            "oral",
+            "nasal",
+            "unknown"
+          ]
+        },
+        "productDose": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seriesDose": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "season": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "region": {
+          "$ref": "#/$defs/region"
+        },
+        "fee": {
+          "enum": [
+            "national",
+            "local",
+            "conditional",
+            "self",
+            "verify"
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sourceVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "visitId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+        },
+        "actualDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "actualTime": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "void"
+          ]
+        },
+        "entry": {
+          "enum": [
+            "site",
+            "backfill",
+            "legacy"
+          ]
+        },
+        "clinic": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lot": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "paidFen": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "careVersion": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "originRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "ext": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "productKey",
+        "displayName",
+        "route",
+        "productDose",
+        "seriesDose",
+        "season",
+        "region",
+        "fee",
+        "note",
+        "sourceVersion",
+        "visitId",
+        "actualDate",
+        "actualTime",
+        "status",
+        "entry",
+        "clinic",
+        "lot",
+        "paidFen",
+        "careVersion"
+      ],
+      "additionalProperties": false
+    },
+    "link": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+        },
+        "planId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "confirmedBy": {
+          "enum": [
+            "user_match",
+            "clinic_checked"
+          ]
+        },
+        "credits": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "uniqueItems": true
+        },
+        "originRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "ext": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "eventId",
+        "planId",
+        "state",
+        "confirmedBy",
+        "credits"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "confirmedBy": {
+                "const": "user_match"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "credits": {
+                "maxItems": 0
+              },
+              "planId": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "planId": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "credits": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "observation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "visitId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+        },
+        "startDate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "startTime": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "status": {
+          "enum": [
+            "active",
+            "void"
+          ]
+        },
+        "originRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "ext": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "visitId",
+        "startDate",
+        "startTime",
+        "note",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "review": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "reason": {
+          "enum": [
+            "legacy",
+            "missing",
+            "duplicate",
+            "interval",
+            "cohort",
+            "product",
+            "date",
+            "changed",
+            "other"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "planId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eventId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "open",
+            "resolved"
+          ]
+        },
+        "originRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "ext": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "reason",
+        "label",
+        "planId",
+        "eventId",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "notice": {
+      "type": "object",
+      "properties": {
+        "planId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+        },
+        "due": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "day": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "action": {
+          "enum": [
+            "read_today",
+            "mute_this_date"
+          ]
+        }
+      },
+      "required": [
+        "planId",
+        "due",
+        "day",
+        "action"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": 1
+    },
+    "childId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "contentVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "legacyFingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "lastOp": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,96}$"
+        },
+        "payloadFingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "id",
+        "payloadFingerprint"
+      ],
+      "additionalProperties": false
+    },
+    "selection": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "unset",
+            "free",
+            "mixed",
+            "custom"
+          ]
+        },
+        "region": {
+          "$ref": "#/$defs/region"
+        },
+        "program": {
+          "enum": [
+            "national",
+            "regional",
+            "manual"
+          ]
+        },
+        "je": {
+          "enum": [
+            null,
+            "JEL",
+            "JEI"
+          ]
+        },
+        "ha": {
+          "enum": [
+            null,
+            "HAL",
+            "HAI"
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "region",
+        "program",
+        "je",
+        "ha"
+      ],
+      "additionalProperties": false
+    },
+    "plans": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/plan"
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/link"
+      }
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/observation"
+      }
+    },
+    "reviews": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/review"
+      }
+    },
+    "notices": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/notice"
+      }
+    },
+    "ext": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "format",
+    "childId",
+    "revision",
+    "contentVersion",
+    "legacyFingerprint",
+    "lastOp",
+    "selection",
+    "plans",
+    "events",
+    "links",
+    "observations",
+    "reviews",
+    "notices"
+  ],
+  "additionalProperties": false
+}

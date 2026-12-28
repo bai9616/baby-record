@@ -1,0 +1,733 @@
+[
+  {
+    "id": "V01",
+    "op": "plusMonths",
+    "input": {
+      "day": "2024-01-31",
+      "months": 1
+    },
+    "expected": "2024-02-29"
+  },
+  {
+    "id": "V02",
+    "op": "plusMonths",
+    "input": {
+      "day": "2024-01-31",
+      "months": 2
+    },
+    "expected": "2024-03-31"
+  },
+  {
+    "id": "V03",
+    "op": "plusMonths",
+    "input": {
+      "day": "2025-01-31",
+      "months": 1
+    },
+    "expected": "2025-02-28"
+  },
+  {
+    "id": "V04",
+    "op": "plusMonths",
+    "input": {
+      "day": "2024-02-29",
+      "months": 12
+    },
+    "expected": "2025-02-28"
+  },
+  {
+    "id": "V05",
+    "op": "plusMonths",
+    "input": {
+      "day": "2026-08-31",
+      "months": 6
+    },
+    "expected": "2027-02-28"
+  },
+  {
+    "id": "V06",
+    "op": "plusWeeks",
+    "input": {
+      "day": "2024-01-31",
+      "weeks": 6
+    },
+    "expected": "2024-03-13"
+  },
+  {
+    "id": "V07",
+    "op": "plusWeeks",
+    "input": {
+      "day": "2026-01-01",
+      "weeks": 32
+    },
+    "expected": "2026-08-13"
+  },
+  {
+    "id": "V08",
+    "op": "plusWeeks",
+    "input": {
+      "day": "2026-01-01",
+      "weeks": 36
+    },
+    "expected": "2026-09-10"
+  },
+  {
+    "id": "V09",
+    "op": "canRecordDate",
+    "input": {
+      "birth": "2026-01-16",
+      "today": "2026-06-11",
+      "candidate": "2026-02-28"
+    },
+    "expected": true
+  },
+  {
+    "id": "V10",
+    "op": "canRecordDate",
+    "input": {
+      "birth": "2026-01-16",
+      "today": "2026-06-11",
+      "candidate": "2026-02-29"
+    },
+    "expected": false
+  },
+  {
+    "id": "V11",
+    "op": "canRecordDate",
+    "input": {
+      "birth": "2026-01-16",
+      "today": "2026-06-11",
+      "candidate": "2026-02-31"
+    },
+    "expected": false
+  },
+  {
+    "id": "V12",
+    "op": "canRecordDate",
+    "input": {
+      "birth": "2026-01-16",
+      "today": "2026-06-11",
+      "candidate": "2026-06-12"
+    },
+    "expected": false
+  },
+  {
+    "id": "V13",
+    "op": "canRecordDate",
+    "input": {
+      "birth": "2026-01-16",
+      "today": "2026-06-11",
+      "candidate": "2026-01-15"
+    },
+    "expected": false
+  },
+  {
+    "id": "V14",
+    "op": "canRecordDate",
+    "input": {
+      "birth": "2026-01-16",
+      "today": "2026-06-11",
+      "candidate": "2026-06-11"
+    },
+    "expected": true
+  },
+  {
+    "id": "V15",
+    "op": "canRecordDate",
+    "input": {
+      "birth": "2026-01-16",
+      "today": "2026-06-11",
+      "candidate": "2026-2-28"
+    },
+    "expected": false
+  },
+  {
+    "id": "V16",
+    "op": "countNational06",
+    "input": {
+      "je": "JEL",
+      "ha": "HAL"
+    },
+    "expected": 22
+  },
+  {
+    "id": "V17",
+    "op": "countNational06",
+    "input": {
+      "je": "JEL",
+      "ha": "HAI"
+    },
+    "expected": 23
+  },
+  {
+    "id": "V18",
+    "op": "countNational06",
+    "input": {
+      "je": "JEI",
+      "ha": "HAL"
+    },
+    "expected": 24
+  },
+  {
+    "id": "V19",
+    "op": "countNational06",
+    "input": {
+      "je": "JEI",
+      "ha": "HAI"
+    },
+    "expected": 25
+  },
+  {
+    "id": "V20",
+    "op": "tableMonth",
+    "input": {
+      "code": "110000",
+      "id": "MAC-2"
+    },
+    "expected": null
+  },
+  {
+    "id": "V21",
+    "op": "tableMonth",
+    "input": {
+      "code": "110000",
+      "id": "JEL-1"
+    },
+    "expected": 12
+  },
+  {
+    "id": "V22",
+    "op": "tableMonth",
+    "input": {
+      "code": "120000",
+      "id": "MMR-3"
+    },
+    "expected": 60
+  },
+  {
+    "id": "V23",
+    "op": "tableMonth",
+    "input": {
+      "code": "310000",
+      "id": "IPV-4"
+    },
+    "expected": 18
+  },
+  {
+    "id": "V24",
+    "op": "tableMonth",
+    "input": {
+      "code": "320000",
+      "id": "VAR-2"
+    },
+    "expected": 48
+  },
+  {
+    "id": "V25",
+    "op": "tableMonth",
+    "input": {
+      "code": "330000",
+      "id": "OPV-4"
+    },
+    "expected": null
+  },
+  {
+    "id": "V26",
+    "op": "tableMonth",
+    "input": {
+      "code": "610000",
+      "id": "OPV-4"
+    },
+    "expected": 48
+  },
+  {
+    "id": "V27",
+    "op": "tableMonth",
+    "input": {
+      "code": "610000",
+      "id": "DTaP-5"
+    },
+    "expected": 72
+  },
+  {
+    "id": "V28",
+    "op": "tableMonth",
+    "input": {
+      "code": "540000",
+      "id": "JEL-1"
+    },
+    "expected": 8
+  },
+  {
+    "id": "V29",
+    "op": "intervalWindow",
+    "input": {
+      "target": "JEI-2",
+      "priorActual": "2026-08-31"
+    },
+    "expected": [
+      "2026-09-07",
+      "2026-09-10"
+    ]
+  },
+  {
+    "id": "V30",
+    "op": "intervalWindow",
+    "input": {
+      "target": "JEI-2",
+      "priorActual": null
+    },
+    "expected": null
+  },
+  {
+    "id": "V31",
+    "op": "intervalWindow",
+    "input": {
+      "target": "HPV2-2",
+      "priorActual": "2026-08-31"
+    },
+    "expected": [
+      "2027-02-28",
+      "2027-02-28"
+    ]
+  },
+  {
+    "id": "V32",
+    "op": "intervalWindow",
+    "input": {
+      "target": "HAI-2",
+      "priorActual": "2026-01-31"
+    },
+    "expected": null
+  },
+  {
+    "id": "V33",
+    "op": "intervalWindow",
+    "input": {
+      "target": "MA-2",
+      "priorActual": "2026-04-02"
+    },
+    "expected": null
+  },
+  {
+    "id": "V34",
+    "op": "reminder",
+    "input": {
+      "today": "2026-06-03",
+      "appointmentDate": "2026-06-10",
+      "manualDate": "2026-06-09",
+      "state": "confirmed",
+      "linked": false
+    },
+    "expected": "todo"
+  },
+  {
+    "id": "V35",
+    "op": "reminder",
+    "input": {
+      "today": "2026-06-04",
+      "appointmentDate": "2026-06-10",
+      "manualDate": "2026-06-09",
+      "state": "confirmed",
+      "linked": false
+    },
+    "expected": "none"
+  },
+  {
+    "id": "V36",
+    "op": "reminder",
+    "input": {
+      "today": "2026-06-09",
+      "appointmentDate": "2026-06-10",
+      "manualDate": "2026-06-09",
+      "state": "confirmed",
+      "linked": false
+    },
+    "expected": "todo"
+  },
+  {
+    "id": "V37",
+    "op": "reminder",
+    "input": {
+      "today": "2026-06-10",
+      "appointmentDate": "2026-06-10",
+      "manualDate": "2026-06-09",
+      "state": "confirmed",
+      "linked": false
+    },
+    "expected": "todo"
+  },
+  {
+    "id": "V38",
+    "op": "reminder",
+    "input": {
+      "today": "2026-06-11",
+      "appointmentDate": "2026-06-10",
+      "manualDate": "2026-06-09",
+      "state": "confirmed",
+      "linked": false
+    },
+    "expected": "review"
+  },
+  {
+    "id": "V39",
+    "op": "reminder",
+    "input": {
+      "today": "2026-07-10",
+      "appointmentDate": "2026-06-10",
+      "manualDate": "2026-06-09",
+      "state": "confirmed",
+      "linked": false
+    },
+    "expected": "review"
+  },
+  {
+    "id": "V40",
+    "op": "reminder",
+    "input": {
+      "today": "2026-06-10",
+      "appointmentDate": "2026-06-10",
+      "manualDate": null,
+      "state": "hold",
+      "linked": false
+    },
+    "expected": "none"
+  },
+  {
+    "id": "V41",
+    "op": "reminder",
+    "input": {
+      "today": "2026-06-10",
+      "appointmentDate": "2026-06-10",
+      "manualDate": null,
+      "state": "review",
+      "linked": false
+    },
+    "expected": "none"
+  },
+  {
+    "id": "V42",
+    "op": "reminder",
+    "input": {
+      "today": "2026-06-10",
+      "appointmentDate": "2026-06-10",
+      "manualDate": null,
+      "state": "cancelled",
+      "linked": false
+    },
+    "expected": "none"
+  },
+  {
+    "id": "V43",
+    "op": "reminder",
+    "input": {
+      "today": "2026-06-10",
+      "appointmentDate": "2026-06-10",
+      "manualDate": null,
+      "state": "confirmed",
+      "linked": true
+    },
+    "expected": "none"
+  },
+  {
+    "id": "V44",
+    "op": "overlap",
+    "input": {
+      "a": "opt_four",
+      "b": "IPV"
+    },
+    "expected": []
+  },
+  {
+    "id": "V45",
+    "op": "overlap",
+    "input": {
+      "a": "opt_five",
+      "b": "IPV"
+    },
+    "expected": [
+      "POLIO"
+    ]
+  },
+  {
+    "id": "V46",
+    "op": "overlap",
+    "input": {
+      "a": "opt_four",
+      "b": "DTaP"
+    },
+    "expected": [
+      "DTAP"
+    ]
+  },
+  {
+    "id": "V47",
+    "op": "overlap",
+    "input": {
+      "a": "opt_hib",
+      "b": "opt_flu"
+    },
+    "expected": []
+  },
+  {
+    "id": "V48",
+    "op": "overlap",
+    "input": {
+      "a": "opt_five",
+      "b": "opt_four"
+    },
+    "expected": [
+      "DTAP",
+      "HIB"
+    ]
+  },
+  {
+    "id": "V49",
+    "op": "overlap",
+    "input": {
+      "a": "opt_var",
+      "b": "VAR"
+    },
+    "expected": [
+      "VAR"
+    ]
+  },
+  {
+    "id": "V50",
+    "op": "checkLiveSpacing",
+    "input": {
+      "a": "MMR",
+      "b": "VAR",
+      "days": 27
+    },
+    "expected": true
+  },
+  {
+    "id": "V51",
+    "op": "checkLiveSpacing",
+    "input": {
+      "a": "MMR",
+      "b": "VAR",
+      "days": 28
+    },
+    "expected": false
+  },
+  {
+    "id": "V52",
+    "op": "checkLiveSpacing",
+    "input": {
+      "a": "MMR",
+      "b": "VAR",
+      "days": 0
+    },
+    "expected": false
+  },
+  {
+    "id": "V53",
+    "op": "checkLiveSpacing",
+    "input": {
+      "a": "MMR",
+      "b": "opt_flu_nasal",
+      "days": 5
+    },
+    "expected": false
+  },
+  {
+    "id": "V54",
+    "op": "checkLiveSpacing",
+    "input": {
+      "a": "MMR",
+      "b": "OPV",
+      "days": 7
+    },
+    "expected": false
+  },
+  {
+    "id": "V55",
+    "op": "legacyProductHint",
+    "input": {
+      "key": "opt_five"
+    },
+    "expected": "opt_five"
+  },
+  {
+    "id": "V56",
+    "op": "legacyProductHint",
+    "input": {
+      "key": "opt_flu"
+    },
+    "expected": null
+  },
+  {
+    "id": "V57",
+    "op": "legacyProductHint",
+    "input": {
+      "key": "je1"
+    },
+    "expected": null
+  },
+  {
+    "id": "V58",
+    "op": "legacyProductHint",
+    "input": {
+      "key": "unknown"
+    },
+    "expected": null
+  },
+  {
+    "id": "V59",
+    "op": "legacyProductHint",
+    "input": {
+      "key": "ipv1"
+    },
+    "expected": "IPV"
+  },
+  {
+    "id": "V60",
+    "op": "cardGroups",
+    "input": {
+      "confirmedProducts": [
+        "opt_five",
+        "opt_rota5"
+      ]
+    },
+    "expected": [
+      "opt_five",
+      "opt_rota"
+    ]
+  },
+  {
+    "id": "V61",
+    "op": "cardGroups",
+    "input": {
+      "confirmedProducts": [
+        "opt_flu_nasal"
+      ]
+    },
+    "expected": [
+      "opt_flu_nasal"
+    ]
+  },
+  {
+    "id": "V62",
+    "op": "cardGroups",
+    "input": {
+      "confirmedProducts": [
+        "opt_rota3",
+        "opt_rota5"
+      ]
+    },
+    "expected": [
+      "opt_rota"
+    ]
+  },
+  {
+    "id": "V63",
+    "op": "cardGroups",
+    "input": {
+      "confirmedProducts": [
+        "opt_jei",
+        "JEL"
+      ]
+    },
+    "expected": [
+      "JEL"
+    ]
+  },
+  {
+    "id": "V64",
+    "op": "cardGroups",
+    "input": {
+      "confirmedProducts": [
+        "?"
+      ]
+    },
+    "expected": [
+      "commonOnly"
+    ]
+  },
+  {
+    "id": "V65",
+    "op": "cardGroups",
+    "input": {
+      "confirmedProducts": [
+        "opt_flu",
+        "?"
+      ]
+    },
+    "expected": [
+      "opt_flu",
+      "commonOnly"
+    ]
+  },
+  {
+    "id": "V66",
+    "op": "showSiteCard",
+    "input": {
+      "entry": "site",
+      "result": "saved",
+      "actualIsToday": true
+    },
+    "expected": true
+  },
+  {
+    "id": "V67",
+    "op": "showSiteCard",
+    "input": {
+      "entry": "site",
+      "result": "duplicate",
+      "actualIsToday": true
+    },
+    "expected": false
+  },
+  {
+    "id": "V68",
+    "op": "showSiteCard",
+    "input": {
+      "entry": "backfill",
+      "result": "saved",
+      "actualIsToday": true
+    },
+    "expected": false
+  },
+  {
+    "id": "V69",
+    "op": "showSiteCard",
+    "input": {
+      "entry": "site",
+      "result": "failed",
+      "actualIsToday": true
+    },
+    "expected": false
+  },
+  {
+    "id": "V70",
+    "op": "showSiteCard",
+    "input": {
+      "entry": "site",
+      "result": "saved",
+      "actualIsToday": false
+    },
+    "expected": false
+  },
+  {
+    "id": "V71",
+    "op": "showSiteCard",
+    "input": {
+      "entry": "restore",
+      "result": "saved",
+      "actualIsToday": true
+    },
+    "expected": false
+  },
+  {
+    "id": "V72",
+    "op": "showSiteCard",
+    "input": {
+      "entry": "correct",
+      "result": "saved",
+      "actualIsToday": true
+    },
+    "expected": false
+  }
+]
