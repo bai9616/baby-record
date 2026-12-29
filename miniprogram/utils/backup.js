@@ -217,6 +217,7 @@ function validateBackup(parsed) {
     throw new Error("备份数据版本过新，已取消恢复");
   if (meta && meta.complete === false) throw new Error("这是不完整备份，已取消恢复，原数据未动");
   require('./feeding').validate(db);
+  require('./stageTools').validate(db);
   const seenIds = new Set(), photoPaths = Object.create(null);
   for (const r of db.records) {
     if (!plain(r) || typeof r.id !== "string" || typeof r.type !== "string" ||

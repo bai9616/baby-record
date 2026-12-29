@@ -117,6 +117,19 @@ Page({
   onShow() { if(!this.data.choosing && !this.data.editing)this.refresh(); },
   refresh() {
     const db = S.load();
+    if(db.immunization){
+      // This branch predates the V3 editor. Never initialize a second plan.
+      const ledger=db.immunization
+      const entries=(list,key)=>Array.isArray(list)?list.map(item=>({
+        name:item?.displayName||'未命名记录',date:item?.[key]||'未填日期'
+      })):[]
+      this.setData({inherited:{...require('../../utils/stageTools').vaccine(db),
+        plans:entries(ledger.plans?.filter?.(r=>r?.state!=='cancelled'),'manualDate'),
+        events:entries(ledger.events?.filter?.(r=>r?.status==='active'),'actualDate')},
+        choosing:false,editing:null})
+      return
+    }
+    this.setData({inherited:null})
     this.activeDay=getApp().activeDay||S.todayStr();getApp().activeDay=null;
     if (!db.baby.birth) { this.setData({ born: false }); return; }
     const birth = new Date(db.baby.birth + "T00:00:00");

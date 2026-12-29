@@ -16,12 +16,14 @@ const CACHE_KEYS = [];
 
 Page({
   openFamilyFeeding:require('../../utils/feedingPage').openFamilyFeeding,
+  ...require('../../utils/stagePage'),
   onFeeding: require('../../utils/feedingPage').handle,
   openBackup(){ if(!this.data.devBackup)return; wx.navigateTo({ url: "/pages/backup/backup" }); },
   data: { devBackup: wx.getAccountInfoSync?.()?.miniProgram?.envVersion === "develop" },
   onShow() {
     this.clearingCache = false; // R-012-C 重启/重进页面释放防重入标记
     const db = S.load();
+    this.loadStageTools(undefined,db)
     const familyFeeding=require('../../utils/feedingPage').familySelected()
     this.setData({familyFeeding,feeding:!familyFeeding&&db.stage==='born'?require('../../utils/feeding').view(db,'local'):null});
     this.setData({
@@ -42,10 +44,11 @@ Page({
     db.lmp = d.lmp || ""; db.cycle = +d.cycle || 28; db.due = d.due || "";
     db.baby.name = (d.name || "").trim(); db.baby.birth = d.birth || "";
     S.save(db);
+    this.loadStageTools(undefined,db)
     wx.showToast({ title: "已保存" });
   },
   clearFeedBackup(){this.setData({feedPassword:'',feedBackup:''});},
-  onHide(){this.clearFeedBackup();},
+  onHide(){this.stageContext=null;this.setData({stageTools:null});this.clearFeedBackup();},
   async exportFeedBackup(){
     if(this.backupBusy) return; this.backupBusy=true;
     try {

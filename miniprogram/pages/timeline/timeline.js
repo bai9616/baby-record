@@ -45,6 +45,7 @@ const shared=require('./shared')
 Page(shared.bind({
   ...shared.methods,
   ...Quick.methods,
+  ...require('../../utils/stagePage'),
   onFeeding: require('../../utils/feedingPage').handle,
   switchTrend(e) { this.setData({ trendTab: e.currentTarget.dataset.tab }); },
   openTrend(e) {
@@ -105,6 +106,7 @@ Page(shared.bind({
     this.refreshSleepTimer();
     const db = S.load(), today = S.todayStr();
     const app = typeof getApp === "function" ? getApp() : null; const selectedDay = (app && app.recordDay) || this.data.selectedDay || today;
+    this.loadStageTools(selectedDay,db)
     this.setData({feeding:require('../../utils/feeding').view(db,'local')});
     const summary = I.daySummary(db.records, selectedDay, Date.now());
     const sleepTrend = I.sleepTrend(db.records, selectedDay, 7);
@@ -157,7 +159,7 @@ Page(shared.bind({
     }, 60000);
   },
   clearSleepTimer() { if (this.sleepTimer) { clearInterval(this.sleepTimer); this.sleepTimer = null; } },
-  onHide(){this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
+  onHide(){this.stageContext=null;this.setData({stageTools:null});this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
   onUnload(){this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
   toggleSleep(e) {
     if (this.data.selectedDay && this.data.selectedDay !== S.todayStr()) {

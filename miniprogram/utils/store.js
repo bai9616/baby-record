@@ -31,6 +31,7 @@ function assertDbShape(d) {
       !(typeof d.sleepingStart === "number" && isFinite(d.sleepingStart)))
     stop("本机睡眠状态异常");
   require('./feeding').validate(d);
+  require('./stageTools').validate(d);
   return d;
 }
 // 部分运行环境返回共享引用，修改前隔离，避免写失败时污染原库。
@@ -73,7 +74,7 @@ function load() {
   origins.set(d,KEY); snapshots.set(d, original);
   return d;
 }
-function save(db) {
+function save(db,privateOnly=false) {
   const KEY=localScope.key("baby-record-v1");
   if(origins.has(db)&&origins.get(db)!==KEY) throw Error("Local profile changed");
   assertDbShape(db);
@@ -82,7 +83,7 @@ function save(db) {
     throw new Error("数据已变化，请刷新后重试，已停止写入以保护原数据");
   wx.setStorageSync(KEY, copyValue(db));
   origins.set(db,KEY); snapshots.set(db, stableStringify(db));
-  require('./familySync').notify();
+  if(!privateOnly)require('./familySync').notify();
 }
 // 完整业务状态指纹（R-020-D）：稳定序列化全部字段——记录内容、睡眠起点、
 // 宝宝资料、疫苗计划、设置等任何变化都改变指纹，不能只比数量和 ID。

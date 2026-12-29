@@ -3,7 +3,7 @@ const mode=require('../../utils/accountMode')
 const L=require('../../utils/sharedLedger')
 const quickBlank={pendingFeed:0,pendingDiaper:'',pendingFeedDay:'',pendingDiaperDay:'',customFeed:'',showCustom:false,
   editingPresets:false,milkReview:null,undo:null,summary:null,selectedDay:'',lastFeedMl:0,sleeping:false,sleepingDur:'',lastWake:'',daySleep:'',sleepToday:'',lastFeed:'',isToday:true,feedPresets:[],quickStyle:{},sharedForm:false}
-const blank={feedingEdit:null,feeding:null,feedingSaved:"",feedingError:"",familyLoading:false,pendingCount:0,canStartSharing:false,sharedBabyName:'',sharedMode:false,house:null,sharedError:'',sharedFrom:'',sharedView:null,sharedDraft:'',sharedEdit:null,
+const blank={stageTools:null,feedingEdit:null,feeding:null,feedingSaved:"",feedingError:"",familyLoading:false,pendingCount:0,canStartSharing:false,sharedBabyName:'',sharedMode:false,house:null,sharedError:'',sharedFrom:'',sharedView:null,sharedDraft:'',sharedEdit:null,
   sharedType:'milk',sharedPresets:[],sharedLast:0,sharedOrder:[],sharedDiaper:'',sharedFold:false,
   sharedQueue:[],sharedBusy:false,sharedDay:'',sharedTime:'',sharedPaused:0}
 const valid=(p,s)=>s&&p.ledger===s&&s.token===auth.token()
@@ -119,6 +119,10 @@ function render(p){
     s.saved=null
   }
   if(p.data.undo?.kind==='family'&&p.data.undo.version!==s.rows.get(p.data.undo.id)?.version)p.setData({undo:null})
+  if(p.stageDay!==p.data.sharedDay||!p.data.stageTools){
+    p.stageDay=p.data.sharedDay
+    p.loadStageTools?.(p.stageDay)
+  }
   p.refreshCareSummary?.()
   if(p.data.detail)p.refreshDetail()
 }

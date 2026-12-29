@@ -1,4 +1,14 @@
-<view class="wrap">
+<view class="wrap" wx:if="{{inherited}}">
+  <view class="card">
+    <view class="card-title">已选方案 · {{inherited.region || '全国参考'}}</view>
+    <view class="hint">当前版本仅展示已保存的分省计划和接种记录。调整方案请使用分省版。</view>
+    <view class="field-label">已有计划</view>
+    <view wx:for="{{inherited.plans}}" wx:key="index">{{item.date}} · {{item.name}}</view>
+    <view class="field-label">接种记录</view>
+    <view wx:for="{{inherited.events}}" wx:key="index">{{item.date}} · {{item.name}}</view>
+  </view>
+</view>
+<view class="wrap" wx:else>
   <block wx:if="{{born}}">
     <block wx:if="{{choosing}}">
       <view class="card">
