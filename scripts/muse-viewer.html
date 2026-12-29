@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小陶罐 · 页面联动对照</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f8f5ef;color:#342722;font:15px/1.65 system-ui;max-width:1200px;padding:24px}h1{font-size:23px}main{display:grid;grid-template-columns:190px minmax(290px,390px) 1fr;gap:30px}nav,aside{min-width:0}button,select{border:0;background:#efe7dd;border-radius:12px;padding:10px 14px;margin:3px;font:inherit;color:inherit;cursor:pointer;max-width:100%}nav button{display:block;text-align:left;width:100%;background:none}button.active,button:hover{background:#412d23;color:white}img{width:100%;border-radius:26px;box-shadow:0 8px 30px #34272222}small{color:#986045}pre{overflow:auto;background:white;padding:16px;max-height:360px;font-size:12px}p{overflow-wrap:anywhere}a{color:#a44230}h2{margin:0} @media(max-width:850px){main{display:block}nav button{display:inline-block;width:auto}img{max-width:380px;margin:20px auto;display:block}}
+</style>
+<h1>小陶罐　/　页面联动对照</h1>
+<p>微信模拟器 · 虚构数据 · #5 双模式　可切换页面、查入口和事件。图片是首屏快照，微信登录和云端操作未接入。</p>
+<main><nav></nav><section><img id="screen" alt="微信模拟器首屏"></section>
+<aside><small id="route"></small><h2></h2><p id="hint"></p><div id="states"></div><b>相关页面</b><div id="links"></div>
+<p>按同目录源码提取，含条件分支和共用文件。动态返回、运行权限以 JS 为准。</p>
+<details><summary>事件处理函数</summary><p id="events"></p></details>
+<h3>页面源文件</h3><select></select><pre></pre></aside></main>
+<script>
+const $=s=>document.querySelector(s)
+const {pages,source,images,states}=__DATA__
+const hints=['从日期进入成长事件和照片，补记后刷新原日。','查看档案和常用入口。','切日、快捷记录、补录、批量、详情和七天汇总联动。吸奶单独保存。','新增身高体重后回到成长曲线。','已接种、预约、改约和方案分别展示。','档案、排序和显示设置返回后生效。','保存后回到原日期，详情与汇总同步。','按拍摄日查看成长照片。','交接、提醒与报告。','模拟邀请、可写、只读和撤权。','保留原家庭入口，切换前不迁移。','只在原设备确认后共享选定历史。','完整备份和校验，模拟取消及失败。','旧备份导入须预览冲突。','account.wxml 同时启用 accountMode、dualFamily。分别看未登录和已登录。']
+function button(el,label,id){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{location.hash=id};$(el).append(b);return b}
+pages.forEach((p,i)=>button('nav',String(i+1).padStart(2,'0')+'　'+p.label,i))
+function show(){
+const n=Number(location.hash.slice(1))||0,p=pages[n]||pages[0]
+document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',i===n))
+$('#route').textContent=p.route;$('h2').textContent=p.label;$('#hint').textContent=hints[n]
+$('#states').replaceChildren()
+if(n===2||n===14)for(const label of ['首屏',...(n===2?Object.keys(states):['模拟登录后'])]){
+ const b=button('#states',label,n)
+ b.onclick=()=>{$('#screen').src=images[label]||images[p.route];$('#states').querySelectorAll('button').forEach(t=>t.classList.toggle('active',t===b))}
+}
+$('#screen').src=images[p.route];$('#links').replaceChildren()
+pages.forEach((q,i)=>{if(p.links.includes(q.route))button('#links',q.label,i)})
+if(!p.links.length)$('#links').textContent='按进入路径返回'
+$('#events').textContent=p.events.join(' · ')
+const sel=$('select');sel.replaceChildren()
+for(const f of [...new Set([p.route+'.wxml',p.route+'.js',...p.related,'app.wxss','app.json'])])sel.add(new Option(f,f))
+sel.onchange=()=>$('pre').textContent=source[sel.value];sel.onchange()
+}
+onhashchange=show;show()
+</script></html>

@@ -1,0 +1,573 @@
+[
+  {
+    "route": "pages/journey/journey",
+    "label": "时光",
+    "shot": "muse-screens/journey.jpg",
+    "related": [
+      "pages/journey/album.js",
+      "pages/journey/album.wxml",
+      "pages/journey/album.wxss",
+      "pages/journey/journey.js",
+      "pages/journey/journey.json",
+      "pages/journey/journey.wxml",
+      "pages/journey/journey.wxss",
+      "pages/journey/past-photo.js",
+      "pages/journey/past-photo.json",
+      "pages/journey/past-photo.wxml"
+    ],
+    "links": [
+      "pages/vaccine/vaccine",
+      "pages/settings/settings",
+      "pages/record/record",
+      "pages/family/family",
+      "pages/me/me"
+    ],
+    "events": [
+      "albumInput",
+      "albumRemovePhoto",
+      "albumPick",
+      "albumPublish",
+      "retryResume",
+      "cancel",
+      "batchDay",
+      "diagnose",
+      "change",
+      "accept",
+      "shortcutTime",
+      "fillOriginalTime",
+      "replacePixels",
+      "remove",
+      "deletePhoto",
+      "save",
+      "station",
+      "switchRole",
+      "toggleJar",
+      "refreshFamily",
+      "openFeedback",
+      "goSettings",
+      "pick",
+      "chat",
+      "file",
+      "openGrowth",
+      "add",
+      "resumeDraft",
+      "discardDraft",
+      "makeCurrent",
+      "pickDay",
+      "clearDay",
+      "preview",
+      "editGrowth",
+      "deleteGrowth",
+      "edit",
+      "retryCleanup",
+      "toggleDay",
+      "older",
+      "closeGrowth",
+      "growthInput",
+      "previewGrowthPhoto",
+      "removeGrowthPhoto",
+      "chooseGrowthPhotos",
+      "growthShared",
+      "saveGrowth",
+      "fbInput",
+      "closeFeedback",
+      "copyFeedback",
+      "birthChange",
+      "cancelBirth",
+      "confirmBirth",
+      "load"
+    ]
+  },
+  {
+    "route": "pages/home/home",
+    "label": "首页",
+    "shot": "muse-screens/home.jpg",
+    "related": [
+      "pages/home/home.js",
+      "pages/home/home.json",
+      "pages/home/home.wxml",
+      "pages/home/home.wxss"
+    ],
+    "links": [
+      "pages/vaccine/vaccine",
+      "pages/record/record"
+    ],
+    "events": [
+      "goRecord",
+      "toggleFolic",
+      "toggleBag",
+      "openFamilyFeeding",
+      "onFeeding",
+      "goVaccine"
+    ]
+  },
+  {
+    "route": "pages/timeline/timeline",
+    "label": "记录",
+    "shot": "muse-screens/timeline.jpg",
+    "related": [
+      "components/feeding/index.js",
+      "components/feeding/index.json",
+      "components/feeding/index.wxml",
+      "components/feeding/index.wxss",
+      "components/stage-tools/index.js",
+      "components/stage-tools/index.json",
+      "components/stage-tools/index.wxml",
+      "components/stage-tools/index.wxss",
+      "pages/timeline/history.js",
+      "pages/timeline/shared.js",
+      "pages/timeline/shared.wxml",
+      "pages/timeline/timeline.js",
+      "pages/timeline/timeline.json",
+      "pages/timeline/timeline.wxml",
+      "pages/timeline/timeline.wxss"
+    ],
+    "links": [
+      "pages/growth/growth",
+      "pages/vaccine/vaccine",
+      "pages/settings/settings",
+      "pages/record/record",
+      "pages/moments/moments",
+      "pages/care/care",
+      "pages/family/family",
+      "pages/me/me"
+    ],
+    "events": [
+      "onFeeding",
+      "chooseMode",
+      "skipGuide",
+      "askAdd",
+      "pauseTimer",
+      "resumeTimer",
+      "switchSide",
+      "finishTimer",
+      "resumeSave",
+      "discardTimer",
+      "openLast",
+      "openEntry",
+      "cancelAdd",
+      "confirmAdd",
+      "reopenGuide",
+      "changeTime",
+      "onInput",
+      "startSide",
+      "pickMl",
+      "cancelPanel",
+      "saveForm",
+      "onStage",
+      "openPump",
+      "openVaccine",
+      "onTime",
+      "cancelPump",
+      "savePump",
+      "moveEntry",
+      "toggleEntry",
+      "sharedPause",
+      "sharedDrop",
+      "sharedRecheck",
+      "sharedAction",
+      "retryResume",
+      "pickDay",
+      "goModule",
+      "openLate",
+      "sharedRefresh",
+      "sharedBabyInput",
+      "startSharing",
+      "backToday",
+      "openDetail",
+      "undoLast",
+      "dismissUndo",
+      "beginQuick",
+      "moveQuick",
+      "endQuick",
+      "cancelQuick",
+      "toggleSleep",
+      "chooseFeed",
+      "showMilkReview",
+      "toggleCustom",
+      "editPresets",
+      "chooseCustomFeed",
+      "resetPresets",
+      "savePresets",
+      "cancelFeed",
+      "confirmFeed",
+      "chooseDiaper",
+      "cancelDiaper",
+      "confirmDiaper",
+      "openBatch",
+      "toggleExtras",
+      "openFeedback",
+      "goSettings",
+      "sharedExpand",
+      "togglePanel",
+      "add",
+      "addReminder",
+      "cancelReminder",
+      "saveReminder",
+      "toggleTodo",
+      "offTodo",
+      "switchTrend",
+      "del",
+      "editDetail",
+      "editFeed",
+      "editSleep",
+      "editGeneric",
+      "closeDetail",
+      "detailInput",
+      "delDetail",
+      "closeLate",
+      "lateTab",
+      "lateSeg",
+      "lateMlPick",
+      "lateCustomMl",
+      "lateMissing",
+      "lateInput",
+      "saveLate",
+      "closeBatch",
+      "batchInput",
+      "batchAppend",
+      "batchPreview",
+      "batchApplyMilk",
+      "batchToggle",
+      "batchRemove",
+      "confirmBatch",
+      "closeFeedback",
+      "copyFeedback"
+    ]
+  },
+  {
+    "route": "pages/growth/growth",
+    "label": "成长",
+    "shot": "muse-screens/growth.jpg",
+    "related": [
+      "pages/growth/growth.js",
+      "pages/growth/growth.json",
+      "pages/growth/growth.wxml",
+      "pages/growth/growth.wxss"
+    ],
+    "links": [
+      "pages/record/record"
+    ],
+    "events": [
+      "goGrowth",
+      "editGrowth",
+      "toggle"
+    ]
+  },
+  {
+    "route": "pages/vaccine/vaccine",
+    "label": "接种计划",
+    "shot": "muse-screens/vaccine.jpg",
+    "related": [
+      "pages/vaccine/vaccine.js",
+      "pages/vaccine/vaccine.json",
+      "pages/vaccine/vaccine.wxml",
+      "pages/vaccine/vaccine.wxss"
+    ],
+    "links": [],
+    "events": [
+      "regionChanged",
+      "selectMode",
+      "source",
+      "toggleOption",
+      "pickPlan",
+      "savePlan",
+      "cancelPlan",
+      "choose",
+      "changeMonth",
+      "pickMonth",
+      "pickDay",
+      "openEntry",
+      "tapVaccine",
+      "tapCustom",
+      "tapCheckup",
+      "cancelEdit",
+      "onInput",
+      "saveEdit",
+      "unmark"
+    ]
+  },
+  {
+    "route": "pages/settings/settings",
+    "label": "档案与设置",
+    "shot": "muse-screens/settings.jpg",
+    "related": [
+      "pages/settings/settings.js",
+      "pages/settings/settings.json",
+      "pages/settings/settings.wxml",
+      "pages/settings/settings.wxss"
+    ],
+    "links": [
+      "pages/journey/journey",
+      "pages/vault/vault",
+      "pages/backup/backup"
+    ],
+    "events": [
+      "setStage",
+      "onDate",
+      "onInput",
+      "saveSettings",
+      "openFamilyFeeding",
+      "onFeeding",
+      "onStage",
+      "exportFeedBackup",
+      "importFeedBackup",
+      "exportData",
+      "exportFull",
+      "importData",
+      "clearCache",
+      "clearAll",
+      "openBackup"
+    ]
+  },
+  {
+    "route": "pages/record/record",
+    "label": "记录编辑",
+    "shot": "muse-screens/record.jpg",
+    "related": [
+      "pages/record/record.js",
+      "pages/record/record.json",
+      "pages/record/record.wxml",
+      "pages/record/record.wxss"
+    ],
+    "links": [],
+    "events": [
+      "kickTap",
+      "submit",
+      "onFeeding",
+      "setSeg",
+      "onInput",
+      "mlPick",
+      "mlCustom",
+      "mlMissingToggle",
+      "choosePhoto"
+    ]
+  },
+  {
+    "route": "pages/moments/moments",
+    "label": "成长时光",
+    "shot": "muse-screens/moments.jpg",
+    "related": [
+      "pages/moments/moments.js",
+      "pages/moments/moments.json",
+      "pages/moments/moments.wxml",
+      "pages/moments/moments.wxss"
+    ],
+    "links": [],
+    "events": [
+      "toggleShared",
+      "toggleMilestone",
+      "preview",
+      "openMilestone",
+      "loadMore",
+      "selectPhoto",
+      "previewSelected",
+      "savePoster"
+    ]
+  },
+  {
+    "route": "pages/care/care",
+    "label": "交接提醒报告",
+    "shot": "muse-screens/care.jpg",
+    "related": [
+      "pages/care/care.js",
+      "pages/care/care.json",
+      "pages/care/care.wxml",
+      "pages/care/care.wxss"
+    ],
+    "links": [
+      "pages/record/record"
+    ],
+    "events": [
+      "switchTab",
+      "completeReminder",
+      "snoozeReminder",
+      "switchReport",
+      "shiftPeriod",
+      "openSource"
+    ]
+  },
+  {
+    "route": "pages/family/family",
+    "label": "家庭空间",
+    "shot": "muse-screens/family.jpg",
+    "related": [
+      "pages/family/family.js",
+      "pages/family/family.json",
+      "pages/family/family.wxml",
+      "pages/family/family.wxss",
+      "pages/family/legacy.js",
+      "pages/family/legacy.json",
+      "pages/family/legacy.wxml",
+      "pages/family/legacy.wxss",
+      "pages/family/legacyPage.js",
+      "pages/family/members.js",
+      "pages/family/members.wxml",
+      "pages/family/past.js"
+    ],
+    "links": [
+      "pages/timeline/timeline",
+      "pages/history/history",
+      "pages/me/me"
+    ],
+    "events": [
+      "tap",
+      "input",
+      "edit",
+      "saveRow",
+      "select",
+      "cancelEdit",
+      "setRange",
+      "refresh",
+      "dismiss",
+      "login",
+      "act",
+      "choose",
+      "toggle",
+      "open",
+      "sharePast",
+      "removePast"
+    ]
+  },
+  {
+    "route": "pages/family/legacy",
+    "label": "原家庭空间",
+    "shot": "muse-screens/legacy.jpg",
+    "related": [
+      "pages/family/family.js",
+      "pages/family/family.json",
+      "pages/family/family.wxml",
+      "pages/family/family.wxss",
+      "pages/family/legacy.js",
+      "pages/family/legacy.json",
+      "pages/family/legacy.wxml",
+      "pages/family/legacy.wxss",
+      "pages/family/legacyPage.js",
+      "pages/family/members.js",
+      "pages/family/members.wxml",
+      "pages/family/past.js"
+    ],
+    "links": [
+      "pages/timeline/timeline",
+      "pages/family/family",
+      "pages/history/history",
+      "pages/me/me"
+    ],
+    "events": [
+      "tap",
+      "input",
+      "edit",
+      "saveRow",
+      "select",
+      "cancelEdit",
+      "setRange",
+      "refresh",
+      "dismiss",
+      "login",
+      "act",
+      "choose",
+      "toggle",
+      "open",
+      "sharePast",
+      "removePast"
+    ]
+  },
+  {
+    "route": "pages/history/history",
+    "label": "历史共享",
+    "shot": "muse-screens/history.jpg",
+    "related": [
+      "pages/history/history.js",
+      "pages/history/history.json",
+      "pages/history/history.wxml",
+      "pages/history/history.wxss"
+    ],
+    "links": [],
+    "events": [
+      "move",
+      "pick",
+      "refresh",
+      "preview",
+      "change"
+    ]
+  },
+  {
+    "route": "pages/vault/vault",
+    "label": "加密备份",
+    "shot": "muse-screens/vault.jpg",
+    "related": [
+      "pages/vault/vault.js",
+      "pages/vault/vault.json",
+      "pages/vault/vault.wxml",
+      "pages/vault/vault.wxss"
+    ],
+    "links": [],
+    "events": [
+      "submitBackup",
+      "input",
+      "shareVolume",
+      "cancelExport",
+      "pick",
+      "restore"
+    ]
+  },
+  {
+    "route": "pages/backup/backup",
+    "label": "备份",
+    "shot": "muse-screens/backup.jpg",
+    "related": [
+      "pages/backup/backup.js",
+      "pages/backup/backup.json",
+      "pages/backup/backup.wxml",
+      "pages/backup/backup.wxss"
+    ],
+    "links": [
+      "pages/journey/journey"
+    ],
+    "events": [
+      "onInput",
+      "toggleAck",
+      "runExport",
+      "saveExported",
+      "pickFile",
+      "preview",
+      "cancelPreview",
+      "confirmRestore"
+    ]
+  },
+  {
+    "route": "pages/me/me",
+    "label": "我的",
+    "shot": "muse-screens/me.jpg",
+    "related": [
+      "pages/me/account.wxml",
+      "pages/me/accountPage.js",
+      "pages/me/me.js",
+      "pages/me/me.json",
+      "pages/me/me.wxml",
+      "pages/me/me.wxss"
+    ],
+    "links": [
+      "pages/vaccine/vaccine",
+      "pages/settings/settings",
+      "pages/family/family",
+      "pages/family/legacy",
+      "pages/vault/vault"
+    ],
+    "events": [
+      "progress",
+      "input",
+      "choose",
+      "save",
+      "cancel",
+      "discardPending",
+      "close",
+      "toggleDetails",
+      "edit",
+      "bindLocal",
+      "security",
+      "logout",
+      "startLogin"
+    ]
+  }
+]
