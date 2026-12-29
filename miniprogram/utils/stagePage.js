@@ -26,6 +26,7 @@ function onStage({detail:e}){
     if(e.action==='vaccine'){
       return wx.navigateTo({url:'/pages/vaccine/vaccine'})
     }
+    if(e.action==='savePump'&&T.dayOf(e.ts)!==this.data.stageTools.day)throw Error('记录日已改变，请切回原日期再保存')
     if(T.change(db,e))S.save(db,true)
     this.loadStageTools(this.data.stageTools.day,db)
     this.setData({stageError:'',stageSaved:e.action==='savePump'?e.id:''})

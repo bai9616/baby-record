@@ -1,5 +1,6 @@
 {
   "usingComponents": {
-    "tj-feeding": "/components/feeding/index"
+    "tj-feeding": "/components/feeding/index",
+    "tj-stage-tools": "/components/stage-tools/index"
   }
 }

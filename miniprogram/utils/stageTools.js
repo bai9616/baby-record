@@ -14,7 +14,7 @@ function row(input){
   check(typeof id==='string' && id.trim() && id.length<=128)
   check(Number.isSafeInteger(ts)&&ts>0&&ts<8640000000000000-28800000)
   check([leftMl,rightMl,minutes].every(n=>Number.isSafeInteger(n)&&n>=0))
-  check(leftMl+rightMl>0 && minutes>0)
+  check(Number.isSafeInteger(leftMl+rightMl)&&leftMl+rightMl>0)
   return {id,ts,leftMl,rightMl,minutes}
 }
 function validate(db){
@@ -43,7 +43,7 @@ function view(db,day){
   const defaults=Object.keys(labels).map(id=>({id,enabled:stage==='born'}))
   const list=state?.stages[stage]||state?.lastEntries||defaults
   const entries=list.map(({id,enabled})=>({id,label:labels[id],enabled}))
-  const rows=(state?.pumps||[]).filter(r=>dayOf(r.ts)===day).map(r=>({...row(r),totalMl:r.leftMl+r.rightMl})).sort((a,b)=>b.ts-a.ts)
+  const rows=(state?.pumps||[]).filter(r=>dayOf(r.ts)===day).map(r=>({...row(r),timeText:new Date(r.ts+28800000).toISOString().slice(11,16),totalMl:r.leftMl+r.rightMl})).sort((a,b)=>b.ts-a.ts)
   const pump={rows,count:rows.length,leftMl:0,rightMl:0,totalMl:0,minutes:0}
   for(const r of rows)for(const k of ['leftMl','rightMl','totalMl','minutes'])pump[k]+=r[k]
   return {day,entries,pump,vaccine:vaccine(db)}
