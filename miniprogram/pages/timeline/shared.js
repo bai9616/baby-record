@@ -81,12 +81,21 @@ function render(p){
   const rows=remote.concat(archived,personal(p,remote,new Set(past.map(r=>r.source))))
   require("../../utils/feeding").validate({feedingV1:q.feedingV1})
   const feeding=require('../../utils/feeding').view({...q,records:rows.filter(r=>!r.deleted&&!r.review).map(asRecord).map(r=>({...r,babyId:s.scope}))},s.scope)
-  p.setData({feeding})
   p.careRows=rows
   p.careById=new Map(rows.map(r=>[r.id,r]))
-  const mine=rows.filter(x=>x.type==='milk'&&x.value&&!x.review&&!x.deleted&&
+  const mine=rows.map(x=>x.type==='feeding'
+    ? {...x,type:'milk',value:x.items.filter(i=>i.method==='formula').pop()?.ml}:x)
+    .filter(x=>x.type==='milk'&&x.value&&!x.review&&!x.deleted&&
     (x.local||x.author===s.me.member||x.archived&&s.me.past?.author)).sort((a,b)=>b.ts-a.ts)
-  const recent=mine[0]?.value||0
+  const pending=q.items.slice().reverse().find(i=>i.kind==='add'&&(i.row?.type==='milk'&&i.row.value||i.row?.type==='feeding'&&i.row.items.some(x=>x.method==='formula')))?.row
+  const recent=(pending?.type==='feeding'?pending.items.filter(i=>i.method==='formula').pop().ml:pending?.value)||mine[0]?.value||0
+  if(recent)feeding.amounts.formula=recent
+  p.setData({feeding})
+  if(typeof getApp==='function'&&getApp()?.openFamilyFeeding){
+    getApp().openFamilyFeeding=false
+    if(s.me.write)p.selectComponent?.('#familyFeed')?.reopenGuide()
+    wx.pageScrollTo?.({selector:'#familyFeed',duration:0})
+  }
   const presets=p.customPresets||[...new Set([recent,...(p.personalPresets||[]),60,90,120,150,180].filter(Boolean))].slice(0,5)
   const sharedView=L.view(rows,p.data.sharedDay,s.me)
   const groups=groupRows(rows,s.me)
@@ -95,12 +104,12 @@ function render(p){
   const timer=sharedView.timer
   const dur=minutes(sharedView.today.sleep)
   p.setData({familyLoading:false,selectedDay:p.data.sharedDay,isToday:p.data.sharedDay===today,
-    feedPresets:presets,lastFeedMl:mine[0]?.value||0,daySleep:dur,sleepToday:dur,sleeping:!!timer,
+    feedPresets:presets,lastFeedMl:recent,daySleep:dur,sleepToday:dur,sleeping:!!timer,
     sleepingDur:timer?minutes(Math.max(0,Math.floor((clock(p)-timer.ts)/60000))):'',
     lastFeed:last?L.dateTime(last.ts)+' · '+L.describe(last):'暂无',
     groups,summary:{recordCount:sharedView.details.filter(r=>!r.review).length,knownMl:sharedView.today.milk||null,breastMin:sharedView.today.breast,feedMl:sharedView.today.milk,feedCount:sharedView.today.feeds,diaperTotal:sharedView.today.diapers,missingMl:sharedView.today.unknown},
     pendingCount:(s.me.members||[]).filter(x=>x.role==='pending').length,house:s.me,sharedFrom:L.dateTime(s.me.from),sharedPaused:q.paused?L.dateTime(q.paused):'',
-    sharedPresets:presets,sharedLast:mine[0]?.value||0,
+    sharedPresets:presets,sharedLast:recent,
     sharedQueue,sharedView})
   if(s.saved){
     const r=s.rows.get(s.saved.id)

@@ -8,7 +8,15 @@ function project(db,from,now){
     const {type,kind}=r
     const ts=type==='sleep'?(r.startTs||r.ts):r.ts
     if(!valid(ts))continue
-    if(type==='feed'&&['奶粉','母乳'].includes(kind)){
+    if(type==='feed' && r.items){
+      const totals=require('./feeding').summary([r])
+      const row={ts,type,kind}
+      if(totals.ml)row.ml=totals.ml
+      if(totals.minutes)row.minutes=totals.minutes
+      rows.push(row)
+    }else if(type==='feed'&&!kind){
+      rows.push({ts,type,kind:'奶粉',...(!r.mlMissing&&+r.ml>0?{ml:+r.ml}:{})})
+    }else if(type==='feed'&&['奶粉','母乳'].includes(kind)){
       const k=kind==='奶粉'?'ml':'minutes'
       const row={ts,type,kind}
       if(!(k==='ml'&&r.mlMissing)&&+r[k]>0)row[k]=+r[k]

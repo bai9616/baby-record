@@ -1,12 +1,14 @@
 const S = require("../../utils/store.js");
 
 Page({
+  openFamilyFeeding:require('../../utils/feedingPage').openFamilyFeeding,
   onFeeding: require('../../utils/feedingPage').handle,
   data: {},
   onShow() { this.refresh(); },
   refresh() {
     const db = S.load();
-    this.setData({feeding:db.stage==='born'?require('../../utils/feeding').view(db,'local'):null});
+    const familyFeeding=require('../../utils/feedingPage').familySelected()
+    this.setData({familyFeeding,feeding:!familyFeeding&&db.stage==='born'?require('../../utils/feeding').view(db,'local'):null});
     const d = { stage: db.stage };
     if (db.stage === "prep") {
       const c = S.cycleInfo(db);

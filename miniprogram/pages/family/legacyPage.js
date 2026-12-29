@@ -8,7 +8,7 @@ function describe(d){
     if(r.type==='feed'){
       totals.feeds++
       totals.ml+=r.ml||0
-      text=r.kind+(r.ml?' '+r.ml+' ml':r.minutes?' '+r.minutes+' 分钟':' · 未记量')
+      text=r.kind+(r.ml?' '+r.ml+' ml':'')+(r.minutes?' '+r.minutes+' 分钟':'')+(!r.ml&&!r.minutes?' · 未记量':'')
     }else if(r.type==='diaper'){
       totals.diapers++
       text='尿布 · '+r.kind
@@ -68,6 +68,7 @@ module.exports={
   edit(e){
     const row=this.data.info.summary.items[e.currentTarget.dataset.i].row
     const kind=row.type==='sleep'?5:['奶粉','母乳','尿','便','混合'].indexOf(row.kind)
+    if(kind<0)return wx.showToast({title:"请在原记录设备更正明细",icon:"none"})
     this.setData({editing:row,kind,amount:String(row.ml||row.minutes||'')})
   },
   cancelEdit(){this.setData({editing:null,amount:''})},

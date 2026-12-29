@@ -60,7 +60,7 @@
       <view wx:if="{{feeding.mode === 'breast'}}" class="tj-add" bindtap="askAdd" data-target="formula">＋ 添加奶粉喂养</view>
     </view>
     <!-- 纯奶粉：不渲染新入口，原快捷喂奶卡原样保留（1.0.4 习惯） -->
-    <view wx:if="{{feeding.mode === 'formula' && variant === 'entry'}}" class="tj-add" bindtap="askAdd" data-target="breast">＋ 添加母乳喂养</view>
+    <view wx:if="{{feeding.mode === 'formula' && (variant === 'entry' || family)}}" class="tj-add" bindtap="askAdd" data-target="breast">＋ 添加母乳喂养</view>
   </block>
 
   <!-- 添加确认：确认才转混合，取消不变 -->
@@ -73,10 +73,15 @@
     </view>
   </view>
 
+  <view wx:if="{{family && !readonly && !panel && !feeding.timer && feeding.status !== 'unset'}}" class="tj-link" bindtap="reopenGuide">家庭喂养方式 · {{feeding.mode ? '修改' : '补填'}}</view>
   <!-- 填写表单：亲喂（计时结束/手动补录）/瓶喂/奶粉/编辑 -->
   <view wx:if="{{!readonly && (panel === 'direct' || panel === 'bottle' || panel === 'formula' || panel === 'edit')}}" class="tj-card">
     <view class="tj-title">{{panel === 'edit' ? '编辑这次喂养' : panel === 'direct' ? (useTimer ? '亲喂结束 · 保存' : '记亲喂') : panel === 'bottle' ? '记母乳瓶喂' : '记奶粉'}}</view>
 
+    <view wx:if="{{!useTimer}}" class="tj-actions">
+      <picker class="tj-btn" mode="date" value="{{formDay}}" data-key="day" bindchange="changeTime"><view>{{formDay}}</view></picker>
+      <picker class="tj-btn" mode="time" value="{{formTime}}" data-key="time" bindchange="changeTime"><view>{{formTime}}</view></picker>
+    </view>
     <block wx:if="{{panel === 'direct' && useTimer && correctTime}}">
       <view class="tj-hint">计时超出保存范围，请按实际情况填写左右时长，合计 1 至 720 分钟。</view>
       <view class="tj-fields">
@@ -86,8 +91,8 @@
     </block>
     <block wx:if="{{panel === 'direct' && !useTimer}}">
       <view class="tj-actions">
-        <view class="tj-btn" bindtap="startSide" data-side="L">开始左侧</view>
-        <view class="tj-btn" bindtap="startSide" data-side="R">开始右侧</view>
+        <view class="tj-btn" bindtap="startSide" data-side="L">现在开始左侧</view>
+        <view class="tj-btn" bindtap="startSide" data-side="R">现在开始右侧</view>
       </view>
       <view class="tj-hint">或手动补录时长（分钟）</view>
       <view class="tj-fields">

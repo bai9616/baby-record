@@ -6,7 +6,18 @@ function clean(input,from,now){
   const rows=input.rows.map(r=>{
     if(!time(r.ts))throw Error('time')
     const out={ts:r.ts,type:r.type}
-    if(r.type==='feed'&&['母乳','奶粉'].includes(r.kind)){
+    if(r.type==='feed'&&['母乳瓶喂','混合喂养'].includes(r.kind)){
+      out.kind=r.kind
+      if(r.ml!=null){
+        if(!Number.isInteger(r.ml)||r.ml<=0||r.ml>40000)throw Error('quantity')
+        out.ml=r.ml
+      }
+      if(r.kind==='混合喂养'&&r.minutes!=null){
+        if(!Number.isFinite(r.minutes)||r.minutes<=0||r.minutes>14400)throw Error('quantity')
+        out.minutes=r.minutes
+      }
+      if(!out.ml&&!out.minutes)throw Error('quantity')
+    }else if(r.type==='feed'&&['母乳','奶粉'].includes(r.kind)){
       out.kind=r.kind
       const k=r.kind==='母乳'?'minutes':'ml'
       if(r[k]!=null){

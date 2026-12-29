@@ -13,6 +13,13 @@ function apply(db,id,e) {
     return db.records.find(r=>r.id===event.id)
   } else F.tick(db,id,e.action,e.side)
 }
+function familySelected(){
+  return !!(require('./accountMode').enabled && require('./session').selected())
+}
+function openFamilyFeeding(){
+  getApp().openFamilyFeeding=true
+  wx.switchTab({url:'/pages/timeline/timeline'})
+}
 function handle({detail:e}) {
   if(!e || this.feedingBusy)return
   if(e.action==='cancel')return this.setData({feedingEdit:null,feedingError:''})
@@ -33,6 +40,7 @@ function handle({detail:e}) {
         return row
       })
     } else {
+      if(familySelected())return openFamilyFeeding()
       const db=S.load()
       if(e.edit && (!this.feedingBase||JSON.stringify(db.records.find(r=>r.id===e.id))!==this.feedingBase))
         throw Error('记录已变化，请重新核对')
@@ -52,4 +60,4 @@ function handle({detail:e}) {
     this.feedingBusy=false
   }
 }
-module.exports={handle,apply}
+module.exports={handle,apply,familySelected,openFamilyFeeding}

@@ -15,13 +15,15 @@ function localRandom(length){
 const CACHE_KEYS = [];
 
 Page({
+  openFamilyFeeding:require('../../utils/feedingPage').openFamilyFeeding,
   onFeeding: require('../../utils/feedingPage').handle,
   openBackup(){ if(!this.data.devBackup)return; wx.navigateTo({ url: "/pages/backup/backup" }); },
   data: { devBackup: wx.getAccountInfoSync?.()?.miniProgram?.envVersion === "develop" },
   onShow() {
     this.clearingCache = false; // R-012-C 重启/重进页面释放防重入标记
     const db = S.load();
-    this.setData({feeding:db.stage==='born'?require('../../utils/feeding').view(db,'local'):null});
+    const familyFeeding=require('../../utils/feedingPage').familySelected()
+    this.setData({familyFeeding,feeding:!familyFeeding&&db.stage==='born'?require('../../utils/feeding').view(db,'local'):null});
     this.setData({
       stage: db.stage, lmp: db.lmp, cycle: db.cycle, due: db.due,
       name: db.baby.name, birth: db.baby.birth

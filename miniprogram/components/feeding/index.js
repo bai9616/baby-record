@@ -4,8 +4,14 @@
 // 事件 triggerEvent('feeding',{action,...})，页面 bind:feeding="onFeeding"。
 // action: configure(mode)/skip/start(side)/pause/resume/switch(side)/finish/
 //         save({id,ts,items,useTimer,edit?})/cancel。取消不写。
+function fields(ts){
+  const iso=new Date(ts+28800000).toISOString()
+  return {formTs:ts,formDay:iso.slice(0,10),formTime:iso.slice(11,16)}
+}
 Component({
   properties: {
+    day: String,
+    family: Boolean,
     feeding: { type: Object, value: null },
     error: { type: String, value: '' },
     saved: { type: String, value: '' },
@@ -23,7 +29,7 @@ Component({
   observers: {
     'edit': function (edit) {
       if (!edit) { if (this.data.panel === 'edit') this.setData({ panel: '' }); return; }
-      const d = { panel: 'edit', formId: edit.id, formTs: edit.ts, useTimer: false,
+      const d = { panel: 'edit', formId: edit.id, ...fields(edit.ts), useTimer: false,
         ml: '', leftMin: '', rightMin: '', supplementMl: '' };
       const totals={};
       for(const i of edit.items||[]){
@@ -79,18 +85,27 @@ Component({
       this.setData({ clock: this.fmt(left + right),
         leftText: this.fmt(left), rightText: this.fmt(right) });
     },
+    changeTime(e){
+      const date=e.currentTarget.dataset.key==='day'?e.detail.value:this.data.formDay
+      const time=e.currentTarget.dataset.key==='time'?e.detail.value:this.data.formTime
+      const ts=Date.parse(date+'T'+time+':00+08:00')
+      if(Number.isFinite(ts))this.setData(fields(ts))
+    },
     newForm(panel) {
+      const now=fields(Date.now())
+      const day=this.properties.day
+      const ts=day&&day!==now.formDay?Date.parse(day+'T12:00:00+08:00'):now.formTs
       const f = this.properties.feeding || {};
       const amounts = f.amounts || {};
       this.setData({ panel, formId: 'feed-' + Date.now() + '-' + Math.floor(Math.random() * 1e6),
-        formTs: Date.now(), useTimer: false,
+        ...fields(ts), useTimer: false,
         ml: panel === 'formula' && amounts.formula ? String(amounts.formula) : '',
         supplementMl: panel === 'bottle' && amounts.bottle ? String(amounts.bottle) : '',
         leftMin: '', rightMin: '' });
     },
     // 引导三选一 / 跳过
-    chooseMode(e) { this.emit({ action: 'configure', mode: e.currentTarget.dataset.mode }); },
-    skipGuide() { this.emit({ action: 'skip' }); },
+    chooseMode(e) { this.setData({panel:''}); this.emit({ action: 'configure', mode: e.currentTarget.dataset.mode }); },
+    skipGuide() { this.setData({panel:''}); this.emit({ action: 'skip' }); },
     reopenGuide() { this.setData({ panel: 'guide' }); },
     // 入口：混合记住上次方式
     openEntry(e) {
