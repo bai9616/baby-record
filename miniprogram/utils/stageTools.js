@@ -34,7 +34,7 @@ function vaccine(db){
   const region=selection?.region||plan?.region
   const parts=Array.isArray(region?.raw)&&region.raw.length?region.raw:Array.isArray(region)?region:plain(region)?[region.province,region.city,region.district]:[region]
   const mode=selection?.mode||plan?.mode||(plan?'custom':'unset')
-  return {configured:mode!=='unset'||!!db.immunization?.plans?.length,region:parts.filter(x=>typeof x==='string'&&x).join(' · '),mode}
+  return {readOnly:!!db.immunization,configured:mode!=='unset',region:parts.filter(x=>typeof x==='string'&&x).join(' · '),mode}
 }
 function view(db,day){
   validate(db)

@@ -120,11 +120,12 @@ Page({
     if(db.immunization){
       // This branch predates the V3 editor. Never initialize a second plan.
       const ledger=db.immunization
+      const linked=new Set((ledger.links||[]).filter(link=>link.state==='active').map(link=>link.planId))
       const entries=(list,key)=>Array.isArray(list)?list.map(item=>({
-        name:item?.displayName||'未命名记录',date:item?.[key]||'未填日期'
+        name:item?.displayName||'未命名记录',date:(key==='manualDate'&&item?.appointmentDate)||item?.[key]||'未填日期'
       })):[]
       this.setData({inherited:{...require('../../utils/stageTools').vaccine(db),
-        plans:entries(ledger.plans?.filter?.(r=>r?.state!=='cancelled'),'manualDate'),
+        plans:entries(ledger.plans?.filter?.(r=>r?.state!=='cancelled'&&!linked.has(r?.id)),'manualDate'),
         events:entries(ledger.events?.filter?.(r=>r?.status==='active'),'actualDate')},
         choosing:false,editing:null})
       return

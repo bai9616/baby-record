@@ -1,10 +1,12 @@
 <view class="wrap" wx:if="{{inherited}}">
   <view class="card">
-    <view class="card-title">已选方案 · {{inherited.region || '全国参考'}}</view>
-    <view class="hint">当前版本仅展示已保存的分省计划和接种记录。调整方案请使用分省版。</view>
-    <view class="field-label">已有计划</view>
+    <view class="card-title">{{inherited.configured ? '已选方案' : '尚未配置方案'}} · {{inherited.region || '全国参考'}}</view>
+    <view class="hint">当前版本仅展示已保存的分省计划和接种记录。选择或调整方案请使用分省版。</view>
+    <view class="field-label">未完成计划</view>
+    <view class="hint" wx:if="{{!inherited.plans.length}}">暂无未完成计划</view>
     <view wx:for="{{inherited.plans}}" wx:key="index">{{item.date}} · {{item.name}}</view>
     <view class="field-label">接种记录</view>
+    <view class="hint" wx:if="{{!inherited.events.length}}">暂无接种记录</view>
     <view wx:for="{{inherited.events}}" wx:key="index">{{item.date}} · {{item.name}}</view>
   </view>
 </view>

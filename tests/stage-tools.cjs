@@ -82,6 +82,23 @@ vaccinePage.onShow()
 assert.equal(vaccinePage.data.inherited.region,'陕西省 · 西安市')
 assert.deepEqual(S.load().immunization,v3)
 assert.deepEqual(S.load().vaccines,old.vaccines)
+const inherited=S.load()
+inherited.immunization={selection:{mode:'unset'},plans:[],events:[]}
+S.save(inherited)
+vaccinePage.refresh()
+assert.equal(vaccinePage.data.inherited.configured,false)
+assert.equal(vaccinePage.data.inherited.readOnly,true)
+inherited.immunization={...v3,plans:[
+  {id:'a',state:'confirmed',appointmentDate:'2027-01-01'},
+  {id:'b',state:'confirmed',manualDate:'2027-01-02',appointmentDate:'2027-01-03'},
+  {id:'c',state:'confirmed',manualDate:'2027-01-05'},
+  {id:'d',state:'cancelled'}],links:[{state:'active',planId:'c',eventId:'x'}],
+  events:[{id:'x',status:'active',actualDate:'2027-01-04'}]}
+S.save(inherited)
+vaccinePage.refresh()
+assert.deepEqual(vaccinePage.data.inherited.plans.map(p=>p.date),['2027-01-01','2027-01-03'])
+assert.equal(vaccinePage.data.inherited.events[0].date,'2027-01-04')
+assert.deepEqual(S.load().immunization,inherited.immunization)
 B.buildFullBackup(fresh,async()=>null).then(({payload})=>{
  assert.deepEqual(B.validateBackup(payload).db.privateStageV1,privateStageV1)
  console.log('R-052 P1 private pump, isolation, stage entries, vaccine inheritance, backup OK')
