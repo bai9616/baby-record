@@ -6,12 +6,12 @@
 <view class="wrap">
 
   <view class="headrow jarTop">
-    <view><view class="brand">记录</view><picker mode="date" disabled="{{familyLoading}}" value="{{selectedDay}}" start="1900-01-01" end="{{sharedMode?sharedToday:'2099-12-31'}}" bindchange="pickDay"><view class="hint">{{isToday?'今天':'记录日'}} · {{selectedDay}} ﹀</view></picker></view>
+    <view><view class="brand">记录<text class="scopeLabel" wx:if="{{accountFeature && !sharedMode && !familyLoading}}">个人记录</text></view><picker mode="date" disabled="{{familyLoading}}" value="{{selectedDay}}" start="1900-01-01" end="{{sharedMode?sharedToday:'2099-12-31'}}" bindchange="pickDay"><view class="hint">{{isToday?'今天':'记录日'}} · {{selectedDay}} ﹀</view></picker></view>
     <view class="headbtns"><navigator wx:if="{{sharedMode}}" class="link" url="/pages/family/family">{{pendingCount?'待批准 ('+pendingCount+')':'家庭'}}</navigator><view wx:else class="link" bindtap="goModule" data-url="/pages/family/family">家庭</view><view wx:if="{{!sharedMode||(house.write&&!sharedForm)}}" class="lateBtn" bindtap="openLate" data-tab="feed">＋ 补录</view></view>
   </view>
-  <view class="row hint" wx:if="{{accountFeature&&!familyLoading}}">
+  <view class="row hint" wx:if="{{accountFeature&&!familyLoading&&(sharedMode||historyError)}}">
     <text wx:if="{{sharedMode}}">{{house.offline?'个人记录':house.baby||'家庭'}}{{house?(house.write?' · 可记录':' · 只读'):''}}</text>
-    <text wx:else>个人记录</text>
+
     <text wx:if="{{sharedMode}}" class="link" bindtap="sharedRefresh">刷新</text>
     <text wx:if="{{historyError}}">{{historyError}}</text>
   </view>
@@ -113,7 +113,7 @@
   </view>
   <view class="jarFoot"><view wx:if="{{!sharedMode||house.write}}" bindtap="openBatch">手动批量补录喂奶</view><view bindtap="toggleExtras">{{extras || panel ? '收起' : '更多'}} {{extras || panel ? '⌃' : '⌄'}}</view></view>
   <tj-feeding id="familyFeed" day="{{selectedDay}}" family="{{sharedMode}}" variant="full" feeding="{{feeding}}" error="{{feedingError}}" saved="{{feedingSaved}}" edit="{{feedingEdit}}" readonly="{{sharedMode && !(house && house.write)}}" bind:feeding="onFeeding"></tj-feeding>
-  <tj-stage-tools variant="record" tools="{{stageTools}}" error="{{stageError}}" saved="{{stageSaved}}" bind:stage="onStage"></tj-stage-tools>
+
   <block wx:if="{{extras || panel}}">
     <view class="row jarLinks"><text wx:if="{{!sharedMode||house.write}}" class="link" bindtap="openLate" data-tab="sleep">补录睡眠</text><text class="link" bindtap="openFeedback">反馈</text><text class="link" bindtap="goSettings">设置</text></view>
   <view wx:if="{{sharedMode&&house.write}}" class="link" bindtap="sharedExpand">同步管理</view>
@@ -231,6 +231,7 @@
 
 
   </block>
+  <tj-stage-tools variant="record" tools="{{stageTools}}" error="{{stageError}}" saved="{{stageSaved}}" bind:stage="onStage"></tj-stage-tools>
   <include src="shared.wxml"/>
   <view class="shade" wx:if="{{detail}}">
     <scroll-view scroll-y class="card sheet">

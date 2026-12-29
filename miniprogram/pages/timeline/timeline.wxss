@@ -136,3 +136,5 @@
 .coop .formhead picker{min-height:72rpx;display:flex;align-items:center;flex-shrink:0}.coop .choices button{min-width:0;min-height:80rpx}.coop .amounts{flex-wrap:wrap}.coop .amounts button{flex:1 0 88rpx}
 
 .loadingCards{padding-top:52rpx;pointer-events:none}.loadingSummary{height:240rpx}.loadingQuick{height:178rpx}.loadingCards .card{background:linear-gradient(100deg,#fff,#fffaf4,#fff)}
+
+.scopeLabel{margin-left:14rpx;font-size:23rpx;color:#795e56;font-weight:400;vertical-align:middle}
