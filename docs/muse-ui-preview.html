@@ -306,7 +306,7 @@
     min-height:40px;padding:0 16px;font-size:14px;font-weight:600;line-height:1}
 
   /* 记错撤销浮条 */
-  .undo-bar{position:absolute;left:16px;right:16px;bottom:92px;z-index:5;min-height:56px;
+  .undo-bar{position:absolute;left:16px;right:16px;bottom:92px;z-index:30;min-height:56px;
     display:flex;align-items:center;justify-content:space-between;gap:12px;
     background:#33241d;color:#fdfbf7;border-radius:16px;padding:8px 8px 8px 16px;
     font-size:14px;line-height:1.4;box-shadow:0 12px 32px rgba(43,33,27,.28);
@@ -637,6 +637,14 @@
   .pending-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;
     border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:16px;padding:12px 16px;font-size:14px;line-height:1.5}
   .pending-bar button{flex:none;border:0;background:transparent;color:var(--accent);font-size:14px;font-weight:700;padding:6px 0}
+  .phone button:disabled{opacity:.45;cursor:not-allowed}
+  .ro-toggle{border:1px solid var(--line);background:var(--card);color:var(--muted);
+    min-height:36px;padding:0 16px;border-radius:999px;font-size:14px;font-weight:500}
+  .ro-toggle[aria-pressed="true"]{background:#4c4396;border-color:#4c4396;color:#fff;font-weight:600}
+  .readonly-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;
+    border:1px solid var(--line);background:var(--purple-soft);color:var(--ink);border-radius:16px;
+    padding:12px 16px;font-size:14px;line-height:1.5}
+  .readonly-bar button{flex:none;border:0;background:transparent;color:var(--purple);font-size:14px;font-weight:700;padding:6px 0}
   .feed-tools{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
   .feed-tools button{flex:1 1 28%;border:1px solid var(--line);background:var(--card);color:var(--ink);
     border-radius:14px;min-height:48px;font-size:14px;font-weight:600;padding:6px 4px}
@@ -669,7 +677,7 @@
   .tabbar button[aria-pressed="true"] .ico-on{display:block}
   .tabbar button[aria-pressed="true"] .ico-off{display:none}
 
-  .toast{position:absolute;left:50%;bottom:96px;transform:translate(-50%,8px);background:rgba(43,33,27,.92);color:#fbf9f5;
+  .toast{position:absolute;z-index:30;left:50%;bottom:96px;transform:translate(-50%,8px);background:rgba(43,33,27,.92);color:#fbf9f5;
     font-size:13px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;
     transition:opacity .22s ease,transform .22s ease;white-space:nowrap;max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis}
   .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -806,7 +814,7 @@
 <script>
 (function () {
   var state = { page: "record", sub: null, version: "redesign", device: "pm", night: false, nightAuto: true,
-    feedTotal: 670, feedCount: 5, diaperCount: 6, sleeping: true, careTab: "交接",
+    sleeping: true, careTab: "交接", familyReadonly: false, editingId: null, returnDetail: null,
     recDay: 29, trend: "feed", presets: [130, 60, 90, 120, 150],
     todos: [{ t: "维生素 D", s: "每天 1 滴，喂奶后吃", done: false },
       { t: "趴着玩一会儿", s: "醒着的时候练抬头", done: true }],
@@ -820,6 +828,160 @@
       { name: "脊灰 · 第 1 针", plan: "2026-12-02", done: true, doneDate: "2026-12-02", place: "社区卫生服务中心" },
       { name: "百白破 · 第 1 针", plan: "2027-01-05", done: false, doneDate: "", place: "" },
       { name: "脊灰 · 第 2 针", plan: "2027-01-05", done: false, doneDate: "", place: "" }] };
+
+  /* ===== 单一数据源：汇总/详情/明细/趋势/首页/交接/时光全部从 DB.records 按 id 重算 =====
+     personal 与 family 各一份、互不串数据；初始同为今天喂奶 670ml/5次、尿布 6次、睡眠 3段（虚构） */
+  var TODAY = "2026-12-29";
+  var NOW_TIME = "23:34";
+  var DB = { seq: 100, records: [] };
+  (function seedRecords() {
+    var base = [
+      { id: "f1", type: "feed", date: TODAY, time: "04:00", amount: 135, kind: "奶粉" },
+      { id: "f2", type: "feed", date: TODAY, time: "07:40", amount: 130, kind: "奶粉" },
+      { id: "f3", type: "feed", date: TODAY, time: "11:20", amount: 125, kind: "奶粉" },
+      { id: "f4", type: "feed", date: TODAY, time: "15:30", amount: 140, kind: "奶粉" },
+      { id: "f5", type: "feed", date: TODAY, time: "19:55", amount: 140, kind: "奶粉" },
+      { id: "d1", type: "diaper", date: TODAY, time: "04:10", kind: "尿湿" },
+      { id: "d2", type: "diaper", date: TODAY, time: "07:55", kind: "混合" },
+      { id: "d3", type: "diaper", date: TODAY, time: "10:35", kind: "尿湿" },
+      { id: "d4", type: "diaper", date: TODAY, time: "13:00", kind: "便便" },
+      { id: "d5", type: "diaper", date: TODAY, time: "16:20", kind: "尿湿" },
+      { id: "d6", type: "diaper", date: TODAY, time: "19:40", kind: "尿湿" },
+      { id: "s1", type: "sleep", date: TODAY, time: "00:30", endDate: TODAY, endTime: "03:08" },
+      { id: "s2", type: "sleep", date: TODAY, time: "08:05", endDate: TODAY, endTime: "10:20" },
+      { id: "s3", type: "sleep", date: TODAY, time: "13:10", endDate: TODAY, endTime: "15:44" }
+    ];
+    ["family", "personal"].forEach(function (scope) {
+      base.forEach(function (r) {
+        var copy = {};
+        for (var k in r) copy[k] = r[k];
+        copy.id = scope + "-" + r.id;
+        copy.scope = scope;
+        DB.records.push(copy);
+      });
+    });
+  })();
+  function recDateStr() {
+    return "2026-12-" + (state.recDay < 10 ? "0" : "") + state.recDay;
+  }
+  function dtMs(date, time) {
+    var p = String(date).split("-"), t = String(time || "00:00").split(":");
+    return new Date(+p[0], +p[1] - 1, +p[2], +t[0] || 0, +t[1] || 0).getTime();
+  }
+  function recStartMs(r) { return dtMs(r.date, r.time); }
+  function recEndMs(r) { return dtMs(r.endDate || r.date, r.endTime || r.time); }
+  function byId(id) {
+    for (var i = 0; i < DB.records.length; i++) {
+      if (DB.records[i].id === id) return DB.records[i];
+    }
+    return null;
+  }
+  function scopeRecords(scope, date, type) {
+    return DB.records.filter(function (r) {
+      return r.scope === scope && (!date || r.date === date) && (!type || r.type === type);
+    }).sort(function (a, b) { return recStartMs(a) - recStartMs(b); });
+  }
+  function summaryOf(scope, date) {
+    var s = { records: scopeRecords(scope, date), feedTotal: 0, feedCount: 0,
+      diaperCount: 0, sleepMin: 0, sleepCount: 0, lastFeed: null, lastDiaper: null };
+    s.records.forEach(function (r) {
+      if (r.type === "feed") {
+        s.feedTotal += r.amount || 0; s.feedCount += 1; s.lastFeed = r;
+      } else if (r.type === "diaper") {
+        s.diaperCount += 1; s.lastDiaper = r;
+      } else if (r.type === "sleep") {
+        s.sleepMin += Math.max(0, Math.round((recEndMs(r) - recStartMs(r)) / 60000));
+        s.sleepCount += 1;
+      }
+    });
+    return s;
+  }
+  function fmtDur(min) {
+    min = Math.round(min);
+    var h = Math.floor(min / 60), m = min % 60;
+    return h ? h + "时" + (m < 10 ? "0" : "") + m + "分" : m + "分";
+  }
+  function fmtDurLong(min) {
+    min = Math.round(min);
+    var h = Math.floor(min / 60), m = min % 60;
+    return h ? h + "小时" + (m ? m + "分" : "") : m + "分钟";
+  }
+  function agoText(r) {
+    if (!r) return "";
+    if (r.date !== TODAY) return r.date + " " + r.time;
+    var diff = Math.round((dtMs(TODAY, NOW_TIME) - recStartMs(r)) / 60000);
+    if (diff <= 0) return "刚刚";
+    if (diff < 60) return diff + "分钟前";
+    var h = Math.floor(diff / 60), m = diff % 60;
+    return h + "小时" + (m ? m + "分" : "") + "前";
+  }
+  function agoShort(r) {
+    if (!r) return "";
+    if (r.date !== TODAY) return r.date;
+    var diff = Math.round((dtMs(TODAY, NOW_TIME) - recStartMs(r)) / 60000);
+    if (diff <= 0) return "刚刚";
+    if (diff < 60) return diff + "分钟前";
+    return Math.floor(diff / 60) + "小时前";
+  }
+  function recordLabel(r) {
+    if (r.type === "feed") {
+      return r.kind === "亲喂" ? "喂奶 · 亲喂 " + (r.minutes || 0) + " 分钟"
+        : "喂奶 · " + r.kind + " " + (r.amount || 0) + " ml";
+    }
+    if (r.type === "diaper") return "尿布 · " + r.kind;
+    if (r.type === "sleep") return "睡眠 · 睡到 " + (r.endTime || "");
+    return r.label || "记录";
+  }
+  function lastFeedLine(scope, date) {
+    var lf = summaryOf(scope, date || TODAY).lastFeed;
+    if (!lf) return "还没记过喂奶";
+    return "上次 " + lf.time + " 喝了 " +
+      (lf.kind === "亲喂" ? "亲喂 " + (lf.minutes || 0) + " 分钟" : (lf.amount || 0) + "ml") +
+      " · " + agoText(lf);
+  }
+  /* 家庭只读：只能看，写入按钮禁用并提示 */
+  function canWrite() { return !(state.sharedMode === "family" && state.familyReadonly); }
+  function guardWrite() {
+    if (canWrite()) return true;
+    showToast("家庭只读，只能看，不能记。关掉只读再记。");
+    return false;
+  }
+  function roAttr() { return canWrite() ? "" : " disabled"; }
+  function addRecord(rec) {
+    rec.id = "r" + (++DB.seq);
+    if (!rec.scope) rec.scope = state.sharedMode;
+    if (!rec.date) rec.date = recDateStr();
+    if (!rec.time) rec.time = NOW_TIME;
+    DB.records.push(rec);
+    if (rec.scope === "family") state.pending += 1;
+    return rec;
+  }
+  function removeRecordById(id) {
+    for (var i = 0; i < DB.records.length; i++) {
+      if (DB.records[i].id === id) {
+        return { rec: DB.records[i], index: i, removed: DB.records.splice(i, 1)[0] };
+      }
+    }
+    return null;
+  }
+  /* 新增后统一刷新 + 撤销（撤销按 id 删条目，家庭待传数同步回退，详情开着就原地刷新） */
+  function commitAdd(recs, msg) {
+    refreshData();
+    showUndo(msg, function () {
+      var fam = 0;
+      recs.forEach(function (r) {
+        if (removeRecordById(r.id) && r.scope === "family") fam += 1;
+      });
+      state.pending = Math.max(0, state.pending - fam);
+      refreshData();
+    });
+  }
+  function parseDT(str, fallbackDate, fallbackTime) {
+    var m = String(str || "").match(/(\d{4}-\d{2}-\d{2})[ T]?(\d{1,2}:\d{2})?/);
+    if (m) return { date: m[1], time: m[2] || fallbackTime || NOW_TIME };
+    var t = String(str || "").match(/(\d{1,2}:\d{2})/);
+    return { date: fallbackDate || recDateStr(), time: t ? t[1] : (fallbackTime || NOW_TIME) };
+  }
   var DEVICES = {
     pm: { w: 440, h: 956, spec: "iPhone 17 Pro Max · 440×956pt · 虚构数据" },
     "17": { w: 402, h: 874, spec: "iPhone 17 · 402×874pt · 虚构数据" }
@@ -938,7 +1100,8 @@
       return '<button type="button" class="station" data-stage aria-pressed="' + (i === 0) + '">' +
         '<span class="circle-wrap"><span class="circle">' + s[0] + "</span></span>" + s[1] + "</button>";
     }).join("");
-    var day29 = ["19:55 奶粉 140 ml"];
+    var lf29 = summaryOf(state.sharedMode, TODAY).lastFeed;
+    var day29 = lf29 ? [lf29.time + " " + recordLabel(lf29).replace("喂奶 · ", "")] : ["还没有记录"];
     return (
       '<div class="mpage">' +
         '<div class="time-head"><h1 class="big-title">时光</h1>' +
@@ -982,9 +1145,11 @@
     function chips(group, cls, items) {
       return items.map(function (label) {
         return '<button type="button" class="chip ' + cls + '" data-chip="' + group +
-          '" aria-pressed="false">' + label + "</button>";
+          '" data-value="' + label + '"' + roAttr() + ' aria-pressed="false">' + label + "</button>";
       }).join("");
     }
+    var sum = summaryOf(state.sharedMode, TODAY);
+    var lf = sum.lastFeed;
     return (
       '<div class="mpage">' +
         '<div class="rec-head">' +
@@ -992,34 +1157,36 @@
             '<button type="button" class="rec-date" data-open-sheet="pickDate">今天 · 2026-12-29' + CHEV_D + "</button></div>" +
           '<div class="rec-head-btns">' +
             '<button type="button" class="link" data-action="家庭">家庭</button>' +
-            '<button type="button" class="pill-add" data-open-sheet="backfill">+ 补录</button>' +
+            '<button type="button" class="pill-add" data-open-sheet="backfill"' + roAttr() + '>+ 补录</button>' +
           "</div>" +
         "</div>" +
-        '<div class="rec-sub"><span>陶陶 · 可记录</span>' +
+        '<div class="rec-sub"><span>陶陶 · ' + (canWrite() ? "可记录" : "家庭只读，只能看") + '</span>' +
           '<button type="button" class="link" data-action="刷新">刷新</button></div>' +
 
         '<section class="rec-card">' +
           '<div class="card-head"><span class="card-title">今日汇总</span>' +
             '<button type="button" class="link" data-open-sheet="detail" data-tab="feed">查看详情' + CHEV_R_SM + "</button></div>" +
           '<div class="sum-grid">' +
-            '<div class="sum-tile tile-feed"><div class="lbl">喂奶</div><div class="val">670 <small>ml</small></div></div>' +
-            '<div class="sum-tile tile-diaper"><div class="lbl">尿布</div><div class="val">6 <small>次</small></div></div>' +
-            '<div class="sum-tile tile-sleep"><div class="lbl">睡眠</div><div class="val">7小时27分</div></div>' +
+            '<div class="sum-tile tile-feed"><div class="lbl">喂奶</div><div class="val">' + sum.feedTotal + ' <small>ml</small></div></div>' +
+            '<div class="sum-tile tile-diaper"><div class="lbl">尿布</div><div class="val">' + sum.diaperCount + ' <small>次</small></div></div>' +
+            '<div class="sum-tile tile-sleep"><div class="lbl">睡眠</div><div class="val">' + fmtDurLong(sum.sleepMin) + '</div></div>' +
           "</div>" +
-          '<div class="last-feed">上次喂奶 · 2026-12-29 19:55 · 奶粉 · 140 mL<br>' +
-            '<span class="dim">219 分钟前 · 间隔 177 分钟</span></div>' +
+          '<div class="last-feed">' + (lf
+            ? '上次喂奶 · ' + lf.date + ' ' + lf.time + ' · ' + lf.kind + ' · ' + (lf.amount || 0) + ' mL<br>' +
+              '<span class="dim">' + agoText(lf) + '</span>'
+            : '还没记过喂奶') + '</div>' +
         "</section>" +
 
         '<section class="rec-card">' +
           '<div class="card-head"><span class="card-title"><span class="drag" aria-hidden="true">⠿</span>快捷睡眠</span>' +
-            '<span class="card-hint" data-sleep-hint>已睡 3小时38分</span></div>' +
-          '<button type="button" class="sleep-btn" data-sleep aria-pressed="true"><span aria-hidden="true">🌙</span><span data-sleep-word>结束睡眠</span></button>' +
+            '<span class="card-hint" data-sleep-hint>' + (state.sleeping ? "已睡 3小时38分" : "还没开始睡") + '</span></div>' +
+          '<button type="button" class="sleep-btn" data-sleep' + roAttr() + ' aria-pressed="' + state.sleeping + '"><span aria-hidden="true">🌙</span><span data-sleep-word>' + (state.sleeping ? "结束睡眠" : "开始睡眠") + '</span></button>' +
         "</section>" +
 
         '<section class="rec-card">' +
           '<div class="card-head"><span class="card-title"><span class="drag" aria-hidden="true">⠿</span>快捷喂奶<span class="feed-ml">ml</span></span>' +
-            '<span class="card-hint">今天 5 次</span></div>' +
-          '<div class="chip-row">' + chips("feed", "chip-feed", ["130", "60", "90", "120", "150"]) + "</div>" +
+            '<span class="card-hint">今天 ' + sum.feedCount + ' 次</span></div>' +
+          '<div class="chip-row">' + chips("feed", "chip-feed", state.presets.map(String)) + "</div>" +
           '<div class="feed-links">' +
             '<button type="button" data-action="近7天参考">近7天参考</button>' +
             '<button type="button" data-action="自定义奶量">自定义奶量</button>' +
@@ -1029,12 +1196,12 @@
 
         '<section class="rec-card">' +
           '<div class="card-head"><span class="card-title"><span class="drag" aria-hidden="true">⠿</span>快捷尿布</span>' +
-            '<span class="card-hint">今天 6 次</span></div>' +
+            '<span class="card-hint">今天 ' + sum.diaperCount + ' 次</span></div>' +
           '<div class="chip-row">' + chips("diaper", "chip-diaper", ["尿湿", "便便", "混合"]) + "</div>" +
         "</section>" +
 
         '<div class="rec-foot">' +
-          '<button type="button" class="manual" data-action="手动批量补录喂奶">手动批量补录喂奶</button>' +
+          '<button type="button" class="manual" data-open-sheet="batch"' + roAttr() + '>手动批量补录喂奶</button>' +
           '<button type="button" class="more" data-action="更多">更多' + CHEV_D + "</button>" +
         "</div>" +
       "</div>"
@@ -1096,10 +1263,12 @@
     return '<span class="row-ico" style="color:#a44230" aria-hidden="true">' + SPROUT_SVG + "</span>";
   }
 
-  function rowsLine(list) {
-    return '<div class="day-rows">' + list.map(function (r) {
-      return '<button type="button" class="day-row day-row-btn" data-goto="recordEdit" aria-label="编辑这条记录：' + r + '">' +
-        rowIconLine(r) + '<span class="row-text">' + r + "</span>" + CHEV_R_SM + "</button>";
+  function rowsLine(recs) {
+    return '<div class="day-rows">' + recs.map(function (r) {
+      var text = r.time + " " + recordLabel(r);
+      return '<button type="button" class="day-row day-row-btn" data-record-id="' + r.id +
+        '"' + roAttr() + ' aria-label="编辑这条记录：' + text + '">' +
+        rowIconLine(text) + '<span class="row-text">' + text + "</span>" + CHEV_R_SM + "</button>";
     }).join("") + "</div>";
   }
 
@@ -1132,8 +1301,8 @@
           '<button type="button" class="link" data-goto="moments">更多</button></div>' +
         '<div class="rail" role="group" aria-label="成长阶段">' + rail + "</div>" +
         '<div class="time-actions">' +
-          '<button type="button" class="add-photo" data-open-sheet="photo">+ 加照片</button>' +
-          '<button type="button" class="add-growth" data-open-sheet="growthSheet">+ 记成长</button>' +
+          '<button type="button" class="add-photo" data-open-sheet="photo"' + roAttr() + '>+ 加照片</button>' +
+          '<button type="button" class="add-growth" data-open-sheet="growthSheet"' + roAttr() + '>+ 记成长</button>' +
         "</div>" +
         '<button type="button" class="by-date" data-open-sheet="pickDate">按日期查看或补录' + CHEV_R_SM + "</button>" +
         '<div class="time-tools">' +
@@ -1152,7 +1321,7 @@
               '<span class="day-age">出生第 90 天 · 已满 2 个月 · <span data-toggle-word>收起</span></span>' +
             "</button>" +
             '<div data-day-body>' + PHOTO_PLACEHOLDER +
-              rowsLine(TODAY_ALL.slice(0, 6).map(function (r) { return r[0] + " " + r[1]; })) +
+              rowsLine(scopeRecords(state.sharedMode, TODAY).slice().reverse().slice(0, 6)) +
               '<p class="note-line">和记录页当天明细是同一份，新增记录会同步出现在这里。</p>' +
             "</div>" +
           "</section>" +
@@ -1175,22 +1344,37 @@
     function chips(group, cls, items) {
       return items.map(function (label) {
         return '<button type="button" class="r-chip ' + cls + '" data-chip="' + group +
-          '" data-value="' + label + '" aria-pressed="false">' + label + "</button>";
+          '" data-value="' + label + '"' + roAttr() + ' aria-pressed="false">' + label + "</button>";
       }).join("");
     }
     var isToday = state.recDay === 29;
     var dateLabel = isToday ? "今天 · 2026-12-29" : "2026-12-" + state.recDay;
+    var sum = summaryOf(state.sharedMode, recDateStr());
+    var todaySum = summaryOf(state.sharedMode, TODAY);
+    var lf = sum.lastFeed, ld = sum.lastDiaper;
+    var weekAvg = Math.round((3840 + todaySum.feedTotal) / 7);
+    var perFeed = todaySum.feedCount ? Math.round(todaySum.feedTotal / todaySum.feedCount) : 0;
     var html = '<div class="r-page">' +
       '<div class="r-headrow"><h1 class="r-title">记录</h1>' +
         '<span class="head-actions">' + nightPillHTML() +
-        '<button type="button" class="r-add" data-open-sheet="backfill">+ 补录</button></span></div>' +
+        '<button type="button" class="r-add" data-open-sheet="backfill"' + roAttr() + '>+ 补录</button></span></div>' +
       '<div class="r-sub"><button type="button" class="r-date" data-open-sheet="pickDate">' +
         dateLabel + CHEV_D + "</button> · " +
-        (state.sharedMode === "family" ? "和陶陶妈一起记" : "个人记录，只自己看") + "</div>" +
+        (state.sharedMode === "family"
+          ? (state.familyReadonly ? "家庭记录 · 只读，只能看" : "和陶陶妈一起记")
+          : "个人记录，只自己看") + "</div>" +
       '<div class="mode-row"><span class="mode-seg" role="group" aria-label="个人或家庭记录">' +
         '<button type="button" data-shared-mode="personal" aria-pressed="' + (state.sharedMode === "personal") + '">个人记录</button>' +
         '<button type="button" data-shared-mode="family" aria-pressed="' + (state.sharedMode === "family") + '">家庭记录</button></span>' +
-        '<span class="mode-note">' + (state.sharedMode === "family" ? "家人能看到新记的" : "家人看不到") + "</span></div>" +
+        (state.sharedMode === "family"
+          ? '<button type="button" class="ro-toggle" data-family-readonly aria-pressed="' + state.familyReadonly + '">只读</button>'
+          : "") +
+        '<span class="mode-note">' + (state.sharedMode === "family"
+          ? (state.familyReadonly ? "只读中，不能记" : "家人能看到新记的")
+          : "家人看不到") + "</span></div>" +
+      (state.sharedMode === "family" && state.familyReadonly
+        ? '<div class="readonly-bar"><span>家庭只读：只能看，不能记。关掉只读再记。</span>' +
+          '<button type="button" data-family-readonly>关掉只读</button></div>' : "") +
       (state.sharedMode === "family" && state.pending > 0
         ? '<div class="pending-bar"><span>有 ' + state.pending + ' 条还没传给家人，网络好了会自动传。</span>' +
           '<button type="button" data-pending-retry>现在重试</button></div>' : "") +
@@ -1199,23 +1383,23 @@
       '<div class="r-sum">' +
         '<button type="button" class="r-sum-item" data-open-sheet="detail" data-tab="feed" aria-label="看喂奶详情">' +
           '<div class="lbl">喂奶</div>' +
-          '<div class="val"><span data-sum-feed>' + state.feedTotal + '</span> <small>ml</small></div></button>' +
+          '<div class="val"><span data-sum-feed>' + sum.feedTotal + '</span> <small>ml</small></div></button>' +
         '<button type="button" class="r-sum-item" data-open-sheet="detail" data-tab="diaper" aria-label="看尿布详情">' +
           '<div class="lbl">尿布</div>' +
-          '<div class="val"><span data-sum-diaper>' + state.diaperCount + '</span> <small>次</small></div></button>' +
+          '<div class="val"><span data-sum-diaper>' + sum.diaperCount + '</span> <small>次</small></div></button>' +
         '<button type="button" class="r-sum-item" data-open-sheet="detail" data-tab="sleep" aria-label="看睡眠详情">' +
           '<div class="lbl">睡眠</div>' +
-          '<div class="val sleep">7时27分</div></button>' +
+          '<div class="val sleep">' + fmtDur(sum.sleepMin) + '</div></button>' +
       "</div>" +
-      '<div class="r-last">上次 19:55 喝了 140ml · 3小时39分前</div>';
+      '<div class="r-last">' + lastFeedLine(state.sharedMode, recDateStr()) + '</div>';
 
     if (state.showSec.todo) {
       html += '<section class="r-section">' +
         '<div class="r-section-head"><span class="r-section-title">今日待办</span>' +
-          '<button type="button" class="add-line-btn" data-open-sheet="reminder">+ 加提醒</button></div>' +
+          '<button type="button" class="add-line-btn" data-open-sheet="reminder"' + roAttr() + '>+ 加提醒</button></div>' +
         '<div class="todo-list">' + state.todos.map(function (t, i) {
           return '<button type="button" class="todo-row' + (t.done ? " done" : "") +
-            '" data-todo="' + i + '" aria-pressed="' + t.done + '">' +
+            '" data-todo="' + i + '"' + roAttr() + ' aria-pressed="' + t.done + '">' +
             '<span class="todo-check" aria-hidden="true">' + (t.done ? "✓" : "") + "</span>" +
             '<span class="todo-main"><span class="todo-t">' + t.t + "</span>" +
             '<span class="todo-s">' + t.s + "</span></span>" +
@@ -1228,7 +1412,7 @@
       html += '<section class="r-section">' +
         '<div class="r-section-head"><span class="r-section-title"><span style="color:#5b5496">' + MOON_SVG + "</span>睡眠</span>" +
           '<span class="r-hint" data-sleep-hint>' + (state.sleeping ? "已睡 3小时38分" : "还没开始睡") + "</span></div>" +
-        '<button type="button" class="r-sleep-btn" data-sleep aria-pressed="' + state.sleeping + '">' + MOON_SVG +
+        '<button type="button" class="r-sleep-btn" data-sleep' + roAttr() + ' aria-pressed="' + state.sleeping + '">' + MOON_SVG +
           '<span data-sleep-word>' + (state.sleeping ? "结束睡眠 · 已睡 3小时38分" : "开始睡眠") + "</span></button>" +
       "</section>";
     }
@@ -1236,16 +1420,18 @@
     if (state.showSec.feed) {
       html += '<section class="r-section">' +
         '<div class="r-section-head"><span class="r-section-title"><span style="color:#a44230">' + BOTTLE_SVG + "</span>喂奶<small>ml</small></span>" +
-          '<span class="r-hint" data-count-feed>今天 ' + state.feedCount + " 次</span></div>" +
-        '<button type="button" class="r-repeat r-repeat-feed" data-repeat="feed">' +
-          '<span>按上次记</span><span class="r-repeat-sub">上次 140ml · 3小时前</span></button>' +
+          '<span class="r-hint" data-count-feed>' + (isToday ? "今天 " : "这天 ") + sum.feedCount + " 次</span></div>" +
+        '<button type="button" class="r-repeat r-repeat-feed" data-repeat="feed"' + roAttr() + '>' +
+          '<span>按上次记</span><span class="r-repeat-sub">' +
+          (lf ? "上次 " + (lf.kind === "亲喂" ? "亲喂" : (lf.amount || 0) + "ml") + " · " + agoShort(lf) : "还没记过") +
+          '</span></button>' +
         '<div class="r-chip-row">' + chips("feed", "r-chip-feed", state.presets.map(String)) + "</div>" +
-        '<div class="feed-ref"><span>近7天平均每天 644 ml，每次约 135 ml</span>' +
-          '<button type="button" data-open-sheet="preset">改预设</button></div>' +
+        '<div class="feed-ref"><span>近7天平均每天 ' + weekAvg + ' ml，每次约 ' + perFeed + ' ml</span>' +
+          '<button type="button" data-open-sheet="preset"' + roAttr() + '>改预设</button></div>' +
         '<div class="feed-tools">' +
-          '<button type="button" data-open-sheet="feedGuide">喂养方式' + (state.feedMode ? " · " + state.feedMode : "") + "</button>" +
-          '<button type="button" data-open-sheet="breast">亲喂计时</button>' +
-          '<button type="button" data-open-sheet="batch">批量补录</button>' +
+          '<button type="button" data-open-sheet="feedGuide"' + roAttr() + '>喂养方式' + (state.feedMode ? " · " + state.feedMode : "") + "</button>" +
+          '<button type="button" data-open-sheet="breast"' + roAttr() + '>亲喂计时</button>' +
+          '<button type="button" data-open-sheet="batch"' + roAttr() + '>批量补录</button>' +
         "</div>" +
       "</section>";
     }
@@ -1253,24 +1439,27 @@
     if (state.showSec.diaper) {
       html += '<section class="r-section">' +
         '<div class="r-section-head"><span class="r-section-title"><span style="color:#2e6b57">' + DIAPER_LINE_SVG + "</span>尿布</span>" +
-          '<span class="r-hint" data-count-diaper>今天 ' + state.diaperCount + " 次</span></div>" +
-        '<button type="button" class="r-repeat r-repeat-diaper" data-repeat="diaper">' +
-          '<span>按上次记</span><span class="r-repeat-sub">上次尿湿</span></button>' +
+          '<span class="r-hint" data-count-diaper>' + (isToday ? "今天 " : "这天 ") + sum.diaperCount + " 次</span></div>" +
+        '<button type="button" class="r-repeat r-repeat-diaper" data-repeat="diaper"' + roAttr() + '>' +
+          '<span>按上次记</span><span class="r-repeat-sub">' +
+          (ld ? "上次" + ld.kind + " · " + agoShort(ld) : "还没记过") + '</span></button>' +
         '<div class="r-chip-row">' + chips("diaper", "r-chip-diaper", ["尿湿", "便便", "混合"]) + "</div>" +
       "</section>";
     }
 
     if (state.showSec.detail) {
+      var detailRecs = sum.records.slice().reverse();
       html += '<section class="r-section">' +
         '<div class="r-section-head"><span class="r-section-title">' +
           (isToday ? "今天明细" : "当天明细") + "</span>" +
-          '<span class="r-hint">共 ' + TODAY_ALL.length + " 条 · 点一条可改</span></div>" +
-        '<div class="detail-list">' + TODAY_ALL.map(function (r) {
-          return '<button type="button" class="detail-row" data-goto="recordEdit" ' +
-            'aria-label="编辑 ' + r[0] + " " + r[1] + '">' +
-            '<span class="d-time">' + r[0] + '</span><span class="d-main">' + r[1] + "</span>" +
+          '<span class="r-hint">共 ' + detailRecs.length + " 条 · 点一条可改</span></div>" +
+        '<div class="detail-list">' + (detailRecs.length ? detailRecs.map(function (r) {
+          return '<button type="button" class="detail-row" data-record-id="' + r.id + '"' + roAttr() +
+            ' aria-label="编辑 ' + r.time + " " + recordLabel(r) + '">' +
+            '<span class="d-time">' + r.time + '</span><span class="d-main">' + recordLabel(r) + "</span>" +
             CHEV_R_SM + "</button>";
-        }).join("") + "</div></section>";
+        }).join("") : '<p class="note-line">这一天还没有记录，点上面的快捷按钮记第一条。</p>') +
+        "</div></section>";
     }
 
     if (state.showSec.trend) {
@@ -1282,7 +1471,7 @@
           "</span></div>" +
         '<div class="trend-bars" data-trend-bars>' + trendBarsHTML() + "</div>" +
         '<div class="feed-ref"><span data-trend-note>' +
-          (state.trend === "feed" ? "单位 ml · 今天到现在 " + state.feedTotal + " ml" : "单位 小时 · 每天睡多久") +
+          (state.trend === "feed" ? "单位 ml · 今天到现在 " + todaySum.feedTotal + " ml" : "单位 小时 · 每天睡多久") +
         "</span></div></section>";
     }
 
@@ -1292,7 +1481,7 @@
           '<button type="button" data-goto="growth">成长</button>' +
           '<button type="button" data-goto="vaccine">接种</button>' +
           '<button type="button" data-goto="care">交接提醒</button>' +
-          '<button type="button" data-open-sheet="pumping">吸奶</button>' +
+          '<button type="button" data-open-sheet="pumping"' + roAttr() + '>吸奶</button>' +
           '<button type="button" data-open-sheet="entries">入口管理</button>' +
         "</div>" +
       "</section>" +
@@ -1348,12 +1537,15 @@
   }
 
   function homeHTML() {
-    return subShell("陶陶今天", "home", "出生第 90 天 · 和陶陶妈一起记",
+    var sum = summaryOf(state.sharedMode, TODAY);
+    return subShell("陶陶今天", "home",
+      "出生第 90 天 · " + (state.sharedMode === "family" ? "和陶陶妈一起记" : "个人记录，只自己看"),
       '<div class="stat-row">' +
-        '<div class="stat-item"><div class="lbl">喂奶</div><div class="val">' + state.feedTotal + ' <small>ml</small></div></div>' +
-        '<div class="stat-item"><div class="lbl">尿布</div><div class="val">' + state.diaperCount + ' <small>次</small></div></div>' +
-        '<div class="stat-item"><div class="lbl">睡眠</div><div class="val">7时27分</div></div>' +
+        '<div class="stat-item"><div class="lbl">喂奶</div><div class="val">' + sum.feedTotal + ' <small>ml</small></div></div>' +
+        '<div class="stat-item"><div class="lbl">尿布</div><div class="val">' + sum.diaperCount + ' <small>次</small></div></div>' +
+        '<div class="stat-item"><div class="lbl">睡眠</div><div class="val">' + fmtDur(sum.sleepMin) + '</div></div>' +
       "</div>" +
+      '<p class="note-line">' + lastFeedLine(state.sharedMode, TODAY) + '</p>' +
       '<button type="button" class="next-card" data-goto="vaccine">' +
         '<div class="next-k">下一针</div><div class="next-t">百白破 · 第 1 针</div>' +
         '<div class="next-s">2027-01-05 · 还有 7 天，记得带接种证</div></button>' +
@@ -1364,8 +1556,9 @@
         '<button type="button" class="quick-tile" data-goto="care"><span style="color:#5b5496">' + MOON_SVG + '</span><div class="qt">交接提醒</div><div class="qs">换人带娃先看这里</div></button>' +
       "</div>" +
       '<h2 class="sub-h">今天待办</h2><div class="cell-list">' +
-        cellPill("维生素 D", "每天 1 滴，喂奶后吃", "还没吃", "pill-todo") +
-        cellPill("趴着玩一会儿", "醒着的时候练抬头", "已完成", "pill-done") +
+        state.todos.map(function (t) {
+          return cellPill(t.t, t.s, t.done ? "已完成" : "还没做", t.done ? "pill-done" : "pill-todo");
+        }).join("") +
       "</div>");
   }
 
@@ -1459,38 +1652,67 @@
   }
 
   var EDIT_TYPES = ["喂奶", "尿布", "睡眠", "身高体重", "日记", "辅食", "胎动"];
-  function editFormHTML(type) {
+  function editTypeOf(rec) {
+    if (!rec) return "喂奶";
+    if (rec.type === "feed") return "喂奶";
+    if (rec.type === "diaper") return "尿布";
+    if (rec.type === "sleep") return "睡眠";
+    return rec.editType || "日记";
+  }
+  function editFormHTML(type, rec) {
+    var when = rec ? rec.date + " " + rec.time : recDateStr() + " " + NOW_TIME;
+    var extra = (rec && rec.extra) || {};
     var t = '<div class="form-row"><label for="editTime">时间</label>' +
-      '<input id="editTime" type="text" value="2026-12-29 19:55" inputmode="numeric"></div>';
-    var note = '<textarea class="form-note" id="editNote" rows="2" aria-label="备注" placeholder="备注（可不填）"></textarea>';
+      '<input id="editTime" type="text" value="' + when + '" inputmode="numeric"></div>';
+    var note = '<textarea class="form-note" id="editNote" rows="2" aria-label="备注" placeholder="备注（可不填）">' +
+      (extra.note || "") + "</textarea>";
+    function opts(list, cur) {
+      return list.map(function (o) {
+        return "<option" + (o === cur ? " selected" : "") + ">" + o + "</option>";
+      }).join("");
+    }
     if (type === "喂奶") return t +
-      '<div class="form-row"><label for="editAmount">奶量 ml</label><input id="editAmount" type="number" value="140" inputmode="numeric"></div>' +
-      '<div class="form-row"><label for="editKind">种类</label><select id="editKind"><option>奶粉</option><option>母乳</option><option>混合</option></select></div>' + note;
+      '<div class="form-row"><label for="editAmount">奶量 ml</label><input id="editAmount" type="number" value="' +
+      (rec && rec.type === "feed" ? (rec.amount || 0) : 140) + '" inputmode="numeric"></div>' +
+      '<div class="form-row"><label for="editKind">种类</label><select id="editKind">' +
+      opts(["奶粉", "母乳", "混合", "亲喂"], rec && rec.type === "feed" ? rec.kind : "奶粉") +
+      "</select></div>" + note;
     if (type === "尿布") return t +
-      '<div class="form-row"><label for="editKind">情况</label><select id="editKind"><option>尿湿</option><option>便便</option><option>混合</option></select></div>' + note;
+      '<div class="form-row"><label for="editKind">情况</label><select id="editKind">' +
+      opts(["尿湿", "便便", "混合"], rec && rec.type === "diaper" ? rec.kind : "尿湿") +
+      "</select></div>" + note;
     if (type === "睡眠") return t +
-      '<div class="form-row"><label for="editEnd">醒了</label><input id="editEnd" type="text" value="2026-12-29 15:44"></div>' + note;
+      '<div class="form-row"><label for="editEnd">醒了</label><input id="editEnd" type="text" value="' +
+      (rec && rec.type === "sleep" ? (rec.endDate || rec.date) + " " + (rec.endTime || "")
+        : recDateStr() + " " + NOW_TIME) + '"></div>' + note;
     if (type === "身高体重") return t +
-      '<div class="form-row"><label for="editHeight">身高 cm</label><input id="editHeight" type="number" value="62.5"></div>' +
-      '<div class="form-row"><label for="editWeight">体重 kg</label><input id="editWeight" type="number" value="6.5"></div>' + note;
+      '<div class="form-row"><label for="editHeight">身高 cm</label><input id="editHeight" type="number" value="' + (extra.height || "62.5") + '"></div>' +
+      '<div class="form-row"><label for="editWeight">体重 kg</label><input id="editWeight" type="number" value="' + (extra.weight || "6.5") + '"></div>' + note;
     if (type === "日记") return t +
-      '<textarea class="form-note" id="editDiary" rows="3" aria-label="日记" placeholder="今天陶陶……"></textarea>';
+      '<textarea class="form-note" id="editDiary" rows="3" aria-label="日记" placeholder="今天陶陶……">' +
+      (extra.diary || "") + "</textarea>";
     if (type === "辅食") return t +
-      '<div class="form-row"><label for="editFood">吃了什么</label><input id="editFood" type="text" value="米粉"></div>' +
-      '<div class="form-row"><label for="editFoodAmt">吃了多少</label><input id="editFoodAmt" type="text" value="小半碗"></div>' + note;
+      '<div class="form-row"><label for="editFood">吃了什么</label><input id="editFood" type="text" value="' + (extra.food || "米粉") + '"></div>' +
+      '<div class="form-row"><label for="editFoodAmt">吃了多少</label><input id="editFoodAmt" type="text" value="' + (extra.foodAmt || "小半碗") + '"></div>' + note;
     return t +
-      '<div class="form-row"><label for="editKicks">胎动次数</label><input id="editKicks" type="number" value="10" inputmode="numeric"></div>' +
-      '<div class="form-row"><label for="editKickMin">用了几分钟</label><input id="editKickMin" type="number" value="30" inputmode="numeric"></div>' + note;
+      '<div class="form-row"><label for="editKicks">胎动次数</label><input id="editKicks" type="number" value="' + (extra.kicks || "10") + '" inputmode="numeric"></div>' +
+      '<div class="form-row"><label for="editKickMin">用了几分钟</label><input id="editKickMin" type="number" value="' + (extra.kickMin || "30") + '" inputmode="numeric"></div>' + note;
   }
   function recordEditHTML() {
-    var types = EDIT_TYPES.map(function (t, i) {
-      return '<button type="button" data-edit-type="' + t + '" aria-pressed="' + (i === 0) + '">' + t + "</button>";
+    var rec = byId(state.editingId);
+    var active = editTypeOf(rec);
+    var types = EDIT_TYPES.map(function (t) {
+      return '<button type="button" data-edit-type="' + t + '" aria-pressed="' + (t === active) + '">' + t + "</button>";
     }).join("");
-    return subShell("记录编辑", "record", "类型换了，下面要填的也跟着换；改完点保存",
+    return subShell("记录编辑", "record",
+      rec ? "正在改 " + rec.time + " " + recordLabel(rec) + "，改完点保存"
+        : "类型换了，下面要填的也跟着换；改完点保存",
       '<div class="seg-tabs seg-wrap" role="group" aria-label="记录类型">' + types + "</div>" +
-      '<div class="form-list" data-edit-form>' + editFormHTML("喂奶") + "</div>" +
-      '<button type="button" class="primary-btn" data-save-record>保存</button>' +
-      '<button type="button" class="danger-btn" data-action="删除这条记录">删除这条记录</button>');
+      '<div class="form-list" data-edit-form>' + editFormHTML(active, rec) + "</div>" +
+      (canWrite() ? "" : '<p class="note-line">家庭只读：只能看，不能改。关掉只读再记。</p>') +
+      '<button type="button" class="primary-btn" data-save-record' + roAttr() + '>保存</button>' +
+      '<button type="button" class="danger-btn" data-action="删除这条记录"' +
+      (rec && canWrite() ? "" : " disabled") + '>删除这条记录</button>');
   }
 
   function photoTile(bg, hill, sun, cap) {
@@ -1524,14 +1746,24 @@
       return '<button type="button" data-care-tab="' + t + '" aria-pressed="' +
         (state.careTab === t) + '">' + t + "</button>";
     }).join("");
+    var sum = summaryOf(state.sharedMode, TODAY);
+    var lf = sum.lastFeed, ld = sum.lastDiaper;
     var body = "";
     if (state.careTab === "交接") {
+      var nextH = lf ? (parseInt(lf.time.slice(0, 2), 10) + 3) % 24 : 23;
       body = '<div class="cell-list">' +
-        cellPill("上次喂奶", "19:55 喝了 140ml，下次大概 23 点", "3小时前", "pill-plain") +
-        cellPill("正在睡觉", "20:16 睡着的，别吵醒", "已睡 3时38分", "pill-plain") +
-        cellPill("尿布", "今天换了 6 次，最后一次是尿湿", "正常", "pill-done") +
+        cellPill("上次喂奶",
+          lf ? lf.time + " 喝了 " + (lf.kind === "亲喂" ? "亲喂 " + (lf.minutes || 0) + " 分钟" : (lf.amount || 0) + "ml") +
+            "，下次大概 " + nextH + " 点" : "还没记过喂奶",
+          lf ? agoShort(lf) : "—", "pill-plain") +
+        cellPill(state.sleeping ? "正在睡觉" : "没在睡觉",
+          state.sleeping ? "睡着有一会儿了，别吵醒" : "醒着呢，可以陪玩",
+          state.sleeping ? "已睡 3时38分" : "醒着", "pill-plain") +
+        cellPill("尿布",
+          "今天换了 " + sum.diaperCount + " 次" + (ld ? "，最后一次是" + ld.kind : ""),
+          "正常", "pill-done") +
         "</div>" +
-        '<button type="button" class="soft-btn" data-action="写一句交接">写一句交接</button>';
+        '<button type="button" class="soft-btn" data-action="写一句交接"' + roAttr() + '>写一句交接</button>';
     } else if (state.careTab === "提醒") {
       body = '<div class="cell-list">' +
         cellToggle("喂奶提醒", "隔太久没记就提醒", true) +
@@ -1539,12 +1771,16 @@
         cellToggle("接种提醒", "打针前一天提醒", false) +
         "</div>";
     } else {
+      var weekFeed = 3840 + sum.feedTotal;
+      var weekDiaper = 36 + sum.diaperCount;
+      var avgSleepMin = Math.round((13.5 + 14.2 + 13.8 + 14.6 + 14.1 + 13.9) * 60 / 6);
       body = '<div class="stat-row">' +
-          '<div class="stat-item"><div class="lbl">近7天奶量</div><div class="val">4,620 <small>ml</small></div></div>' +
-          '<div class="stat-item"><div class="lbl">日均睡眠</div><div class="val">14时20分</div></div>' +
-          '<div class="stat-item"><div class="lbl">尿布</div><div class="val">42 <small>次</small></div></div>' +
+          '<div class="stat-item"><div class="lbl">近7天奶量</div><div class="val">' + weekFeed.toLocaleString("en-US") + ' <small>ml</small></div></div>' +
+          '<div class="stat-item"><div class="lbl">日均睡眠</div><div class="val">' + fmtDur(avgSleepMin) + '</div></div>' +
+          '<div class="stat-item"><div class="lbl">尿布</div><div class="val">' + weekDiaper + ' <small>次</small></div></div>' +
         "</div>" +
-        '<p class="note-line">报告只看家里记的数，图个心里有数，不当体检结论。</p>';
+        '<p class="note-line">' + lastFeedLine(state.sharedMode, TODAY) +
+        '。报告只看家里记的数，图个心里有数，不当体检结论。</p>';
     }
     return subShell("交接提醒报告", "care", "换人带娃、怕忘事、想看近况，都在这",
       '<div class="seg-tabs" role="group" aria-label="交接提醒报告切换">' + tabs + "</div>" + body);
@@ -1628,29 +1864,23 @@
   var sheetBackdrop = document.getElementById("sheetBackdrop");
   var sheetBox = document.getElementById("sheetBox");
   var sheetOnClose = null;
-  var TODAY_FEED = [["04:00", 135, "奶粉"], ["07:40", 130, "奶粉"], ["11:20", 125, "奶粉"],
-    ["15:30", 140, "奶粉"], ["19:55", 140, "奶粉"]];
-  var TODAY_DIAPER = [["04:10", "尿湿"], ["07:55", "混合"], ["10:35", "尿湿"],
-    ["13:00", "便便"], ["16:20", "尿湿"], ["19:40", "尿湿"]];
-  var TODAY_SLEEP = [["00:30–03:08", "睡了 2小时38分"], ["08:05–10:20", "睡了 2小时15分"],
-    ["13:10–15:44", "睡了 2小时34分"]];
-  var TODAY_ALL = [
-    ["19:55", "喂奶 · 奶粉 140 ml"], ["19:40", "尿布 · 尿湿"], ["16:20", "尿布 · 尿湿"],
-    ["15:30", "喂奶 · 奶粉 140 ml"], ["13:10", "睡眠 · 睡到 15:44"], ["13:00", "尿布 · 便便"],
-    ["11:20", "喂奶 · 奶粉 125 ml"], ["10:35", "尿布 · 尿湿"], ["08:05", "睡眠 · 睡到 10:20"],
-    ["07:55", "尿布 · 混合"], ["07:40", "喂奶 · 奶粉 130 ml"], ["04:10", "尿布 · 尿湿"],
-    ["04:00", "喂奶 · 奶粉 135 ml"], ["00:30", "睡眠 · 睡到 03:08"]];
-  var TREND = {
-    feed: { vals: [620, 645, 600, 680, 655, 640, 670], unit: "", max: 720 },
-    sleep: { vals: [13.5, 14.2, 13.8, 14.6, 14.1, 13.9, 14.4], unit: "时", max: 16 }
+  /* 趋势前 6 天为虚构历史汇总，今天一柱从 DB.records 重算（删/改/新增同步变） */
+  var TREND_PAST = {
+    feed: [620, 645, 600, 680, 655, 640],
+    sleep: [13.5, 14.2, 13.8, 14.6, 14.1, 13.9]
   };
   function trendBarsHTML() {
-    var d = TREND[state.trend];
+    var sum = summaryOf(state.sharedMode, TODAY);
+    var isFeed = state.trend === "feed";
+    var todayVal = isFeed ? sum.feedTotal
+      : Math.round((sum.sleepMin + (state.sleeping ? 218 : 0)) / 60 * 10) / 10;
+    var vals = TREND_PAST[state.trend].concat([todayVal]);
+    var max = Math.max.apply(null, vals.concat([isFeed ? 720 : 16]));
     var days = ["23日", "24日", "25日", "26日", "27日", "28日", "今天"];
-    return d.vals.map(function (v, i) {
-      var h = Math.round(v / d.max * 78);
-      return '<div class="trend-col"><span class="trend-val">' + v + d.unit + "</span>" +
-        '<div class="trend-bar' + (state.trend === "sleep" ? " sleep" : "") +
+    return vals.map(function (v, i) {
+      var h = Math.max(8, Math.round(v / max * 78));
+      return '<div class="trend-col"><span class="trend-val">' + v + (isFeed ? "" : "时") + "</span>" +
+        '<div class="trend-bar' + (isFeed ? "" : " sleep") +
         (i === 6 ? " today" : "") + '" style="height:' + h + 'px"></div>' +
         '<span class="trend-day' + (i === 6 ? " today" : "") + '">' + days[i] + "</span></div>";
     }).join("");
@@ -1669,9 +1899,19 @@
     return '<div class="field"><label for="' + id + '">' + label + '</label>' +
       '<input id="' + id + '" type="' + (type || "text") + '" value="' + value + '"></div>';
   }
+  var detailState = null;
+  function refreshData() {
+    if (detailState && !sheetBackdrop.hidden) {
+      render({ keepSheet: true });
+      detailSheet(detailState.tab, detailState.range);
+    } else {
+      render();
+    }
+  }
   function closeSheet(runCb) {
-    if (sheetBackdrop.hidden) return;
+    if (sheetBackdrop.hidden) { detailState = null; return; }
     sheetBackdrop.hidden = true;
+    detailState = null;
     var cb = sheetOnClose;
     sheetOnClose = null;
     if (runCb !== false && cb) cb();
@@ -1721,94 +1961,136 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") closeSheet();
   });
-  function syncSummaryBehind() {
-    var f = screen.querySelector("[data-sum-feed]");
-    var d = screen.querySelector("[data-sum-diaper]");
-    var cf = screen.querySelector("[data-count-feed]");
-    var cd = screen.querySelector("[data-count-diaper]");
-    if (f) f.textContent = String(state.feedTotal);
-    if (d) d.textContent = String(state.diaperCount);
-    if (cf) cf.textContent = "今天 " + state.feedCount + " 次";
-    if (cd) cd.textContent = "今天 " + state.diaperCount + " 次";
-  }
-
-  /* ① 汇总详情：喂奶/尿布/睡眠三段，起止范围、总量、逐条编辑/删除 */
-  function detailSheet(tab) {
+  /* ① 汇总详情：起止筛选真生效（可跨天，睡眠按范围裁剪），逐条按 id 编辑/删除 */
+  function detailSheet(tab, range) {
     tab = tab || "feed";
+    range = range || { fromD: recDateStr(), fromT: "00:00", toD: recDateStr(), toT: "23:59" };
+    detailState = { tab: tab, range: range };
     var titles = { feed: "喂奶详情", diaper: "尿布详情", sleep: "睡眠详情" };
     var tabs = [["feed", "喂奶"], ["diaper", "尿布"], ["sleep", "睡眠"]].map(function (t) {
       return '<button type="button" data-detail-tab="' + t[0] + '" aria-pressed="' +
         (t[0] === tab) + '">' + t[1] + "</button>";
     }).join("");
-    var entries = "", total = "";
-    if (tab === "feed") {
-      total = '<span data-sheet-total>' + state.feedTotal + ' ml</span> <small>· ' +
-        state.feedCount + " 次</small>";
-      entries = TODAY_FEED.map(function (e) {
-        return '<div class="sheet-entry" data-amt="' + e[1] + '"><div class="e-main">' +
-          '<div class="e-title">' + e[2] + " " + e[1] + ' ml</div>' +
-          '<div class="e-sub">今天 ' + e[0] + "</div></div>" +
-          '<button type="button" class="e-btn" data-entry-edit>编辑</button>' +
-          '<button type="button" class="e-btn del" data-entry-del data-kind="feed">删除</button></div>';
-      }).join("");
-    } else if (tab === "diaper") {
-      total = '<span data-sheet-total>' + state.diaperCount + ' 次</span> <small>· 尿布</small>';
-      entries = TODAY_DIAPER.map(function (e) {
-        return '<div class="sheet-entry" data-amt="1"><div class="e-main">' +
-          '<div class="e-title">尿布 · ' + e[1] + "</div>" +
-          '<div class="e-sub">今天 ' + e[0] + "</div></div>" +
-          '<button type="button" class="e-btn" data-entry-edit>编辑</button>' +
-          '<button type="button" class="e-btn del" data-entry-del data-kind="diaper">删除</button></div>';
-      }).join("");
-    } else {
-      total = '7时27分 <small>· 已睡完 3 段，正在睡不算在内</small>';
-      entries = TODAY_SLEEP.map(function (e) {
-        return '<div class="sheet-entry" data-amt="0"><div class="e-main">' +
-          '<div class="e-title">睡眠 ' + e[0] + "</div>" +
-          '<div class="e-sub">' + e[1] + "</div></div>" +
-          '<button type="button" class="e-btn" data-entry-edit>编辑</button>' +
-          '<button type="button" class="e-btn del" data-entry-del data-kind="sleep">删除</button></div>';
-      }).join("");
-    }
     openSheet(titles[tab],
       '<div class="seg-tabs" role="group" aria-label="详情类型">' + tabs + "</div>" +
-      '<p class="sheet-note">自定义跨天起止，只统计所选范围内的部分；睡眠跨界会裁剪。</p>' +
+      '<p class="sheet-note">自定义跨天起止，只统计所选范围内的部分；睡眠跨界会裁剪。' +
+      (canWrite() ? "" : "家庭只读：只能看，不能改。") + "</p>" +
       '<div class="range-grid">' +
-        '<div><label for="rangeFromD">开始日期</label><input id="rangeFromD" type="date" value="2026-12-29"></div>' +
-        '<div><label for="rangeFromT">开始时间</label><input id="rangeFromT" type="time" value="00:00"></div>' +
-        '<div><label for="rangeToD">结束日期</label><input id="rangeToD" type="date" value="2026-12-29"></div>' +
-        '<div><label for="rangeToT">结束时间</label><input id="rangeToT" type="time" value="23:59"></div>' +
+        '<div><label for="rangeFromD">开始日期</label><input id="rangeFromD" type="date" value="' + range.fromD + '"></div>' +
+        '<div><label for="rangeFromT">开始时间</label><input id="rangeFromT" type="time" value="' + range.fromT + '"></div>' +
+        '<div><label for="rangeToD">结束日期</label><input id="rangeToD" type="date" value="' + range.toD + '"></div>' +
+        '<div><label for="rangeToT">结束时间</label><input id="rangeToT" type="time" value="' + range.toT + '"></div>' +
       "</div>" +
-      '<div class="sheet-total">' + total + "</div>" +
-      '<div class="sheet-entries">' + entries + "</div>",
+      '<div data-detail-body></div>',
       function (box) {
+        function readRange() {
+          return {
+            fromD: box.querySelector("#rangeFromD").value || recDateStr(),
+            fromT: box.querySelector("#rangeFromT").value || "00:00",
+            toD: box.querySelector("#rangeToD").value || recDateStr(),
+            toT: box.querySelector("#rangeToT").value || "23:59"
+          };
+        }
+        function paint() {
+          var r = readRange();
+          detailState = { tab: tab, range: r };
+          var fromMs = dtMs(r.fromD, r.fromT);
+          var toMs = dtMs(r.toD, r.toT) + 59999;
+          var body = box.querySelector("[data-detail-body]");
+          if (fromMs > toMs) {
+            body.innerHTML = '<div class="sheet-total"><span data-sheet-total>0</span></div>' +
+              '<p class="sheet-note">开始时间比结束时间晚，换一下再看。</p>';
+            return;
+          }
+          var recs = DB.records.filter(function (rec) {
+            if (rec.scope !== state.sharedMode || rec.type !== tab) return false;
+            if (tab === "sleep") return recEndMs(rec) > fromMs && recStartMs(rec) <= toMs;
+            var ms = recStartMs(rec);
+            return ms >= fromMs && ms <= toMs;
+          }).sort(function (a, b) { return recStartMs(a) - recStartMs(b); });
+          var totalHtml = "", entries = "";
+          if (tab === "feed") {
+            var total = recs.reduce(function (a, rec) { return a + (rec.amount || 0); }, 0);
+            totalHtml = '<span data-sheet-total>' + total + ' ml</span> <small data-detail-count>· ' +
+              recs.length + " 次</small>";
+            entries = recs.map(function (rec) {
+              return '<div class="sheet-entry" data-entry-id="' + rec.id + '"><div class="e-main">' +
+                '<div class="e-title">' + (rec.kind === "亲喂"
+                  ? "亲喂 " + (rec.minutes || 0) + " 分钟"
+                  : rec.kind + " " + (rec.amount || 0) + " ml") + "</div>" +
+                '<div class="e-sub">' + (rec.date === TODAY ? "今天" : rec.date) + " " + rec.time + "</div></div>" +
+                '<button type="button" class="e-btn" data-entry-edit="' + rec.id + '"' + roAttr() + '>编辑</button>' +
+                '<button type="button" class="e-btn del" data-entry-del="' + rec.id + '"' + roAttr() + '>删除</button></div>';
+            }).join("");
+          } else if (tab === "diaper") {
+            totalHtml = '<span data-sheet-total>' + recs.length + ' 次</span> <small data-detail-count>· 尿布</small>';
+            entries = recs.map(function (rec) {
+              return '<div class="sheet-entry" data-entry-id="' + rec.id + '"><div class="e-main">' +
+                '<div class="e-title">尿布 · ' + rec.kind + "</div>" +
+                '<div class="e-sub">' + (rec.date === TODAY ? "今天" : rec.date) + " " + rec.time + "</div></div>" +
+                '<button type="button" class="e-btn" data-entry-edit="' + rec.id + '"' + roAttr() + '>编辑</button>' +
+                '<button type="button" class="e-btn del" data-entry-del="' + rec.id + '"' + roAttr() + '>删除</button></div>';
+            }).join("");
+          } else {
+            var clippedTotal = 0;
+            entries = recs.map(function (rec) {
+              var fullMin = Math.round((recEndMs(rec) - recStartMs(rec)) / 60000);
+              var clipMin = Math.round((Math.min(recEndMs(rec), dtMs(r.toD, r.toT)) -
+                Math.max(recStartMs(rec), fromMs)) / 60000);
+              clippedTotal += Math.max(0, clipMin);
+              return '<div class="sheet-entry" data-entry-id="' + rec.id + '"><div class="e-main">' +
+                '<div class="e-title">睡眠 ' + rec.time + "–" + (rec.endTime || "") + "</div>" +
+                '<div class="e-sub">' + (rec.date === TODAY ? "今天" : rec.date) +
+                " · 睡了 " + fmtDurLong(fullMin) +
+                (clipMin < fullMin ? " · 范围内 " + fmtDurLong(clipMin) : "") + "</div></div>" +
+                '<button type="button" class="e-btn" data-entry-edit="' + rec.id + '"' + roAttr() + '>编辑</button>' +
+                '<button type="button" class="e-btn del" data-entry-del="' + rec.id + '"' + roAttr() + '>删除</button></div>';
+            }).join("");
+            totalHtml = '<span data-sheet-total>' + fmtDur(clippedTotal) + '</span> <small data-detail-count>· ' +
+              recs.length + " 段，正在睡不算在内</small>";
+          }
+          body.innerHTML = '<div class="sheet-total">' + totalHtml + "</div>" +
+            '<div class="sheet-entries">' +
+            (entries || '<p class="sheet-note">这个范围里没有记录，换个起止时间看看。</p>') +
+            "</div>";
+          body.querySelectorAll("[data-entry-edit]").forEach(function (el) {
+            el.addEventListener("click", function () {
+              if (!guardWrite()) return;
+              state.editingId = el.getAttribute("data-entry-edit");
+              state.returnDetail = { tab: tab, range: readRange() };
+              closeSheet(false);
+              state.version = "redesign"; state.sub = "recordEdit"; state.page = "record";
+              render();
+            });
+          });
+          body.querySelectorAll("[data-entry-del]").forEach(function (el) {
+            el.addEventListener("click", function () {
+              if (!guardWrite()) return;
+              var removed = removeRecordById(el.getAttribute("data-entry-del"));
+              if (!removed) return;
+              if (removed.rec.scope === "family") state.pending += 1;
+              refreshData();
+              showUndo("已删除这条，汇总和趋势跟着变了", function () {
+                DB.records.splice(Math.min(removed.index, DB.records.length), 0, removed.rec);
+                if (removed.rec.scope === "family") {
+                  state.pending = Math.max(0, state.pending - 1);
+                }
+                refreshData();
+              });
+            });
+          });
+        }
         box.querySelectorAll("[data-detail-tab]").forEach(function (el) {
           el.addEventListener("click", function () {
-            detailSheet(el.getAttribute("data-detail-tab"));
+            detailSheet(el.getAttribute("data-detail-tab"), readRange());
           });
         });
-        box.querySelectorAll("[data-entry-edit]").forEach(function (el) {
-          el.addEventListener("click", function () {
-            closeSheet(false);
-            state.version = "redesign"; state.sub = "recordEdit"; state.page = "record";
-            render();
-          });
+        ["rangeFromD", "rangeFromT", "rangeToD", "rangeToT"].forEach(function (id) {
+          var input = box.querySelector("#" + id);
+          input.addEventListener("change", paint);
+          input.addEventListener("input", paint);
         });
-        box.querySelectorAll("[data-entry-del]").forEach(function (el) {
-          el.addEventListener("click", function () {
-            var row = el.closest(".sheet-entry");
-            var amt = parseInt(row.getAttribute("data-amt"), 10) || 0;
-            var kind = el.getAttribute("data-kind");
-            if (kind === "feed") { state.feedTotal -= amt; state.feedCount -= 1; }
-            if (kind === "diaper") { state.diaperCount -= 1; }
-            row.remove();
-            var totalEl = box.querySelector("[data-sheet-total]");
-            if (totalEl && kind === "feed") totalEl.textContent = state.feedTotal + " ml";
-            if (totalEl && kind === "diaper") totalEl.textContent = state.diaperCount + " 次";
-            syncSummaryBehind();
-            showToast("已删除这条，汇总跟着变了");
-          });
-        });
+        paint();
       });
   }
 
@@ -1843,7 +2125,7 @@
               '<textarea id="bfDiary" placeholder="今天陶陶……"></textarea></div>';
           }
           formBox.innerHTML = html +
-            '<button type="button" class="primary-btn" data-bf-save>保存补录</button>';
+            '<button type="button" class="primary-btn" data-bf-save' + roAttr() + '>保存补录</button>';
           formBox.querySelectorAll("[data-seg]").forEach(function (el) {
             el.addEventListener("click", function () {
               formBox.querySelectorAll('[data-seg="' + el.getAttribute("data-seg") + '"]')
@@ -1853,35 +2135,40 @@
             });
           });
           formBox.querySelector("[data-bf-save]").addEventListener("click", function () {
-            var msg = "已补录", main = "", revert = null;
+            if (!guardWrite()) return;
+            var msg = "已补录", rec = null;
             if (type === "feed") {
               var amt = parseInt(document.getElementById("bfAmount").value, 10) || 0;
-              var kind = segVal("bfKind") || "奶粉";
-              state.feedTotal += amt; state.feedCount += 1;
-              main = "喂奶 · " + kind + " " + amt + " ml";
+              var when = parseDT(document.getElementById("bfTime").value);
+              rec = addRecord({ type: "feed", date: when.date, time: when.time,
+                amount: amt, kind: segVal("bfKind") || "奶粉" });
               msg = "已补录喂奶 " + amt + " ml";
-              revert = function () { state.feedTotal -= amt; state.feedCount -= 1; };
             } else if (type === "diaper") {
-              state.diaperCount += 1; msg = "已补录尿布";
-              main = "尿布 · " + (segVal("bfKind") || "尿湿");
-              revert = function () { state.diaperCount -= 1; };
-            } else if (type === "sleep") { msg = "已补录睡眠"; main = "睡眠 · 补录一段"; }
-            else if (type === "body") {
+              var when2 = parseDT(document.getElementById("bfTime").value);
+              rec = addRecord({ type: "diaper", date: when2.date, time: when2.time,
+                kind: segVal("bfKind") || "尿湿" });
+              msg = "已补录尿布";
+            } else if (type === "sleep") {
+              var st = parseDT(document.getElementById("bfStart").value);
+              var en = parseDT(document.getElementById("bfEnd").value, st.date);
+              rec = addRecord({ type: "sleep", date: st.date, time: st.time,
+                endDate: en.date, endTime: en.time });
+              msg = "已补录睡眠";
+            } else if (type === "body") {
+              var h = document.getElementById("bfHeight").value || "";
+              var w = document.getElementById("bfWeight").value || "";
+              rec = addRecord({ type: "other", editType: "身高体重",
+                label: "身高体重 · " + h + "cm / " + w + "kg",
+                extra: { height: h, weight: w } });
               msg = "已记身高体重";
-              main = "身高体重 · " + (document.getElementById("bfHeight").value || "") +
-                "cm / " + (document.getElementById("bfWeight").value || "") + "kg";
             } else {
+              var diary = (document.getElementById("bfDiary").value || "").trim() || "今天的事";
+              rec = addRecord({ type: "other", editType: "日记",
+                label: "日记 · " + diary, extra: { diary: diary } });
               msg = "日记已保存";
-              main = "日记 · " + ((document.getElementById("bfDiary").value || "").trim() || "今天的事");
             }
-            var remove = addToday("23:34", main);
             closeSheet(false);
-            render();
-            showUndo(msg, function () {
-              remove();
-              if (revert) revert();
-              render();
-            });
+            commitAdd([rec], msg);
           });
         }
         box.querySelectorAll("[data-bf-type]").forEach(function (el) {
@@ -1917,27 +2204,26 @@
 
   /* ⑤ 喂奶确认 + 改预设 + 近7天参考 */
   function feedConfirmSheet(amount) {
+    var ref = summaryOf(state.sharedMode, TODAY);
     openSheet("记喂奶",
       '<div class="big-amount">' + amount + ' <small>ml</small></div>' +
       segHTML("feedKind", ["奶粉", "母乳", "混合"], "奶粉") +
-      fieldHTML("时间", "feedTime", "现在 · 23:34") +
-      '<div class="ref-line"><span>近7天参考：平均每天 644 ml，每次约 135 ml</span>' +
+      fieldHTML("时间", "feedTime", "现在 · " + NOW_TIME) +
+      '<div class="ref-line"><span>近7天参考：平均每天 ' +
+      Math.round((3840 + ref.feedTotal) / 7) + ' ml，每次约 ' +
+      (ref.feedCount ? Math.round(ref.feedTotal / ref.feedCount) : 0) + ' ml</span>' +
       '<button type="button" data-open-preset>改预设</button></div>' +
-      '<button type="button" class="primary-btn" data-feed-confirm>确认记下</button>',
+      '<button type="button" class="primary-btn" data-feed-confirm' + roAttr() + '>确认记下</button>',
       function (box) {
         box.querySelector("[data-open-preset]").addEventListener("click", presetSheet);
         box.querySelector("[data-feed-confirm]").addEventListener("click", function () {
+          if (!guardWrite()) return;
           var kind = segVal("feedKind") || "奶粉";
-          state.feedTotal += amount; state.feedCount += 1;
-          var remove = addToday("23:34", "喂奶 · " + kind + " " + amount + " ml");
-          TODAY_FEED.push(["23:34", amount, kind]);
-          if (state.sharedMode === "family") state.pending += 1;
+          var when = parseDT(document.getElementById("feedTime").value);
+          var rec = addRecord({ type: "feed", date: when.date, time: when.time,
+            amount: amount, kind: kind });
           closeSheet(false);
-          render();
-          showUndo("已记喂奶 " + amount + " ml", function () {
-            remove();
-            state.feedTotal -= amount; state.feedCount -= 1; render();
-          });
+          commitAdd([rec], "已记喂奶 " + amount + " ml");
         });
       });
   }
@@ -1967,21 +2253,16 @@
     openSheet("记尿布",
       '<div class="big-amount" style="font-size:36px">' + label + "</div>" +
       segHTML("diaperKind", ["尿湿", "便便", "混合"], label) +
-      fieldHTML("时间", "diaperTime", "现在 · 23:34") +
-      '<button type="button" class="primary-btn" data-diaper-confirm>确认记下</button>',
+      fieldHTML("时间", "diaperTime", "现在 · " + NOW_TIME) +
+      '<button type="button" class="primary-btn" data-diaper-confirm' + roAttr() + '>确认记下</button>',
       function (box) {
         box.querySelector("[data-diaper-confirm]").addEventListener("click", function () {
+          if (!guardWrite()) return;
           var kind = segVal("diaperKind") || label;
-          state.diaperCount += 1;
-          var remove = addToday("23:34", "尿布 · " + kind);
-          TODAY_DIAPER.push(["23:34", kind]);
-          if (state.sharedMode === "family") state.pending += 1;
+          var when = parseDT(document.getElementById("diaperTime").value);
+          var rec = addRecord({ type: "diaper", date: when.date, time: when.time, kind: kind });
           closeSheet(false);
-          render();
-          showUndo("已记尿布 · " + kind, function () {
-            remove();
-            state.diaperCount -= 1; render();
-          });
+          commitAdd([rec], "已记尿布 · " + kind);
         });
       });
   }
@@ -1993,12 +2274,15 @@
       fieldHTML("吸了多少 ml", "pumpAmount", "120", "number") +
       segHTML("pumpSide", ["双边", "左边", "右边"], "双边") +
       fieldHTML("时间", "pumpTime", "现在 · 23:34") +
-      '<button type="button" class="primary-btn" data-pump-save>保存</button>',
+      '<button type="button" class="primary-btn" data-pump-save' + roAttr() + '>保存</button>',
       function (box) {
         box.querySelector("[data-pump-save]").addEventListener("click", function () {
+          if (!guardWrite()) return;
           var amt = document.getElementById("pumpAmount").value || "0";
+          var rec = addRecord({ type: "other", scope: "personal", editType: "日记",
+            label: "吸奶 · " + amt + " ml（只自己看）" });
           closeSheet(false);
-          showUndo("已记吸奶 " + amt + " ml（只自己看）", function () { showToast("已撤销"); });
+          commitAdd([rec], "已记吸奶 " + amt + " ml（只自己看）");
         });
       });
   }
@@ -2052,11 +2336,12 @@
           });
         });
         box.querySelector("[data-photo-save]").addEventListener("click", function () {
-          var d = document.getElementById("photoDate").value || "2026-12-29";
-          var remove = addToday("23:34", "照片 · 加到 " + d);
+          if (!guardWrite()) return;
+          var d = document.getElementById("photoDate").value || TODAY;
+          var rec = addRecord({ type: "other", date: d, editType: "日记",
+            label: "照片 · 加到 " + d });
           closeSheet(false);
-          render();
-          showUndo("照片已加到 " + d, function () { remove(); render(); });
+          commitAdd([rec], "照片已加到 " + d);
         });
       });
   }
@@ -2088,13 +2373,25 @@
           formBox.innerHTML = html +
             '<button type="button" class="primary-btn" data-gr-save>保存</button>';
           formBox.querySelector("[data-gr-save]").addEventListener("click", function () {
-            var main = type === "body" ? "身高体重 · 已记录"
-              : type === "mile" ? "里程碑 · " + (document.getElementById("grMile").value || "新本事")
-              : "日记 · " + ((document.getElementById("grDiary").value || "").trim() || "今天的事");
-            var remove = addToday("23:34", main);
+            if (!guardWrite()) return;
+            var rec;
+            if (type === "body") {
+              var h = document.getElementById("grHeight").value || "";
+              var w = document.getElementById("grWeight").value || "";
+              rec = addRecord({ type: "other", editType: "身高体重",
+                label: "身高体重 · " + h + "cm / " + w + "kg",
+                extra: { height: h, weight: w } });
+            } else if (type === "mile") {
+              rec = addRecord({ type: "other", editType: "日记",
+                date: document.getElementById("grDate").value || TODAY,
+                label: "里程碑 · " + (document.getElementById("grMile").value || "新本事") });
+            } else {
+              var diary = (document.getElementById("grDiary").value || "").trim() || "今天的事";
+              rec = addRecord({ type: "other", editType: "日记",
+                label: "日记 · " + diary, extra: { diary: diary } });
+            }
             closeSheet(false);
-            render();
-            showUndo("已记到时光里", function () { remove(); render(); });
+            commitAdd([rec], "已记到时光里");
           });
         }
         box.querySelectorAll("[data-gr-type]").forEach(function (el) {
@@ -2237,14 +2534,6 @@
   }
 
   /* ===== 高优先补齐：跨页联动 helpers ===== */
-  function addToday(time, main) {
-    var entry = [time, main];
-    TODAY_ALL.unshift(entry);
-    return function () {
-      var i = TODAY_ALL.indexOf(entry);
-      if (i !== -1) TODAY_ALL.splice(i, 1);
-    };
-  }
   function copyText(text, okMsg) {
     function done() { showToast(okMsg); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2302,17 +2591,14 @@
           paint();
         });
         box.querySelector("[data-bf-finish]").addEventListener("click", function () {
+          if (!guardWrite()) return;
           stopTimer();
           var totalMin = Math.max(1, Math.round((leftSec + rightSec) / 60));
-          var main = "喂奶 · 亲喂 " + totalMin + " 分钟（左" + fmt(leftSec) + " 右" + fmt(rightSec) + "）";
-          var remove = addToday("23:34", main);
-          state.feedCount += 1;
+          var rec = addRecord({ type: "feed", kind: "亲喂", amount: 0, minutes: totalMin,
+            extra: { note: "左" + fmt(leftSec) + " 右" + fmt(rightSec) } });
           closeSheet(false);
           state.page = "record"; state.sub = null; state.version = "redesign";
-          render();
-          showUndo("已记亲喂 " + totalMin + " 分钟", function () {
-            remove(); state.feedCount -= 1; render();
-          });
+          commitAdd([rec], "已记亲喂 " + totalMin + " 分钟");
         });
         box.querySelector("[data-bf-abandon]").addEventListener("click", function () {
           stopTimer();
@@ -2380,21 +2666,14 @@
             });
           });
           listBox.querySelector("[data-batch-import]").addEventListener("click", function () {
-            var removes = [], total2 = 0;
-            rows.forEach(function (r) {
-              removes.push(addToday(r[0], "喂奶 · 奶粉 " + r[1] + " ml"));
-              TODAY_FEED.push([r[0], r[1], "奶粉"]);
-              total2 += r[1];
+            if (!guardWrite()) return;
+            var recs = rows.map(function (r) {
+              return addRecord({ type: "feed", date: recDateStr(), time: r[0],
+                amount: r[1], kind: "奶粉" });
             });
-            state.feedTotal += total2;
-            state.feedCount += rows.length;
-            var n = rows.length;
+            var total2 = rows.reduce(function (a, r) { return a + r[1]; }, 0);
             closeSheet(false);
-            render();
-            showUndo("已导入 " + n + " 条喂奶，共 " + total2 + " ml", function () {
-              removes.forEach(function (fn) { fn(); });
-              state.feedTotal -= total2; state.feedCount -= n; render();
-            });
+            commitAdd(recs, "已导入 " + recs.length + " 条喂奶，共 " + total2 + " ml");
           });
         }
         box.querySelector("[data-batch-preview]").addEventListener("click", function () {
@@ -2489,18 +2768,26 @@
       (v.done ? '<button type="button" class="danger-btn" data-vac-undo>取消已打标记</button>' : ""),
       function (box) {
         box.querySelector("[data-vac-save]").addEventListener("click", function () {
+          if (!guardWrite()) return;
           var wasDone = v.done;
           v.plan = document.getElementById("vacPlan").value || v.plan;
           v.doneDate = document.getElementById("vacDone").value || v.doneDate;
           v.place = document.getElementById("vacPlace").value.trim();
           v.done = true;
-          var remove = wasDone ? null : addToday("23:34", "疫苗 · " + v.name + " 已打");
+          var rec = wasDone ? null : addRecord({ type: "other", editType: "日记",
+            label: "疫苗 · " + v.name + " 已打" });
           closeSheet(false);
-          render();
-          showUndo("已登记：" + v.name, function () {
-            if (remove) remove();
-            v.done = wasDone; render();
-          });
+          if (rec) {
+            refreshData();
+            showUndo("已登记：" + v.name, function () {
+              removeRecordById(rec.id);
+              if (rec.scope === "family") state.pending = Math.max(0, state.pending - 1);
+              v.done = wasDone; refreshData();
+            });
+          } else {
+            render();
+            showToast("已登记：" + v.name);
+          }
         });
         var undoBtn = box.querySelector("[data-vac-undo]");
         if (undoBtn) undoBtn.addEventListener("click", function () {
@@ -2710,8 +2997,8 @@
     else if (name === "restore") restoreSheet();
   }
 
-  function render() {
-    closeSheet(false);
+  function render(opts) {
+    if (!opts || !opts.keepSheet) closeSheet(false);
     navTitle.textContent = NAV[state.sub || state.page];
     hideUndo();
     clearInterval(sleepTimer);
@@ -2765,7 +3052,7 @@
         if (bars) bars.innerHTML = trendBarsHTML();
         var note = screen.querySelector("[data-trend-note]");
         if (note) note.textContent = state.trend === "feed"
-          ? "单位 ml · 今天到现在 " + state.feedTotal + " ml" : "单位 小时 · 每天睡多久";
+          ? "单位 ml · 今天到现在 " + summaryOf(state.sharedMode, TODAY).feedTotal + " ml" : "单位 小时 · 每天睡多久";
       });
     });
     screen.querySelectorAll("[data-todo]").forEach(function (el) {
@@ -2832,6 +3119,23 @@
           ? "家庭记录：新记的家人能看到" : "个人记录：只自己看，家人看不到");
       });
     });
+    screen.querySelectorAll("[data-family-readonly]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.familyReadonly = !state.familyReadonly;
+        render();
+        showToast(state.familyReadonly
+          ? "家庭只读已打开：只能看，不能记" : "只读已关掉，可以记了");
+      });
+    });
+    screen.querySelectorAll("[data-record-id]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        if (!guardWrite()) return;
+        state.editingId = el.getAttribute("data-record-id");
+        state.returnDetail = null;
+        state.version = "redesign"; state.sub = "recordEdit"; state.page = "record";
+        render();
+      });
+    });
     var retryBtn = screen.querySelector("[data-pending-retry]");
     if (retryBtn) retryBtn.addEventListener("click", function () {
       state.pending = 0;
@@ -2892,7 +3196,7 @@
       if (p1 !== p2) { showToast("两次密码不一样"); return; }
       showToast("加密备份已生成（预览）");
     });
-    var editType = "喂奶";
+    var editType = editTypeOf(byId(state.editingId));
     screen.querySelectorAll("[data-edit-type]").forEach(function (el) {
       el.addEventListener("click", function () {
         editType = el.getAttribute("data-edit-type");
@@ -2900,40 +3204,74 @@
           c.setAttribute("aria-pressed", c === el ? "true" : "false");
         });
         var form = screen.querySelector("[data-edit-form]");
-        if (form) form.innerHTML = editFormHTML(editType);
+        if (form) form.innerHTML = editFormHTML(editType, byId(state.editingId));
       });
     });
     var saveBtn = screen.querySelector("[data-save-record]");
     if (saveBtn) {
       saveBtn.addEventListener("click", function () {
+        if (!guardWrite()) return;
         function val(id) {
           var e = document.getElementById(id);
           return e ? e.value.trim() : "";
         }
-        var main = editType, revert = null;
+        var when = parseDT(val("editTime"));
+        var fields = { date: when.date, time: when.time,
+          extra: { note: val("editNote") } };
         if (editType === "喂奶") {
-          var amt = parseInt(val("editAmount"), 10) || 0;
-          main = "喂奶 · " + (val("editKind") || "奶粉") + " " + amt + " ml";
-          state.feedTotal += amt; state.feedCount += 1;
-          revert = function () { state.feedTotal -= amt; state.feedCount -= 1; };
+          fields.type = "feed";
+          fields.amount = parseInt(val("editAmount"), 10) || 0;
+          fields.kind = val("editKind") || "奶粉";
+          if (fields.kind !== "亲喂") fields.minutes = 0;
+          fields.label = "";
         } else if (editType === "尿布") {
-          main = "尿布 · " + (val("editKind") || "尿湿");
-          state.diaperCount += 1;
-          revert = function () { state.diaperCount -= 1; };
-        } else if (editType === "睡眠") main = "睡眠 · 醒于 " + (val("editEnd") || "").slice(-5);
-        else if (editType === "身高体重") main = "身高体重 · " + val("editHeight") + "cm / " + val("editWeight") + "kg";
-        else if (editType === "日记") main = "日记 · " + (val("editDiary") || "今天的事");
-        else if (editType === "辅食") main = "辅食 · " + val("editFood") + " " + val("editFoodAmt");
-        else main = "胎动 · " + val("editKicks") + " 次 / " + val("editKickMin") + " 分钟";
-        var remove = addToday("23:34", main);
+          fields.type = "diaper"; fields.kind = val("editKind") || "尿湿"; fields.label = "";
+        } else if (editType === "睡眠") {
+          var en = parseDT(val("editEnd"), when.date, NOW_TIME);
+          fields.type = "sleep"; fields.endDate = en.date; fields.endTime = en.time;
+          fields.label = "";
+        } else if (editType === "身高体重") {
+          fields.type = "other"; fields.editType = editType;
+          fields.extra.height = val("editHeight"); fields.extra.weight = val("editWeight");
+          fields.label = "身高体重 · " + val("editHeight") + "cm / " + val("editWeight") + "kg";
+        } else if (editType === "日记") {
+          fields.type = "other"; fields.editType = editType;
+          fields.extra.diary = val("editDiary") || "今天的事";
+          fields.label = "日记 · " + fields.extra.diary;
+        } else if (editType === "辅食") {
+          fields.type = "other"; fields.editType = editType;
+          fields.extra.food = val("editFood"); fields.extra.foodAmt = val("editFoodAmt");
+          fields.label = "辅食 · " + val("editFood") + " " + val("editFoodAmt");
+        } else {
+          fields.type = "other"; fields.editType = editType;
+          fields.extra.kicks = val("editKicks"); fields.extra.kickMin = val("editKickMin");
+          fields.label = "胎动 · " + val("editKicks") + " 次 / " + val("editKickMin") + " 分钟";
+        }
+        var existing = byId(state.editingId);
         state.page = "record";
         state.sub = null;
-        render();
-        showUndo("已保存：" + main, function () {
-          remove();
-          if (revert) revert();
+        if (existing) {
+          var before = {};
+          for (var k in existing) before[k] = existing[k];
+          for (var k2 in fields) existing[k2] = fields[k2];
+          if (existing.scope === "family") state.pending += 1;
+          var ret = state.returnDetail;
+          state.returnDetail = null;
+          state.editingId = null;
           render();
-        });
+          if (ret) detailSheet(ret.tab, ret.range);
+          showUndo("已保存：" + recordLabel(existing), function () {
+            for (var k3 in before) existing[k3] = before[k3];
+            if (existing.scope === "family") {
+              state.pending = Math.max(0, state.pending - 1);
+            }
+            refreshData();
+          });
+        } else {
+          var rec = addRecord(fields);
+          state.editingId = null;
+          commitAdd([rec], "已保存：" + recordLabel(rec));
+        }
       });
     }
 
@@ -2953,10 +3291,26 @@
             '<button type="button" class="danger-btn" data-del-rec>确认删除</button>',
             function (box) {
               box.querySelector("[data-del-rec]").addEventListener("click", function () {
+                if (!guardWrite()) return;
+                var removed = removeRecordById(state.editingId);
+                state.editingId = null;
+                var ret = state.returnDetail;
+                state.returnDetail = null;
                 closeSheet(false);
                 state.page = "record"; state.sub = null;
                 render();
-                showUndo("已删除这条记录", function () { render(); });
+                if (ret) detailSheet(ret.tab, ret.range);
+                if (removed) {
+                  if (removed.rec.scope === "family") state.pending += 1;
+                  refreshData();
+                  showUndo("已删除这条记录，汇总跟着变了", function () {
+                    DB.records.splice(Math.min(removed.index, DB.records.length), 0, removed.rec);
+                    if (removed.rec.scope === "family") {
+                      state.pending = Math.max(0, state.pending - 1);
+                    }
+                    refreshData();
+                  });
+                }
               });
             });
           return;
@@ -3003,63 +3357,23 @@
         }
       });
     });
-    function updateRecordUI() {
-      var sumFeed = screen.querySelector("[data-sum-feed]");
-      var countFeed = screen.querySelector("[data-count-feed]");
-      var sumDiaper = screen.querySelector("[data-sum-diaper]");
-      var countDiaper = screen.querySelector("[data-count-diaper]");
-      if (sumFeed) sumFeed.textContent = String(state.feedTotal);
-      if (countFeed) countFeed.textContent = "今天 " + state.feedCount + " 次";
-      if (sumDiaper) sumDiaper.textContent = String(state.diaperCount);
-      if (countDiaper) countDiaper.textContent = "今天 " + state.diaperCount + " 次";
+    function recordFeed(amount) {
+      if (!guardWrite()) return;
+      var rec = addRecord({ type: "feed", amount: amount, kind: "奶粉" });
+      commitAdd([rec], "已记喂奶 " + amount + " ml");
     }
-    function recordFeed(amount, el) {
-      state.feedTotal += amount;
-      state.feedCount += 1;
-      var removeFeed = addToday("23:34", "喂奶 · 奶粉 " + amount + " ml");
-      TODAY_FEED.push(["23:34", amount, "奶粉"]);
-      if (el) {
-        screen.querySelectorAll('[data-chip="feed"]').forEach(function (c) {
-          c.setAttribute("aria-pressed", c === el ? "true" : "false");
-        });
-      }
-      render();
-      showUndo("已记喂奶 " + amount + " ml", function () {
-        removeFeed();
-        state.feedTotal -= amount;
-        state.feedCount -= 1;
-        if (el) el.setAttribute("aria-pressed", "false");
-        render();
-      });
-    }
-    function recordDiaper(label, el) {
-      state.diaperCount += 1;
-      var removeDiaper = addToday("23:34", "尿布 · " + label);
-      TODAY_DIAPER.push(["23:34", label]);
-      if (el) {
-        screen.querySelectorAll('[data-chip="diaper"]').forEach(function (c) {
-          c.setAttribute("aria-pressed", c === el ? "true" : "false");
-        });
-      }
-      render();
-      showUndo("已记尿布 · " + label, function () {
-        removeDiaper();
-        state.diaperCount -= 1;
-        if (el) el.setAttribute("aria-pressed", "false");
-        render();
-      });
+    function recordDiaper(label) {
+      if (!guardWrite()) return;
+      var rec = addRecord({ type: "diaper", kind: label });
+      commitAdd([rec], "已记尿布 · " + label);
     }
     screen.querySelectorAll("[data-chip]").forEach(function (el) {
       el.addEventListener("click", function () {
+        if (!guardWrite()) return;
         var group = el.getAttribute("data-chip");
         if (state.version !== "redesign") {
-          var wasSelected = el.getAttribute("aria-pressed") === "true";
-          screen.querySelectorAll('[data-chip="' + group + '"]').forEach(function (c) {
-            c.setAttribute("aria-pressed", c === el && !wasSelected ? "true" : "false");
-          });
-          showToast(wasSelected ? "已取消刚才那条"
-            : group === "feed" ? "已记喂奶 " + el.textContent.trim() + " ml"
-            : "已记尿布 · " + el.textContent.trim());
+          if (group === "feed") recordFeed(parseInt(el.getAttribute("data-value"), 10) || 0);
+          else recordDiaper(el.getAttribute("data-value"));
           return;
         }
         if (group === "feed") feedConfirmSheet(parseInt(el.getAttribute("data-value"), 10) || 0);
@@ -3068,8 +3382,13 @@
     });
     screen.querySelectorAll("[data-repeat]").forEach(function (el) {
       el.addEventListener("click", function () {
-        if (el.getAttribute("data-repeat") === "feed") recordFeed(140, null);
-        else recordDiaper("尿湿", null);
+        var sum = summaryOf(state.sharedMode, recDateStr());
+        if (el.getAttribute("data-repeat") === "feed") {
+          var lf = sum.lastFeed || summaryOf(state.sharedMode, TODAY).lastFeed;
+          recordFeed(lf && lf.amount ? lf.amount : 140);
+        } else {
+          recordDiaper(sum.lastDiaper ? sum.lastDiaper.kind : "尿湿");
+        }
       });
     });
     screen.querySelectorAll("[data-entry]").forEach(function (el) {
@@ -3095,19 +3414,20 @@
         }
       }
       sleepBtn.addEventListener("click", function () {
+        if (!guardWrite()) return;
         clearInterval(sleepTimer);
         sleepTimer = null;
         if (state.sleeping) {
           state.sleeping = false;
-          sleepUI();
-          if (state.version === "redesign") {
-            showUndo("已记睡眠结束 · 这次睡了 3小时38分", function () {
-              state.sleeping = true;
-              sleepUI();
-            });
-          } else {
-            showToast("睡眠已结束");
-          }
+          var rec = addRecord({ type: "sleep", date: recDateStr(), time: "19:56",
+            endDate: recDateStr(), endTime: NOW_TIME });
+          refreshData();
+          showUndo("已记睡眠结束 · 这次睡了 3小时38分", function () {
+            removeRecordById(rec.id);
+            if (rec.scope === "family") state.pending = Math.max(0, state.pending - 1);
+            state.sleeping = true;
+            refreshData();
+          });
         } else {
           state.sleeping = true;
           sleepUI();
@@ -3138,6 +3458,7 @@
     b.addEventListener("click", function () {
       state.page = b.getAttribute("data-page");
       state.sub = null;
+      state.editingId = null;
       render();
     });
   });
@@ -3150,6 +3471,7 @@
       this.value = state.sub || state.page;
       return;
     }
+    if (target === "recordEdit") state.editingId = null;
     if (PARENT[target]) { state.sub = target; state.page = PARENT[target]; }
     else { state.page = target; state.sub = null; }
     render();
