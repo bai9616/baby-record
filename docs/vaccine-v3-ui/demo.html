@@ -39,6 +39,7 @@ label{display:block;font-size:.87em;color:#795E56;margin:12px 0 5px}.dark label{
 .dark .seg button{background:#241a17;border-color:#4a352d}.seg button.on{background:#FF9870;color:#4A302B;font-weight:800}
 .steps{font-size:13px;color:#795E56;padding:10px 14px 0}
 .sheet{border-top:2px solid #f3c9b8;background:#FFF8EF;padding:14px}.dark .sheet{background:#32241f}
+.cal-nav .btn{flex:0 0 auto;min-width:64px}.cal-nav .title{flex:none;white-space:nowrap}
 .kbd-note{font-size:13px;color:#795E56;padding:0 16px 14px;background:#fff8ef}
 </style></head><body>
 <header><h1>疫苗 V3 前端 UI 演示</h1>
@@ -81,7 +82,7 @@ function home(){
  +'<div class="card" style="margin-top:12px"><div class="sub">下一次</div><div class="title">6月11日 · 五联、口服轮状（虚构）</div>'
  +tag('已过计划日 · 待核对','warn')+tag('自己计划','grey')+'<div class="sub">已登记 5 剂 · 待安排 2 项 · 待核对 2 项（不以固定总数作分母）</div>'
  +'<div class="wrap" style="margin-top:10px">'+btn('记录接种','register','primary')+'</div></div>'
- +'<div class="card"><div class="row">'+btn('上月','noop')+'<div class="title">2026年6月 ▾</div>'+btn('下月','noop')+'</div>'
+ +'<div class="card"><div class="row cal-nav">'+btn('上月','noop')+'<div class="title">2026年6月 ▾</div>'+btn('下月','noop')+'</div>'
  +'<div class="grid sub">'+['一','二','三','四','五','六','日'].map(function(x){return '<div>'+x+'</div>'}).join('')+'</div>'
  +'<div class="grid">'+cells+'</div><p class="sub">标记说明：●计划　✓已接种　!待核对。状态同时有文字。点日期看当日多项。</p>'
  +'<div class="title">'+esc(S.day)+' 当日</div>'+dayItems+'</div>'
@@ -191,7 +192,11 @@ function states(){
  +'<div class="wrap">'+btn('双击保存演示','double-save','primary')+'</div><div id="dbl"></div></div>';
 }
 var VIEWS={home:home,register:register,aftercare:function(){return aftercare()},region:region,preview:preview,detail:detail,states:states};
-function render(){renderToolbar();document.getElementById('screen').innerHTML=VIEWS[S.view]();
+function render(){renderToolbar();
+ var keep=[].map.call(document.querySelectorAll('#screen input.field'),function(i){return i.value});
+ document.getElementById('screen').innerHTML=VIEWS[S.view]();
+ if(S.view==='register'){var ins=document.querySelectorAll('#screen input.field');
+  if(keep.length===ins.length)for(var i=0;i<ins.length;i++)ins[i].value=keep[i]}
  document.getElementById('sheet').innerHTML=S.confirm?sheet(S.confirm):''}
 function sheet(kind){
  var map={'cancel-reg':['取消这次登记？','未保存的输入会离开本页；已保存的记录不受影响。','确认取消','home'],

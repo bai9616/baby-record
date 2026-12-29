@@ -61,3 +61,6 @@
 .mark{display:block}
 .mark.ok{color:#11775c}.mark.warn{color:#7a5200}.mark.bad{color:#b3261e}
 .dark .mark.ok{color:#7fd6b2}.dark .mark.warn{color:#ffd97a}.dark .mark.bad{color:#ffab9e}
+
+.cal-nav .btn{flex:none}
+.cal-nav .title{flex:none;white-space:nowrap}

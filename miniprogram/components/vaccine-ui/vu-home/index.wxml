@@ -40,7 +40,7 @@
       <view class="btn primary" style="margin-top:20rpx" bindtap="fire" data-event="taprecord" data-intent="record">记录接种</view>
     </view>
     <view class="card">
-      <view class="row">
+      <view class="row cal-nav">
         <view class="btn" bindtap="fire" data-event="tapmonth" data-intent="prev-month">上月</view>
         <view class="title" bindtap="fire" data-event="tapmonth" data-intent="pick-month">{{model.monthLabel}} ▾</view>
         <view class="btn" bindtap="fire" data-event="tapmonth" data-intent="next-month">下月</view>
