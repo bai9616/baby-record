@@ -1,0 +1,15 @@
+/* R-034 暖色，与 tj-feeding 一致 */
+.tj-card{background:#fff;border:1rpx solid #f3e2d8;border-radius:32rpx;padding:32rpx;margin-bottom:28rpx}
+.tj-title{font-size:30rpx;font-weight:700;color:#4A302B}
+.tj-hint{font-size:24rpx;color:#795E56;line-height:1.8;margin-top:8rpx}
+.tj-row{display:flex;justify-content:space-between;align-items:center;gap:16rpx}
+.tj-rowline{padding:20rpx 0;border-top:1rpx solid #f3e2d8;font-size:28rpx;color:#4A302B}
+.tj-actions{display:flex;gap:16rpx;margin-top:24rpx}
+.tj-btn{flex:1;text-align:center;padding:24rpx 12rpx;border:1rpx solid #f3e2d8;border-radius:24rpx;background:#FFE7DC;color:#A44230;font-size:30rpx;min-height:88rpx;box-sizing:border-box}
+.tj-btn.primary{background:#FF9870;color:#4A302B;font-weight:700;border-color:#FF9870}
+.tj-fields{display:flex;gap:16rpx;margin-top:16rpx}
+.tj-field{flex:1;background:#FFF8EF;border:1rpx solid #f3e2d8;border-radius:20rpx;padding:24rpx;font-size:32rpx;box-sizing:border-box;min-height:88rpx;width:100%}
+.tj-ops{display:flex;gap:20rpx;flex:none}
+.tj-op{color:#795E56;font-size:26rpx;padding:12rpx 4rpx}
+.tj-op.on{color:#A44230;font-weight:600}
+.tj-error{margin-top:20rpx;background:#FFF1E8;border:1rpx solid #f3c6c0;border-radius:20rpx;padding:20rpx 24rpx;color:#A44230;font-size:26rpx;line-height:1.7}

@@ -1,0 +1,62 @@
+<!-- tj-stage-tools R-052 P1：tools 属性 + bind:stage="onStage"，只发事件不写数据 -->
+<block wx:if="{{tools}}">
+  <!-- 记录页：按 entries 顺序展示已启用入口，原快捷卡不动 -->
+  <block wx:if="{{variant === 'record'}}">
+    <block wx:for="{{tools.entries}}" wx:key="id">
+      <view wx:if="{{item.id === 'pump' && item.enabled !== false}}" class="tj-card">
+        <view class="tj-row"><text class="tj-title">吸奶</text><text class="tj-hint">仅个人可见 · 不计宝宝奶量</text></view>
+        <view wx:if="{{tools.pump.count}}" class="tj-hint">今天 {{tools.pump.count}} 次 · 合计 {{tools.pump.totalMl}} ml（左 {{tools.pump.leftMl}} · 右 {{tools.pump.rightMl}}）{{tools.pump.minutes ? ' · ' + tools.pump.minutes + ' 分钟' : ''}}</view>
+        <view wx:else class="tj-hint">今天还没记吸奶</view>
+        <view wx:for="{{tools.pump.rows}}" wx:key="id" class="tj-row tj-rowline">
+          <text>{{item.timeText || ''}} 左 {{item.leftMl}} · 右 {{item.rightMl}} ml</text>
+          <text class="tj-hint">合计 {{item.totalMl}} ml{{item.minutes ? ' · ' + item.minutes + ' 分钟' : ''}}</text>
+        </view>
+        <view class="tj-actions"><view class="tj-btn primary" bindtap="openPump">记一次吸奶</view></view>
+      </view>
+
+      <view wx:if="{{item.id === 'vaccine' && item.enabled !== false}}" class="tj-card" bindtap="openVaccine">
+        <view class="tj-row"><text class="tj-title">疫苗计划</text><text class="tj-hint">{{tools.vaccine.configured ? (tools.vaccine.region || '') + ' · 已配置 ›' : '去设置省份和方案 ›'}}</text></view>
+        <view class="tj-hint">{{tools.vaccine.configured ? '沿用已选省份和方案，不重复询问' : '按省份选方案，之后可提前启用、保留或关闭入口'}}</view>
+      </view>
+    </block>
+
+    <!-- 吸奶填写 -->
+    <view wx:if="{{panel === 'pump'}}" class="tj-card">
+      <view class="tj-title">记吸奶</view>
+      <view class="tj-hint">仅个人可见，不计入宝宝喂养次数、奶量和间隔。</view>
+      <view class="tj-fields">
+        <input class="tj-field" type="number" placeholder="左 ml" value="{{leftMl}}" data-k="leftMl" bindinput="onInput" />
+        <input class="tj-field" type="number" placeholder="右 ml" value="{{rightMl}}" data-k="rightMl" bindinput="onInput" />
+      </view>
+      <view class="tj-fields">
+        <picker mode="time" value="{{time}}" bindchange="onTime"><view class="tj-field">{{time || '时间'}}</view></picker>
+        <input class="tj-field" type="number" placeholder="时长 分钟（可选）" value="{{minutes}}" data-k="minutes" bindinput="onInput" />
+      </view>
+      <view wx:if="{{leftMl || rightMl}}" class="tj-hint">合计 {{(leftMl || 0) - 0 + ((rightMl || 0) - 0)}} ml</view>
+      <view wx:if="{{error}}" class="tj-error">{{error}} 输入已保留，改好再点保存。</view>
+      <view class="tj-actions">
+        <view class="tj-btn" bindtap="cancelPump">取消</view>
+        <view class="tj-btn primary" bindtap="savePump">保存</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 设置页：入口管理（启用/关闭/排序，不按年龄强制隐藏）+ 疫苗状态 -->
+  <view wx:if="{{variant === 'settings'}}" class="tj-card">
+    <view class="tj-title">记录入口</view>
+    <view class="tj-hint">可提前启用、保留、手动关闭和排序；不会按年龄自动隐藏。关闭后可在这里重开。</view>
+    <view wx:for="{{tools.entries}}" wx:key="id" class="tj-row tj-rowline">
+      <text>{{item.label || (item.id === 'pump' ? '吸奶' : '疫苗计划')}}{{item.id === 'pump' ? '（仅个人可见）' : ''}}</text>
+      <view class="tj-ops">
+        <text class="tj-op" bindtap="moveEntry" data-id="{{item.id}}" data-dir="-1">上移</text>
+        <text class="tj-op" bindtap="moveEntry" data-id="{{item.id}}" data-dir="1">下移</text>
+        <text class="tj-op {{item.enabled === false ? '' : 'on'}}" bindtap="toggleEntry" data-id="{{item.id}}">{{item.enabled === false ? '已关闭 · 开启' : '已启用 · 关闭'}}</text>
+      </view>
+    </view>
+    <view class="tj-row tj-rowline" bindtap="openVaccine">
+      <text>分省疫苗方案</text>
+      <text class="tj-hint">{{tools.vaccine.configured ? (tools.vaccine.region || '') + ' · 已配置，不重复询问 ›' : '未配置 · 去设置 ›'}}</text>
+    </view>
+    <view wx:if="{{error}}" class="tj-error">{{error}}</view>
+  </view>
+</block>
