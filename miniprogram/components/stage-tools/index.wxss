@@ -13,3 +13,7 @@
 .tj-op{color:#795E56;font-size:26rpx;padding:12rpx 4rpx}
 .tj-op.on{color:#A44230;font-weight:600}
 .tj-error{margin-top:20rpx;background:#FFF1E8;border:1rpx solid #f3c6c0;border-radius:20rpx;padding:20rpx 24rpx;color:#A44230;font-size:26rpx;line-height:1.7}
+
+.tj-col{flex:1;min-width:0}
+.tj-duration{white-space:nowrap}
+.tj-col .tj-hint{margin:0 0 8rpx}
