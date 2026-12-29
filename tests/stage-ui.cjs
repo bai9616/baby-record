@@ -34,6 +34,23 @@ function mount(name,day){
   return ui
 }
 const ui=mount('timeline','2026-12-18')
+const fixture=S.load()
+page.data.selectedDay='2026-12-19'
+fixture.records.push({id:'edit',ts:Date.now(),type:'feed',kind:'奶粉',ml:120})
+S.save(fixture)
+page.showRecords()
+page.openDetail({currentTarget:{dataset:{type:'feed'}}})
+assert.equal(page.data.detail.rows[0].ml,120)
+fixture.records[0].ml=135
+S.save(fixture)
+page.showRecords()
+assert.equal(page.data.summary.feedMl,135)
+assert.equal(page.data.detail.rows[0].ml,135)
+page.closeDetail()
+fixture.records=[]
+S.save(fixture)
+page.data.selectedDay='2026-12-18'
+page.loadStageTools('2026-12-18')
 ui.openPump()
 assert.equal(scrolled,688)
 ui.onTime({detail:{value:'23:45'}})

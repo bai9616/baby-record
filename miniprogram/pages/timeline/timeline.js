@@ -145,6 +145,7 @@ Page(shared.bind({
       sleepingDur: db.sleepingStart ? S.fmtDuration((Date.now() - db.sleepingStart) / 6e4) : "",
       lastFeed: lastFeed ? S.fmtDay(lastFeed.ts) + " " + S.fmtTime(lastFeed.ts) + " · " + S.recordTitle(lastFeed) : "还没记过"
     });
+    if (this.data.detail) this.refreshDetail();
   },
   // 02 实时计时：正在睡时每分钟按时间戳重算刷新；隐藏/卸载清理定时器
   refreshSleepTimer() {
