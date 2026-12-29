@@ -5,6 +5,8 @@ const {spawnSync} = require('node:child_process')
 const root = path.resolve(__dirname, '..')
 const suites = readdirSync(path.join(root, 'tests'))
   .filter(name => name.endsWith('.cjs') && name !== 'p0-web.cjs').sort()
+if (process.env.TINYJAR_104) suites.push('../scripts/acceptance104.cjs')
+else console.warn('SKIP acceptance104 - set TINYJAR_104 to fb7c98f miniprogram')
 const failed = []
 for (const name of suites) {
   console.log('\n=== ' + name + ' ===')

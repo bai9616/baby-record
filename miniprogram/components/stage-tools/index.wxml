@@ -22,7 +22,7 @@
     </block>
 
     <!-- 吸奶填写 -->
-    <view wx:if="{{panel === 'pump'}}" class="tj-card">
+    <view wx:if="{{panel === 'pump'}}" class="tj-card pump-form">
       <view class="tj-title">记吸奶 · {{formDay}}</view>
       <view class="tj-hint">仅个人可见，不计入宝宝喂养次数、奶量和间隔。</view>
       <view class="tj-fields">

@@ -2,7 +2,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.resolve(__dirname,'../miniprogram')
 let page,component,fail=false,nav
 const data=new Map()
-global.wx={getFileSystemManager:()=>({}),env:{USER_DATA_PATH:'/mock'},getStorageInfoSync:()=>({keys:[...data.keys()]}),
+let scrolled=null
+global.wx={getWindowInfo:()=>({windowHeight:700}),pageScrollTo:opts=>{scrolled=opts.scrollTop},getFileSystemManager:()=>({}),env:{USER_DATA_PATH:'/mock'},getStorageInfoSync:()=>({keys:[...data.keys()]}),
   getStorageSync:k=>structuredClone(data.get(k)),setStorageSync:(k,v)=>{if(fail)throw Error('空间不足');data.set(k,structuredClone(v))},
   navigateTo:({url})=>{nav=url}}
 Date.now=()=>Date.parse('2026-12-19T11:30:00+08:00')
@@ -18,7 +19,11 @@ function mount(name,day){
   assert.match(fs.readFileSync(base+'.wxml','utf8'),/tj-stage-tools .*bind:stage="onStage"/)
   require(base+'.js')
   const ui={...component.methods,data:structuredClone(component.data),properties:{},
-    setData(p){Object.assign(this.data,p)},triggerEvent(type,detail){assert.equal(type,'stage');page.onStage({detail})}}
+    createSelectorQuery(){return {
+      select:()=>({boundingClientRect(){}}),selectViewport:()=>({scrollOffset(){}}),
+      exec:cb=>cb([{top:600,bottom:920},{scrollTop:100}])
+    }},
+    setData(p,done){Object.assign(this.data,p);done?.()},triggerEvent(type,detail){assert.equal(type,'stage');page.onStage({detail})}}
   page.setData=patch=>{
     Object.assign(page.data,patch)
     for(const [k,v] of Object.entries({stageTools:'tools',stageError:'error',stageSaved:'saved'})){
@@ -30,6 +35,7 @@ function mount(name,day){
 }
 const ui=mount('timeline','2026-12-18')
 ui.openPump()
+assert.equal(scrolled,688)
 ui.onTime({detail:{value:'23:45'}})
 ui.setData({leftMl:'50',rightMl:'70'})
 const id=ui.data.formId

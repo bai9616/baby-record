@@ -35,7 +35,17 @@ Component({
       this.setData({ panel: 'pump', formDay:this.properties.tools.day,
         formId: 'pump-' + Date.now() + '-' + Math.floor(Math.random() * 1e6),
         time:new Date(Date.now()+28800000).toISOString().slice(11,16),
-        leftMl: '', rightMl: '', minutes: '' });
+        leftMl: '', rightMl: '', minutes: '' }, () => {
+        const query = this.createSelectorQuery()
+        query.select('.pump-form').boundingClientRect()
+        query.selectViewport().scrollOffset()
+        query.exec(([box, viewport]) => {
+          if (!box || !viewport || this.data.panel !== 'pump') return
+          if (box.bottom > wx.getWindowInfo().windowHeight || box.top < 0) {
+            wx.pageScrollTo({scrollTop:Math.max(0,viewport.scrollTop+box.top-12),duration:180})
+          }
+        })
+      });
     },
     cancelPump() { this.setData({ panel: '', formId: '' }); },
     onInput(e) { this.setData({ [e.currentTarget.dataset.k]: e.detail.value }); },
