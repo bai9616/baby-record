@@ -28,6 +28,8 @@ function care(rows){
   return rows.filter(x=>!x.review&&!x.deleted).map(r=>{
     const base={id:'shared:'+r.id,ts:r.ts}
     if(r.type==='sleep')return {...base,type:'sleep',startTs:r.ts,endTs:r.end,minutes:r.end?Math.round((r.end-r.ts)/60000):0,ongoing:!r.end}
+    if(r.type==='feeding')return require('./feeding').record(base.id,r.ts,r.items)
+    if(r.type==='food')return {...base,type:'feed',kind:'辅食',food:r.value}
     if(r.type==='diaper')return {...base,type:'diaper',kind:r.value}
     return {...base,type:'feed',kind:r.type==='breast'?'母乳':'奶粉',minutes:r.value,ml:r.value,mlMissing:r.value===null}
   })

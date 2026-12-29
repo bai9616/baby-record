@@ -10,9 +10,11 @@ function plan(db,includePrivate=false){
   const privateIds=new Set(db.records.filter(x=>x.family===false).map(x=>x.id).filter(Boolean))
   for(const [i,r] of db.records.entries()){
     const source=r.id||'legacy:'+i
+    if(!includePrivate && (r.family===false||privateIds.has(r.parentId)))continue
     const row={source,type:r.type,ts:r.ts}
     if(['feed','diaper','sleep'].includes(r.type)){
       if(r.type==='feed'){
+        if(r.items)row.items=require('../../utils/feeding').clean(r.items)
         row.kind=r.kind||'奶粉'
         if(row.kind==='奶粉')row.ml=r.mlMissing||!Number(r.ml)?null:Number(r.ml)
         if(row.kind==='母乳')row.minutes=Number(r.minutes)||0
@@ -24,7 +26,7 @@ function plan(db,includePrivate=false){
       }
       counts.care++
     }else{
-      if(!includePrivate&&(r.family===false||privateIds.has(r.parentId)))continue
+
       if(r.type==='photo'){
         row.path=r.photoPath
         row.story=r.story||''

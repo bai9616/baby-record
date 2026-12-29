@@ -93,4 +93,4 @@ async function mutate(tx,g,m,e,now){
   await tx.set(key,{signature,result})
   return result
 }
-module.exports={id,digest,check,mutate}
+module.exports={id,digest,check,mutate,clean}

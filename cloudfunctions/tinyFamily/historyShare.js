@@ -7,7 +7,13 @@ function clean(row,now){
   check(typeof source==='string'&&source.length>0&&source.length<=128)
   check(Number.isSafeInteger(ts)&&ts>0&&ts<=now,'历史日期无效')
   const item={source,type,ts}
-  if(type==='feed'){
+  if(type==='feed' && row.items!==undefined){
+    const {items}=require('./sharedRows').clean({type:'feeding',ts,items:row.items},0,now)
+    item.items=items
+    item.kind=items.length>1?'混合喂养':{direct:'母乳',formula:'奶粉',bottle:'母乳瓶喂'}[items[0].method]
+    item.ml=items.reduce((sum,i)=>sum+(i.ml||0),0)||null
+    item.minutes=items.reduce((sum,i)=>sum+(i.leftMs||0)+(i.rightMs||0),0)/60000
+  }else if(type==='feed'){
     check(['奶粉','母乳','辅食'].includes(row.kind))
     item.kind=row.kind
     if(row.kind==='奶粉'){
@@ -114,3 +120,4 @@ async function history(tx,g,m,e,now){
   return save({count:h.total})
 }
 module.exports=history
+module.exports.clean=clean

@@ -22,7 +22,7 @@ const auth=require('../miniprogram/utils/session')
 const scope=require('../miniprogram/utils/localScope')
 const store=require('../miniprogram/utils/store')
 let page
-global.Page=p=>{page=p;p.setData=x=>Object.assign(p.data,x)}
+global.Page=p=>{page=p;p.setData=(x,cb)=>{Object.assign(p.data,x);cb?.()}}
 require('../miniprogram/pages/timeline/timeline')
 const event=dataset=>({currentTarget:{dataset}})
 const wait=()=>new Promise(r=>setImmediate(r))
@@ -79,8 +79,13 @@ async function test(){
   await cmd('role',{member,role:'writer',scope:a.scope})
   assert.equal(store.load().baby.name,'private')
   assert.equal(wx.getStorageSync(scope.key(draft)),'fiction')
+  const app={openFamilyFeeding:true}
+  global.getApp=()=>app
+  let opened=false
+  page.selectComponent=()=>page.data.house&&page.data.sharedView?{reopenGuide(){opened=true}}:null
   page.onShow()
   await wait()
+  assert(opened)
   assert.equal(page.data.house.name,'A')
 
   now+=6*3600000

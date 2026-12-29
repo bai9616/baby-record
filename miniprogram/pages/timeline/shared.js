@@ -91,11 +91,6 @@ function render(p){
   const recent=(pending?.type==='feeding'?pending.items.filter(i=>i.method==='formula').pop().ml:pending?.value)||mine[0]?.value||0
   if(recent)feeding.amounts.formula=recent
   p.setData({feeding})
-  if(typeof getApp==='function'&&getApp()?.openFamilyFeeding){
-    getApp().openFamilyFeeding=false
-    if(s.me.write)p.selectComponent?.('#familyFeed')?.reopenGuide()
-    wx.pageScrollTo?.({selector:'#familyFeed',duration:0})
-  }
   const presets=p.customPresets||[...new Set([recent,...(p.personalPresets||[]),60,90,120,150,180].filter(Boolean))].slice(0,5)
   const sharedView=L.view(rows,p.data.sharedDay,s.me)
   const groups=groupRows(rows,s.me)
@@ -110,7 +105,14 @@ function render(p){
     groups,summary:{recordCount:sharedView.details.filter(r=>!r.review).length,knownMl:sharedView.today.milk||null,breastMin:sharedView.today.breast,feedMl:sharedView.today.milk,feedCount:sharedView.today.feeds,diaperTotal:sharedView.today.diapers,missingMl:sharedView.today.unknown},
     pendingCount:(s.me.members||[]).filter(x=>x.role==='pending').length,house:s.me,sharedFrom:L.dateTime(s.me.from),sharedPaused:q.paused?L.dateTime(q.paused):'',
     sharedPresets:presets,sharedLast:recent,
-    sharedQueue,sharedView})
+    sharedQueue,sharedView},()=>{
+    if(!valid(p,s)||typeof getApp!=='function'||!getApp()?.openFamilyFeeding)return
+    const component=p.selectComponent?.('#familyFeed')
+    if(!component)return
+    getApp().openFamilyFeeding=false
+    if(s.me.write)component.reopenGuide()
+    wx.pageScrollTo?.({selector:'#familyFeed',duration:0})
+  })
   if(s.saved){
     const r=s.rows.get(s.saved.id)
     if(r&&r.version===s.saved.version)p.setData({undo:{kind:'family',id:r.id,version:r.version,label:L.describe(r)}})
