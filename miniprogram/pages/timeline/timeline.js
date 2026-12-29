@@ -473,7 +473,7 @@ Page(shared.bind({
     if (!text) { wx.showToast({ title: "写一句话再复制", icon: "none" }); return; }
     wx.setClipboardData({ data: M.feedbackText("记录页", text),
       success: () => { this.setData({ feedback: false });
-        wx.showToast({ title: "已复制，粘贴发微信就行", icon: "none" }); },
+        wx.showToast({ title: "已复制，尚未提交", icon: "none" }); },
       fail: () => wx.showToast({ title: "复制失败，请重试", icon: "none" }) }); // 76 失败不误报，弹窗与文本保留可重试
   },
   add(e) {

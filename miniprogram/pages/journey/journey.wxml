@@ -52,7 +52,7 @@
     <view class="welcome">
       <image src="/images/tinyjar.png" mode="aspectFit"/>
       <view class="title">小陶罐成长记</view>
-      <view class="sub">装下小时光，慢慢长大。<br/>先告诉我，现在走到哪一站了？</view>
+      <view class="sub">装下小时光，慢慢长大。<br/>记录先保存在本机，开启家庭共享后才按权限共享。<br/>现在走到哪一站了？</view>
       <view class="stages">
         <view wx:for="{{labels}}" wx:key="*this" data-i="{{index}}" class="stagebtn" bindtap="station">
           <text class="stageemoji">{{emojis[index]}}</text>{{item}}
@@ -158,6 +158,10 @@
     </view>
 
     <view wx:if="{{album&&empty&&!albumError}}" class="card welcome">这个阶段还没有时光记录</view>
+    <view class="card" wx:if="{{!album&&!family&&empty&&stop===current&&stop>=2}}">
+      <view class="sub">个人记录保存在本机，家庭记录按权限共享。保存后可在「记录」查看。</view>
+      <navigator class="link" open-type="switchTab" url="/pages/timeline/timeline">去记录喂奶 ›</navigator>
+    </view>
     <view class="card welcome" wx:if="{{!album&&empty}}">{{family?'还没有选给家人看的照片':'还没有记录，导入照片或记一笔吧'}}</view>
 
     <view class="tl" wx:if="{{!selectedDay}}">

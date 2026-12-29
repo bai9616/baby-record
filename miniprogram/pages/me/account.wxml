@@ -1,5 +1,5 @@
 <block wx:if="{{accountMode}}">
-  <view class="card" wx:if="{{dualFamily}}"><navigator url="/pages/family/legacy">原家庭空间 · 继续使用 1.0.4 ›</navigator><view class="hint">切换前可继续使用原家庭。登录不会自动迁移。</view></view>
+  <view class="card" wx:if="{{dualFamily}}"><navigator url="/pages/family/legacy">继续使用原家庭空间 ›</navigator><view class="hint">切换前可继续使用原家庭。登录不会自动迁移。</view></view>
   <view class="hero-big" wx:if="{{profile}}">我的</view>
   <view class="card">
     <view wx:if="{{checking}}">

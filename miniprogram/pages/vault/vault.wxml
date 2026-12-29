@@ -1,6 +1,6 @@
 <view class="wrap">
  <view class="card">
-  <view class="card-title">备份与恢复 · 兼容 1.0.5</view>
+  <view class="card-title">备份与恢复</view>
   <view class="hint">仅备份本机资料，不含新版家庭云端数据。原家庭管理员在原设备开启共享时会额外导出旧版共同记录，恢复为离线档案，不恢复权限。含档案、记录、照片、疫苗、睡眠和设置。仅限本人保管，密码丢失无法找回。大文件自动分卷，必须保存全部分卷。</view>
   <form wx:if="{{!shareLabel}}" bindsubmit="submitBackup">
     <view class="pwTitle">备份密码 <text>至少 10 个字符</text></view>

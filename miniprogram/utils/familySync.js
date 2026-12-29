@@ -44,7 +44,7 @@ async function call(action,extra={}){
   let result
   try {
     if(!initialized){wx.cloud.init({env:'tinyjar-d8gjp06be73af6f64',traceUser:false});initialized=true}
-    ;({result}=await wx.cloud.callFunction({name:'tinyFamily',data:{action,...extra}}))
+    ;({result}=await wx.cloud.callFunction({name:'tinyFamilyNext',data:{action,...extra}}))
   } catch (_) {
     throw Error('家庭服务暂时连不上，请稍后刷新')
   }

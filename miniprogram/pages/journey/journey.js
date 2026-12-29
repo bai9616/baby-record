@@ -2,6 +2,7 @@ const album=require('./album')
 const auth=require('../../utils/session')
 const accountMode=require('../../utils/accountMode')
 const S=require('../../utils/store')
+const scope=require('../../utils/localScope')
 const R=require('../../utils/route')
 const P=require('../../utils/photo')
 const M=require('../../utils/remind')
@@ -338,17 +339,28 @@ Page({
   station(e){
     const stop=+e.currentTarget.dataset.i
     if(this.data.album)return this.visit(stop)
-    if(stop>=2&&!S.load().baby.birth){this.setData({pending:stop,birthday:true,picked:''});return}
+    if(stop>=2){
+      try{
+        const db=S.load()
+        if(!db.baby.birth){
+          this.birthContext={key:scope.key(S.KEY),stop:db.stop,stage:db.stage}
+          this.setData({pending:stop,birthday:true,picked:''})
+          return
+        }
+      }catch(_){return tip('读取失败，请重试')}
+    }
     this.visit(stop)
   },
   birthChange(e){this.setData({picked:e.detail.value})},
   cancelBirth(){this.setData({birthday:false})},
   confirmBirth(){
     if(!this.data.picked)return tip('请先选择出生日期')
-    const db=S.load();db.baby.birth=this.data.picked;S.save(db)
+    if(!this.data.birthday)return
+    const stop=this.data.pending
+    if(!this.saveStage(stop,this.data.picked))return
     this.setData({birthday:false})
-    if(this.data.first)this.setCurrent(this.data.pending)
-    else this.visit(this.data.pending)
+    if(this.data.first)this.showCurrent(stop)
+    else this.visit(stop)
   },
   visit(stop){
     // R-028 只是回看：不写持久状态。首次选站走 setCurrent。
@@ -357,11 +369,36 @@ Page({
     this.draw();wx.pageScrollTo({scrollTop:0,duration:200})
   },
   setCurrent(stop){
-    const db=S.load();db.stop=stop;db.stage=R.stage(stop);S.save(db)
+    if(!this.saveStage(stop))return false
+    this.showCurrent(stop)
+    return true
+  },
+  saveStage(stop,birth){
+    try{
+      const db=S.load()
+      if(this.data.first&&(Number.isInteger(db.stop)||db.baby.birth||db.stage!=='prep')){
+        tip('档案已变化，请返回核对')
+        return false
+      }
+      if(birth){
+        const ctx=this.birthContext
+        if(!ctx||scope.key(S.KEY)!==ctx.key||db.stop!==ctx.stop||db.stage!==ctx.stage||
+           (db.baby.birth&&db.baby.birth!==birth)){
+          tip('档案已变化，请返回核对')
+          return false
+        }
+        db.baby.birth=birth
+      }
+      if(!birth||this.data.first){db.stop=stop;db.stage=R.stage(stop)}
+      S.save(db)
+      return true
+    }catch(_){tip('保存失败，请重试');return false}
+  },
+  showCurrent(stop){
     this.setData({stop,current:stop,first:false,limit:30,scrollTo:'st'+stop,selectedDay:''})
     this.draw();wx.pageScrollTo({scrollTop:0,duration:200})
   },
-  makeCurrent(){this.setCurrent(this.data.stop);tip('已设为当前阶段')},
+  makeCurrent(){if(this.setCurrent(this.data.stop))tip('已设为当前阶段')},
   // R-029-01 历史范围：阶段起止与今天取交集，空区间返回 null（与记录表单共用 route 口径）
   histRange(db,stop){return this.data.album?['1900-01-01',this.data.today]:R.histRange(db,stop)},
   pickDay(e){
@@ -409,7 +446,7 @@ Page({
     const text=(this.data.feedbackText||'').trim()
     if(!text)return tip('写一句话再复制')
     wx.setClipboardData({data:M.feedbackText('时光页',text),
-      success:()=>{this.setData({feedback:false});tip('已复制，粘贴发微信就行')},
+      success:()=>{this.setData({feedback:false});tip('已复制，尚未提交')},
       fail:()=>tip('复制失败，请重试')}) // 76 失败不误报，弹窗与文本保留可重试
   },
   switchRole(){

@@ -1,3 +1,4 @@
+process.env.TINYJAR_FAMILY_MODE ??= 'dual'
 // Node 16 exposes Web Streams via stream/web. The SDK's XML parser needs them on load.
 if(typeof globalThis.WritableStream==='undefined'){
   const streams=require('stream/web')

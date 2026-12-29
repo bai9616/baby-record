@@ -11,4 +11,8 @@
   </view>
   <view class="hint">家庭称呼在创建或加入家庭时填写。切换微信前请妥善保管本机数据。</view>
   </block>
+  <view class="card">
+    <button open-type="feedback">向开发者反馈</button>
+    <view class="hint">请在微信反馈页确认后提交，避免填写宝宝资料或附带私人照片。复制反馈仅保存到剪贴板。</view>
+  </view>
 </view>
