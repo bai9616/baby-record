@@ -1,23 +1,139 @@
+<view wx:if="{{resumeMessage}}" class="card">
+  <view>{{resumeMessage}}</view>
+  <button wx:if="{{resumeRetry}}" bindtap="retryResume">重试</button>
+</view>
+<block wx:else>
 <view class="wrap">
-  <view class="headrow">
-    <view class="brand">记录</view>
-    <view class="headbtns">
-      <text class="link" bindtap="openFeedback">反馈</text>
-      <text class="gear" bindtap="goSettings">⚙</text>
-    </view>
-  </view>
 
+  <view class="headrow jarTop">
+    <view><view class="brand">记录</view><picker mode="date" disabled="{{familyLoading}}" value="{{selectedDay}}" start="1900-01-01" end="{{sharedMode?sharedToday:'2099-12-31'}}" bindchange="pickDay"><view class="hint">{{isToday?'今天':'记录日'}} · {{selectedDay}} ﹀</view></picker></view>
+    <view class="headbtns"><navigator wx:if="{{sharedMode}}" class="link" url="/pages/family/family">{{pendingCount?'待批准 ('+pendingCount+')':'家庭'}}</navigator><view wx:else class="link" bindtap="goModule" data-url="/pages/family/family">家庭</view><view wx:if="{{!sharedMode||(house.write&&!sharedForm)}}" class="lateBtn" bindtap="openLate" data-tab="feed">＋ 补录</view></view>
+  </view>
+  <view class="row hint" wx:if="{{accountFeature&&!familyLoading}}">
+    <text wx:if="{{sharedMode}}">{{house.offline?'个人记录':house.baby||'家庭'}}{{house?(house.write?' · 可记录':' · 只读'):''}}</text>
+    <text wx:else>个人记录</text>
+    <text wx:if="{{sharedMode}}" class="link" bindtap="sharedRefresh">刷新</text>
+    <text wx:if="{{historyError}}">{{historyError}}</text>
+  </view>
+  <view wx:if="{{familyLoading}}" class="loadingCards" aria-label="正在加载记录">
+    <view class="card loadingSummary"></view>
+    <view wx:for="{{[1,2,3]}}" wx:key="*this" class="card loadingQuick"></view>
+  </view>
+  <view wx:if="{{sharedMode}}" class="coop">
+  <view class="warn" wx:if="{{sharedError}}">{{sharedError}}</view>
+  <view class="card entrybox" wx:if="{{canStartSharing}}">
+    <view>给宝宝开启家庭记录</view>
+    <view class="hint">家人会看到这个昵称。开启后即可按各自权限记录或查看。</view>
+    <view class="amount"><input maxlength="12" placeholder="宝宝昵称" value="{{sharedBabyName}}" bindinput="sharedBabyInput"/></view>
+    <button class="mainAction" disabled="{{sharedBusy||!sharedBabyName}}" bindtap="startSharing">开启共享并开始记录</button>
+  </view>
+  <block wx:if="{{house&&sharedView}}">
+    <view wx:if="{{!house.write&&!house.offline}}" class="hint">可见日期 · {{house.startDay?house.startDay+' 至 '+(house.endDay||'以后不限'):'从 '+sharedFrom+' 起'}}</view>
+    <view wx:if="{{sharedPaused||sharedQueue.length}}" class="hint">{{sharedPaused?'已暂停上传 · '+sharedPaused:sharedQueue.length?'本机已保存，等待云端确认':sharedError?'同步待核对':sharedBusy?'正在核对':'已同步'}} · 待传 {{sharedQueue.length}} 笔</view>
+  </block></view>
+  <block wx:if="{{!sharedMode||(house&&sharedView)}}">
   <view class="card overview">
-    <view class="ovrow">
-      <view><view class="ovnum">😴 {{sleepToday}}</view><view class="ovlbl">今日已睡</view></view>
-      <view><view class="ovnum">🍼 {{lastFeed}}</view><view class="ovlbl">上次喂奶</view></view>
+    <view class="row top-line">
+      <view class="section-name">{{isToday ? '今日汇总' : '补录 · ' + selectedDay}}</view>
+      <text wx:if="{{!isToday}}" class="link" bindtap="backToday">回今天</text>
+      <text class="link" bindtap="openDetail" data-type="feed">查看详情 ›</text>
     </view>
-    <view wx:if="{{sleeping}}" class="sleeping">正在睡 · {{sleeping}} 开始 · 已睡 {{sleepingDur}}</view>
-    <view class="primary-btn sleepbtn" bindtap="toggleSleep">{{sleeping ? '醒了' : '开始睡'}}</view>
+    <view class="today metrics">
+      <view bindtap="openDetail" data-type="feed"><view class="today-lbl">喂奶</view><view class="today-num" wx:if="{{summary.knownMl === null && summary.breastMin}}">{{summary.breastMin}}<text class="unit"> 分钟亲喂</text></view><view class="today-num" wx:else>{{summary.feedMl}}<text class="unit"> ml</text></view></view>
+      <view bindtap="openDetail" data-type="diaper"><view class="today-lbl">尿布</view><view class="today-num">{{summary.diaperTotal}}<text class="unit"> 次</text></view></view>
+      <view bindtap="openDetail" data-type="sleep"><view class="today-lbl">睡眠</view><view class="duration">{{isToday ? sleepToday : daySleep}}</view></view>
+    </view>
+    <view class="row sleep-line" wx:if="{{isToday}}">
+      <view class="recap">
+        <view>上次喂奶 · {{lastFeed}}</view>
+        <view class="hint" wx:if="{{summary.lastFeed}}">{{summary.lastFeedAgoMin}} 分钟前{{summary.feedIntervalMin !== null ? ' · 间隔 ' + summary.feedIntervalMin + ' 分钟' : ''}}</view>
+        <view class="hint" wx:if="{{summary.missingMl}}">有 {{summary.missingMl}} 次奶量未记录，未计入总量</view>
+      </view>
+    </view>
+    <view wx:else class="hint">正在补录，实时睡眠计时请回今天操作。</view>
   </view>
 
-  <view class="card">
-    <view class="row"><view class="card-title" style="margin:0;">今日待办</view>
+  <view class="card undo-bar" wx:if="{{undo}}">
+    <text>已记{{undo.label}}</text>
+    <view class="headbtns"><text class="link" bindtap="undoLast">撤销</text><text class="link" bindtap="dismissUndo">知道了</text></view>
+  </view>
+  <tj-feeding feeding="{{feeding}}" error="{{feedingError}}" saved="{{feedingSaved}}" edit="{{feedingEdit}}" readonly="{{sharedMode && !(house && house.write)}}" bind:feeding="onFeeding"></tj-feeding>
+  <view class="quickStack" wx:if="{{!sharedMode||(house.write&&!sharedForm)}}">
+  <view data-id="sleep" style="{{quickStyle.sleep}}" class="quickSortable {{movingQuick==='sleep'?'dragActive':''}} card jarSleep">
+    <view class="row top-line"><view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="sleep" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>快捷睡眠</view><text class="hint">{{sleeping ? '已睡 '+sleepingDur : lastWake}}</text></view>
+    <view class="moon" wx:if="{{isToday}}" bindtap="toggleSleep" data-action="{{sleeping ? 'end' : 'start'}}">{{sleeping ? '☾　结束睡眠' : '☾　开始睡眠'}}</view>
+    <view class="moon" wx:else bindtap="openLate" data-tab="sleep">补录睡眠</view>
+  </view>
+  <view data-id="feed" style="{{quickStyle.feed}}" class="quickSortable {{movingQuick==='feed'?'dragActive':''}} card fast">
+    <view class="row top-line">
+      <view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="feed" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>快捷喂奶 <text class="unit">ml</text></view>
+      <text class="hint">{{isToday?'今天':'当天'}} {{summary.feedCount}} 次</text>
+    </view>
+    <view class="seg doses"><view wx:for="{{feedPresets}}" wx:key="*this" class="seg-btn {{pendingFeed === item ? 'on' : ''}}" bindtap="chooseFeed" data-ml="{{item}}">{{item}}</view></view>
+
+    <view class="row options"><text class="link" bindtap="showMilkReview">{{milkReview?"收起":"近7天参考"}}</text><text class="link" bindtap="toggleCustom">{{showCustom?"收起":"自定义奶量"}}</text><text class="link" bindtap="editPresets">{{editingPresets?"取消修改":"改预设"}}</text></view>
+    <view class="milkReview" wx:if="{{milkReview}}">
+      <view>{{milkReview.age}} · {{milkReview.weight}}</view>
+      <view>{{milkReview.count ? '奶粉每顿平均 '+milkReview.average+' ml（'+milkReview.count+' 次）' : '暂无已填奶量'}} · 母乳 {{milkReview.breast}} 次</view>
+      <view wx:if="{{milkReview.gap !== null}}">喂奶记录平均间隔 {{milkReview.gap}} 分钟</view>
+      <view wx:if="{{milkReview.missing}}">{{milkReview.missing}} 次未填奶量，已排除</view>
+      <view class="hint">含今天共 7 天，仅回顾已记录数据。亲喂不折算毫升，按宝宝饥饱信号喂养。</view>
+      <view wx:if="{{milkReview.common.length}}" class="hint">近期常用 · 点选后再确认</view>
+      <view class="seg doses"><view wx:for="{{milkReview.common}}" wx:key="*this" class="seg-btn" bindtap="chooseFeed" data-ml="{{item}}">{{item}}</view></view>
+    </view>
+    <view class="hint" wx:if="{{showCustom && lastFeedMl}}">上次成功奶量 {{lastFeedMl}} ml<text class="link" bindtap="chooseFeed" data-ml="{{lastFeedMl}}"> 用这个</text></view>
+    <view wx:if="{{showCustom}}" class="row custom">
+      <input class="field" type="number" placeholder="输入奶量（ml）" value="{{customFeed}}" data-k="customFeed" bindinput="onInput" bindconfirm="chooseCustomFeed" />
+      <text class="link" bindtap="chooseCustomFeed">选用</text>
+    </view>
+    <block wx:if="{{editingPresets}}">
+      <input class="field" placeholder="如 60,90,120,150" value="{{presetText}}" data-k="presetText" bindinput="onInput" style="margin-top:16rpx;" />
+      <view class="row" style="margin-top:16rpx;"><text class="link" bindtap="resetPresets">恢复默认</text>
+        <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="savePresets">保存预设</view></view>
+      <view class="hint">改预设不改变已记的旧记录。</view>
+    </block>
+    <view wx:if="{{pendingFeed}}" class="row" style="margin-top:20rpx;">
+      <text class="link" bindtap="cancelFeed">取消</text>
+      <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="confirmFeed">确认记 {{pendingFeed}} ml{{pendingFeedDay && pendingFeedDay !== selectedDay ? "（记到 " + pendingFeedDay + "）" : ""}}</view>
+    </view>
+
+    </view>
+  <view data-id="diaper" style="{{quickStyle.diaper}}" class="quickSortable {{movingQuick==='diaper'?'dragActive':''}} card fast jarDiaper">
+    <view class="row top-line"><view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="diaper" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>快捷尿布</view><text class="hint">{{isToday?'今天':'当天'}} {{summary.diaperTotal}} 次</text></view>
+    <view class="seg">
+      <view class="seg-btn {{pendingDiaper === '尿' ? 'on' : ''}}" bindtap="chooseDiaper" data-kind="尿">尿湿</view>
+      <view class="seg-btn {{pendingDiaper === '便' ? 'on' : ''}}" bindtap="chooseDiaper" data-kind="便">便便</view>
+      <view class="seg-btn {{pendingDiaper === '混合' ? 'on' : ''}}" bindtap="chooseDiaper" data-kind="混合">混合</view>
+    </view>
+    <view wx:if="{{pendingDiaper}}" class="row" style="margin-top:20rpx;">
+      <text class="link" bindtap="cancelDiaper">撤回选择</text>
+      <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="confirmDiaper">确认记尿布 · {{pendingDiaper}}{{pendingDiaperDay && pendingDiaperDay !== selectedDay ? "（记到 " + pendingDiaperDay + "）" : ""}}</view>
+    </view>
+
+  </view>
+  </view>
+  <view class="jarFoot"><view wx:if="{{!sharedMode||house.write}}" bindtap="openBatch">手动批量补录喂奶</view><view bindtap="toggleExtras">{{extras || panel ? '收起' : '更多'}} {{extras || panel ? '⌃' : '⌄'}}</view></view>
+  <block wx:if="{{extras || panel}}">
+    <view class="row jarLinks"><text wx:if="{{!sharedMode||house.write}}" class="link" bindtap="openLate" data-tab="sleep">补录睡眠</text><text class="link" bindtap="openFeedback">反馈</text><text class="link" bindtap="goSettings">设置</text></view>
+  <view wx:if="{{sharedMode&&house.write}}" class="link" bindtap="sharedExpand">同步管理</view>
+  <view class="card toolbox">
+    <block wx:if="{{!sharedMode||house.write}}">
+    <view class="fold" data-panel="more" bindtap="togglePanel">
+      <text>更多记录</text><text class="fold-meta">睡眠补录、身高体重等 {{panel === 'more' ? '收起' : '展开'}}</text>
+    </view>
+    <view class="detail" wx:if="{{panel === 'more'}}">
+  <view class="quick">
+    <view wx:for="{{quick}}" wx:key="k" class="qbtn act-{{item.k}}" bindtap="add" data-k="{{item.k}}">
+      <text class="qico">{{item.ico}}</text><text>{{item.label}}</text>
+    </view>
+  </view>
+
+    </view>
+    <view class="fold" data-panel="todo" bindtap="togglePanel">
+      <text>{{sharedMode?'今日待办（个人）':'今日待办'}}</text><text class="fold-meta">{{todoCount}} 项未完成 {{panel === 'todo' ? '收起' : '展开'}}</text>
+    </view>
+    <view class="detail" wx:if="{{panel === 'todo'}}">
+    <view class="row"><view class="card-title" style="margin:0;">提醒管理</view>
       <text class="link" bindtap="addReminder">＋ 自定义提醒</text></view>
     <block wx:if="{{adding}}">
       <input class="field" placeholder="比如：吃 AD" value="{{newTitle}}" data-k="newTitle" bindinput="onInput" style="margin-top:20rpx;" />
@@ -37,13 +153,59 @@
     </view>
     <view wx:if="{{!todos.length}}" class="hint" style="margin-top:16rpx;">今天没有待办。点「自定义提醒」加一条，比如每天吃 AD。</view>
     <view class="hint" style="margin-top:16rpx;">接种计划提前 7 天显示，过期后保留 7 天供核对。点项目登记，忽略仅隐藏该次提醒。待办仅在小程序内显示。</view>
-  </view>
 
-  <view class="quick">
-    <view wx:for="{{quick}}" wx:key="k" class="qbtn act-{{item.k}}" bindtap="add" data-k="{{item.k}}">
-      <text class="qico">{{item.ico}}</text><text>{{item.label}}</text>
+    </view>
+    </block>
+    <view class="fold" id="week-summary" data-panel="trend" bindtap="togglePanel">
+      <text>近 7 天汇总</text><text class="fold-meta">喂奶 · 尿布 · 睡眠 {{panel === 'trend' ? '收起' : '展开'}}</text>
+    </view>
+    <view class="detail" wx:if="{{panel === 'trend'}}">
+      <view class="seg week-tabs">
+        <view class="seg-btn {{trendTab === 'milk' ? 'on' : ''}}" bindtap="switchTrend" data-tab="milk">喂奶</view>
+        <view class="seg-btn {{trendTab === 'diaper' ? 'on' : ''}}" bindtap="switchTrend" data-tab="diaper">尿布</view>
+        <view class="seg-btn {{trendTab === 'sleep' ? 'on' : ''}}" bindtap="switchTrend" data-tab="sleep">睡眠</view>
+      </view>
+      <view class="week-range">{{week.rows[0].day}} 至 {{selectedDay}}</view>
+      <block wx:if="{{trendTab === 'milk'}}">
+        <view class="week-total">共 {{week.total.ml}} ml · 喂奶 {{week.total.feeds}} 次</view>
+        <view class="hint" wx:if="{{week.total.minutes}}">母乳 {{week.total.minutes}} 分钟，计入次数，不折算奶量</view>
+      </block>
+      <block wx:elif="{{trendTab === 'diaper'}}">
+        <view class="week-total">共 {{week.total.diapers}} 次</view>
+        <view class="hint">尿 {{week.total.urine}} · 便 {{week.total.stool}} · 混合 {{week.total.mixed}}</view>
+      </block>
+      <block wx:else>
+        <view class="week-total">共 {{weekSleep}}</view>
+        <view class="hint">{{isToday ? '今天' : selectedDay}} · 白天（07:00–19:00）{{sleepDN.dayText}} · 夜间 {{sleepDN.nightText}}</view>
+      </block>
+      <view class="week-row" wx:for="{{week.rows}}" wx:key="day">
+        <text>{{item.label}}</text>
+        <view class="week-track"><view class="week-fill fill-{{trendTab}}" style="width:{{trendTab === 'milk' ? item.milkPct : trendTab === 'diaper' ? item.diaperPct : sleepTrend[index].pct}}%;"></view></view>
+        <view class="week-value" wx:if="{{trendTab === 'milk'}}">
+          <text>{{item.feeds ? item.ml + ' ml · ' + item.feeds + ' 次' : '未记录'}}</text>
+          <view class="hint" wx:if="{{item.minutes}}">母乳 {{item.minutes}} 分钟</view>
+        </view>
+        <view class="week-value" wx:elif="{{trendTab === 'diaper'}}">
+          <text>{{item.diapers ? item.diapers + ' 次' : '未记录'}}</text>
+          <view class="hint" wx:if="{{item.diapers}}">尿 {{item.urine}} · 便 {{item.stool}} · 混合 {{item.mixed}}</view>
+        </view>
+        <text class="week-value" wx:else>{{sleepTrend[index].text}}</text>
+      </view>
+    </view>
+    <view class="fold" data-panel="family" bindtap="togglePanel">
+      <text>成长与家庭</text><text class="fold-meta">曲线、纪念卡、报告 {{panel === 'family' ? '收起' : '展开'}}</text>
+    </view>
+    <view class="detail" wx:if="{{panel === 'family'}}">
+    <view class="row-btn" bindtap="goModule" data-url="/pages/growth/growth">📏 成长数据中心</view>
+    <view class="row-btn" bindtap="goModule" data-url="/pages/moments/moments">🖼 成长时光 · 纪念卡</view>
+
+    <view class="row-btn" bindtap="goModule" data-url="/pages/care/care?tab=handover">🤝 家庭照护交接</view>
+    <view class="row-btn" bindtap="goModule" data-url="/pages/care/care?tab=reminders">⏰ 提醒中心</view>
+    <view class="row-btn" bindtap="goModule" data-url="/pages/care/care?tab=report">📊 成长报告</view>
+
     </view>
   </view>
+  <view class="row history"><text class="section-name">记录明细</text><text class="hint">{{isToday ? '今天' : selectedDay}} · {{summary.recordCount}} 条</text></view>
   <block wx:if="{{groups.length}}">
     <block wx:for="{{groups}}" wx:key="day" wx:for-item="g">
       <view class="day-title">{{g.day}}</view>
@@ -53,14 +215,152 @@
           <view class="item-title">{{item.title}}</view>
           <view class="item-note" wx:if="{{item.note}}">{{item.note}}</view>
         </view>
+        <button wx:if="{{sharedMode&&item.canChange}}" size="mini" catchtap="editDetail" data-id="{{item.id}}">编辑</button>
+        <block wx:if="{{!sharedMode}}">
         <button wx:if="{{item.type === 'feed'}}" size="mini" catchtap="editFeed" data-id="{{item.id}}">编辑</button>
         <button wx:if="{{item.type === 'sleep'}}" size="mini" catchtap="editSleep" data-id="{{item.id}}">编辑</button>
+        <button wx:if="{{item.type === 'diaper' || item.type === 'growth' || item.type === 'note'}}" size="mini" catchtap="editGeneric" data-id="{{item.id}}" data-type="{{item.type}}">编辑</button>
+        </block>
         <view class="item-time">{{item.time}}</view>
       </view>
     </block>
-    <view class="hint" style="text-align:center;margin-top:20rpx;">长按一条记录可以删除</view>
+    <view class="hint" style="text-align:center;margin-top:20rpx;" wx:if="{{!sharedMode||house.write}}">{{sharedMode?'长按可编辑的记录可以撤销':'长按一条记录可以删除'}}</view>
   </block>
   <view class="card" wx:else><view class="empty">还没有记录，点上方按钮记第一笔吧</view></view>
+
+
+  </block>
+  <include src="shared.wxml"/>
+  <view class="shade" wx:if="{{detail}}">
+    <scroll-view scroll-y class="card sheet">
+      <view class="row"><view class="section-name">{{detail.title}}</view><text class="link" bindtap="closeDetail">关闭</text></view>
+      <view class="hint">自定义跨天起止，只统计所选范围内的部分；睡眠跨界会裁剪。</view>
+      <view class="range-row">
+        <picker mode="date" value="{{detail.fromDate}}" data-k="fromDate" bindchange="detailInput"><view class="field">{{detail.fromDate}}</view></picker>
+        <picker mode="time" value="{{detail.fromTime}}" data-k="fromTime" bindchange="detailInput"><view class="field">{{detail.fromTime}}</view></picker>
+      </view>
+      <view class="range-row">
+        <picker mode="date" value="{{detail.toDate}}" data-k="toDate" bindchange="detailInput"><view class="field">{{detail.toDate}}</view></picker>
+        <picker mode="time" value="{{detail.toTime}}" data-k="toTime" bindchange="detailInput"><view class="field">{{detail.toTime}}</view></picker>
+      </view>
+      <view class="err" wx:if="{{detail.error}}">{{detail.error}}</view>
+      <block wx:if="{{detail.stats}}">
+        <view class="week-total" wx:if="{{detail.type === 'feed'}}">共 {{detail.stats.ml}} ml · {{detail.stats.count}} 次<text wx:if="{{detail.stats.breastMin}}"> · 母乳 {{detail.stats.breastMin}} 分钟</text></view>
+        <view class="hint" wx:if="{{detail.type === 'feed' && detail.stats.missingMl}}">有 {{detail.stats.missingMl}} 次奶量未记录，未按 0 计入总量</view>
+        <view class="week-total" wx:if="{{detail.type === 'diaper'}}">共 {{detail.stats.count}} 次 · 尿湿 {{detail.stats.urine}} · 便便 {{detail.stats.stool}} · 混合 {{detail.stats.mixed}}</view>
+        <view class="week-total" wx:if="{{detail.type === 'sleep'}}">共 {{detail.stats.count}} 段 · 本段合计 {{detail.stats.sleepMin}} 分钟</view>
+      </block>
+      <view class="item" wx:for="{{detail.rows}}" wx:key="id">
+        <view class="item-body"><view class="item-title">{{item.title}}</view>
+          <view class="item-note">{{item.dayText}} {{item.timeText}}<text wx:if="{{sharedMode}}"> · {{item.sourceName}} {{item.note}}</text><text wx:if="{{item.sub}}"> · {{item.sub}}</text></view></view>
+        <button wx:if="{{!sharedMode||item.canChange}}" size="mini" catchtap="editDetail" data-id="{{item.id}}">编辑</button>
+        <button wx:if="{{!sharedMode||item.canChange}}" size="mini" catchtap="delDetail" data-id="{{item.id}}">删除</button>
+      </view>
+      <view class="empty" wx:if="{{!detail.rows.length && !detail.error}}">这个范围还没有记录</view>
+    </scroll-view>
+  </view>
+
+  <view class="shade" wx:if="{{late}}">
+    <scroll-view scroll-y class="card sheet">
+      <view class="row"><view class="section-name">{{late.editId?'编辑记录':'补录记录'}}</view><text class="link" bindtap="closeLate">关闭</text></view>
+      <view class="seg" style="margin:18rpx 0;">
+        <view class="seg-btn {{late.tab === 'feed' ? 'on' : ''}}" bindtap="lateTab" data-tab="feed">喂奶</view>
+        <view class="seg-btn {{late.tab === 'diaper' ? 'on' : ''}}" bindtap="lateTab" data-tab="diaper">尿布</view>
+        <view class="seg-btn {{late.tab === 'sleep' ? 'on' : ''}}" bindtap="lateTab" data-tab="sleep">睡眠</view>
+      </view>
+      <block wx:if="{{late.tab === 'feed'}}">
+        <view class="seg">
+          <view class="seg-btn {{late.feedKind === '母乳' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="母乳">母乳</view>
+          <view class="seg-btn {{late.feedKind === '奶粉' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="奶粉">奶粉</view>
+          <view class="seg-btn {{late.feedKind === '辅食' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="辅食">辅食</view>
+        </view>
+        <block wx:if="{{late.feedKind === '奶粉'}}">
+          <view class="field-label">奶量（常用优先，10–300 ml 每 10 ml 一档）</view>
+          <picker mode="selector" range="{{late.mlOptions}}" value="{{late.mlIndex}}" bindchange="lateMlPick">
+            <view class="field">{{late.mlMissing ? '奶量未记录' : late.ml + ' ml'}} ›</view>
+          </picker>
+          <input class="field" type="number" placeholder="自定义奶量，如 125" value="{{late.customMl}}" bindinput="lateCustomMl" style="margin-top:14rpx;" />
+          <view class="row" style="margin-top:10rpx;"><text class="hint">不知道喝了多少时选未记录，不按 0 计算</text>
+            <text class="link" bindtap="lateMissing">{{late.mlMissing ? '取消未记录' : '奶量未记录'}}</text></view>
+        </block>
+        <block wx:if="{{late.feedKind === '母乳'}}">
+          <view class="field-label">时长（分钟）</view>
+          <input class="field" type="number" placeholder="15" value="{{late.minutes}}" data-k="minutes" bindinput="lateInput" />
+        </block>
+        <block wx:if="{{late.feedKind === '辅食'}}">
+          <view class="field-label">吃了什么</view>
+          <input class="field" placeholder="比如：米粉、南瓜泥" value="{{late.food}}" data-k="food" bindinput="lateInput" />
+        </block>
+      </block>
+      <block wx:if="{{late.tab === 'diaper'}}">
+        <view class="seg">
+          <view class="seg-btn {{late.diaperKind === '尿' ? 'on' : ''}}" bindtap="lateSeg" data-k="diaperKind" data-v="尿">尿湿</view>
+          <view class="seg-btn {{late.diaperKind === '便' ? 'on' : ''}}" bindtap="lateSeg" data-k="diaperKind" data-v="便">便便</view>
+          <view class="seg-btn {{late.diaperKind === '混合' ? 'on' : ''}}" bindtap="lateSeg" data-k="diaperKind" data-v="混合">混合</view>
+        </view>
+      </block>
+      <block wx:if="{{late.tab !== 'sleep'}}">
+        <view class="field-label">日期</view>
+        <picker mode="date" value="{{late.date}}" data-k="date" bindchange="lateInput"><view class="field">{{late.date}}</view></picker>
+        <view class="field-label">时间</view>
+        <picker mode="time" value="{{late.time}}" data-k="time" bindchange="lateInput"><view class="field">{{late.time}}</view></picker>
+      </block>
+      <block wx:if="{{late.tab === 'sleep'}}">
+        <view class="field-label">开始睡</view>
+        <view class="range-row">
+          <picker mode="date" value="{{late.startDate}}" data-k="startDate" bindchange="lateInput"><view class="field">{{late.startDate}}</view></picker>
+          <picker mode="time" value="{{late.startTime}}" data-k="startTime" bindchange="lateInput"><view class="field">{{late.startTime}}</view></picker>
+        </view>
+        <view class="field-label">醒了</view>
+        <view class="range-row">
+          <picker mode="date" value="{{late.endDate}}" data-k="endDate" bindchange="lateInput"><view class="field">{{late.endDate}}</view></picker>
+          <picker mode="time" value="{{late.endTime}}" data-k="endTime" bindchange="lateInput"><view class="field">{{late.endTime}}</view></picker>
+        </view>
+      </block>
+      <view class="field-label">备注（可选）{{sharedMode?' · 家庭成员可见':''}}</view>
+      <input class="field" value="{{late.note}}" data-k="note" bindinput="lateInput" />
+      <view class="err" wx:if="{{late.error}}">{{late.error}}</view>
+      <view class="okmsg" wx:if="{{late.savedMsg}}">{{late.savedMsg}}</view>
+      <view class="row" style="margin-top:24rpx;">
+        <view wx:if="{{!late.editId}}" class="plain-btn" bindtap="saveLate" data-keep="1">保存并继续</view>
+        <view class="primary-btn" style="margin:0;padding:20rpx 44rpx;" bindtap="saveLate">{{late.editId?'保存修改':'保存补录'}}</view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="shade" wx:if="{{batch}}">
+    <scroll-view scroll-y class="card sheet">
+      <view class="row"><view class="section-name">手动批量补录</view><text class="link" bindtap="closeBatch">关闭</text></view>
+      <view class="hint">手动填写喂奶时间和奶量。同一天多个时间用逗号或换行分隔；换日期后点「跨日追加」继续添加。</view>
+      <view class="field-label">喂奶日期</view>
+      <picker mode="date" value="{{batch.date}}" data-k="date" bindchange="batchInput"><view class="field">{{batch.date}}</view></picker>
+      <view class="field-label">吃奶时间（24 小时制）</view>
+      <textarea class="field area" placeholder="09:40, 12:30&#10;15:10" value="{{batch.times}}" data-k="times" bindinput="batchInput" />
+      <view class="field-label">奶量 ml（填一个统一应用，填多个按顺序对应）</view>
+      <textarea class="field area" placeholder="120 或 120, 90, 125" value="{{batch.mls}}" data-k="mls" bindinput="batchInput" />
+      <view class="row" style="margin-top:18rpx;">
+        <view class="plain-btn" bindtap="batchAppend">跨日追加到列表</view>
+        <view class="primary-btn" style="margin:0;padding:18rpx 40rpx;" bindtap="batchPreview">预览核对</view>
+      </view>
+      <block wx:if="{{batch.rows.length}}">
+        <view class="field-label">按勾选顺序批改奶量</view>
+        <view class="row custom">
+          <input class="field" placeholder="一个统一，或多个按勾选顺序" value="{{batch.applyMls}}" data-k="applyMls" bindinput="batchInput" />
+          <text class="link" bindtap="batchApplyMilk">应用到勾选</text>
+        </view>
+        <view class="check-row" wx:for="{{batch.rows}}" wx:key="key">
+          <view class="checkbox" bindtap="batchToggle" data-key="{{item.key}}">{{item.checked ? '✓' : ''}}</view>
+          <view class="todotitle">{{item.date}} {{item.time}} · {{item.ml ? item.ml + ' ml' : '奶量未填'}}
+            <view class="err" wx:if="{{item.error}}">{{item.error}}</view>
+            <view class="hint" wx:else>{{item.status}}</view></view>
+          <text class="offbtn" bindtap="batchRemove" data-key="{{item.key}}">移除</text>
+        </view>
+      </block>
+      <view class="err" wx:if="{{batch.error}}">{{batch.error}}</view>
+      <view class="okmsg" wx:if="{{batch.msg}}">{{batch.msg}}</view>
+      <view class="primary-btn" wx:if="{{batch.rows.length}}" bindtap="confirmBatch">确认导入勾选记录</view>
+    </scroll-view>
+  </view>
 
   <view class="shade" wx:if="{{feedback}}">
     <view class="card fbcard">
@@ -74,4 +374,7 @@
       </view>
     </view>
   </view>
+</block>
 </view>
+
+</block>

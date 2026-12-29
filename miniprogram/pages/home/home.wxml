@@ -70,6 +70,7 @@
         <view class="quick-btn" bindtap="goRecord" data-type="note"><text class="quick-ico">⭐</text>里程碑</view>
       </view>
     </view>
+    <tj-feeding feeding="{{feeding}}" error="{{feedingError}}" saved="{{feedingSaved}}" variant="entry" bind:feeding="onFeeding"></tj-feeding>
     <view class="card">
       <view class="card-title">今日概览</view>
       <view class="today">
