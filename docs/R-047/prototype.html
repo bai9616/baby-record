@@ -1,0 +1,164 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R-047 小陶罐喂养升级 · 可交互原型（虚构数据）</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif;background:#f3e2d8;color:#4A302B}
+.bar{max-width:980px;margin:14px auto;padding:0 14px}.bar h1{font-size:19px;margin:6px 0}.note{color:#795E56;font-size:13px;line-height:1.7}
+.scen{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.scen button,.chip{border:1px solid #e8c9b8;background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer;color:#4A302B}
+.scen button.on,.chip.on{background:#FF9870;border-color:#A44230;font-weight:700}
+.phone{width:min(400px,94vw);margin:10px auto 30px;background:#FFF8EF;border-radius:36px;border:1px solid #e8c9b8;overflow:hidden;box-shadow:0 12px 40px rgba(74,48,43,.18)}
+.screen{height:640px;overflow:auto;padding:18px 16px 84px;position:relative}
+h2{margin:4px 0 2px;font-size:22px}.sub{color:#795E56;font-size:13px;margin-bottom:14px}
+.card{background:#fff;border:1px solid #f3e2d8;border-radius:16px;padding:16px;margin-bottom:14px}
+.ct{font-size:14px;color:#795E56;font-weight:600;margin-bottom:10px}
+.today{display:flex;text-align:center}.today div{flex:1}.num{font-size:22px;font-weight:800}.lbl{font-size:12px;color:#795E56;margin-top:2px}
+.quick{display:flex;gap:10px}.q{flex:1;background:#FFE7DC;border:0;border-radius:14px;padding:14px 0 10px;font-size:14px;cursor:pointer;color:#4A302B}.q b{display:block;font-size:24px}
+.primary{background:#FF9870;color:#4A302B;font-weight:700;border:0;width:100%;padding:14px;border-radius:12px;font-size:16px;cursor:pointer;margin-top:10px}
+.ghost{background:#fff;border:1px solid #f3e2d8;width:100%;padding:12px;border-radius:12px;font-size:15px;cursor:pointer;margin-top:10px;color:#4A302B}
+.seg{display:flex;gap:8px}.seg button{flex:1;padding:11px 0;border:1px solid #f3e2d8;background:#FFF8EF;border-radius:10px;font-size:15px;cursor:pointer;color:#4A302B}
+.seg button.on{background:#FF9870;border-color:#A44230;font-weight:700}
+.field{width:100%;background:#FFF8EF;border:1px solid #f3e2d8;border-radius:10px;padding:12px;font-size:16px;margin:6px 0}
+label{font-size:13px;color:#795E56}.row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f7e8de}
+.timer{text-align:center;font-size:40px;font-weight:800;margin:8px 0}.side{display:flex;gap:10px}.side div{flex:1;text-align:center;background:#FFF8EF;border:1px solid #f3e2d8;border-radius:12px;padding:12px}.side div.on{border-color:#A44230;background:#FFE7DC}
+.tabs{position:sticky;bottom:0;display:flex;background:#fff;border-top:1px solid #f3e2d8;margin:-70px 0 0}
+.tabs button{flex:1;background:none;border:0;padding:12px 0 16px;font-size:14px;color:#795E56;cursor:pointer}.tabs button.on{color:#A44230;font-weight:700}
+.modal{position:absolute;inset:0;background:rgba(74,48,43,.45);display:flex;align-items:flex-end;z-index:5}
+.sheet{background:#FFF8EF;width:100%;border-radius:24px 24px 0 0;padding:20px 16px 28px;max-height:88%;overflow:auto}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:96px;background:#4A302B;color:#FFF8EF;padding:10px 16px;border-radius:999px;font-size:14px;z-index:9;white-space:nowrap}
+.empty{text-align:center;color:#795E56;padding:34px 0;line-height:1.9}.warn{background:#FFE7DC;color:#A44230;border-radius:12px;padding:12px;font-size:14px;line-height:1.7}
+[disabled]{opacity:.55}
+</style></head><body>
+<div class="bar"><h1>R-047 成长阶段初始化与喂养升级 · 可交互原型</h1>
+<div class="note">虚构数据 · mock 接口 · 非真机效果。保持 R-034 暖色、1.0.4 记录页位置与步骤、底栏「时光＋记录＋我的」。纯奶粉快捷仍一键按最近成功奶量保存，不增加日常点击。</div>
+<div class="scen" id="scen"></div></div>
+<div class="phone"><div class="screen" id="app"></div><div class="tabs" id="tabs"></div></div>
+<script>
+// Mock 接口契约（Codex 联调时替换实现，签名不变；见 接口契约.md）
+const mockApi={
+  getInitState:async()=>state.init, // {status:'unconfigured'|'skipped'|'done',feedingMode:null|'breast'|'formula'|'mixed'}
+  saveInit:async(p)=>{if(state.failOnce){state.failOnce=false;throw{code:'SAVE_FAILED'}}Object.assign(state.init,p);return{ok:true}},
+  saveFeeding:async(rec)=>{if(state.failOnce){state.failOnce=false;throw{code:'SAVE_FAILED',retryable:true}}state.records.unshift(rec);return{ok:true,id:'mock-'+Date.now()}},
+  getSummary:async()=>summary()
+};
+let state;
+function fresh(scen){return{scen,tab:'记录',modal:null,toast:'',failOnce:false,readonly:scen==='readonly',
+ init:{status:scen==='new'?'unconfigured':'done',feedingMode:scen==='formula'?'formula':scen==='mixed'?'mixed':scen==='new'?null:'mixed'},
+ lastFormulaMl:150,lastBottleBreastMl:90,lastMethod:scen==='mixed'?'breast-direct':'formula',lastEndSide:'左',
+ timer:null, // {side:'左'|'右',leftSec,rightSec,running,startedAt}
+ records:scen==='empty'?[]:[
+  {t:'09:40',title:'奶粉 150 ml',note:'间隔 3 小时 05 分'},
+  {t:'06:35',title:'亲喂 左 8 分 · 右 6 分',note:'同次补奶粉 60 ml · 计 1 次'}]}}
+function summary(){const known=state.records.length?210:0;return{count:state.records.length,knownMl:known,breastMin:state.records.length?14:0,last:'09:40'}}
+const SCEN=[['new','新用户引导'],['formula','已有奶粉用户（不弹引导）'],['mixed','混合喂养'],['readonly','家人只读'],['empty','空状态']];
+function render(){
+ document.getElementById('scen').innerHTML=SCEN.map(([k,v])=>`<button class="${state.scen===k?'on':''}" onclick="setScen('${k}')">${v}</button>`).join('')
+  +`<button onclick="state.failOnce=true;toast('下一次保存将模拟失败，可重试')">模拟保存失败</button>`;
+ document.getElementById('tabs').innerHTML=['时光','记录','我的'].map(t=>`<button class="${state.tab===t?'on':''}" onclick="state.tab='${t}';render()">${t}</button>`).join('');
+ let h='';
+ if(state.tab==='时光')h=`<h2>时光</h2><div class="sub">婴儿期 · 出生第 86 天（虚构）</div>`+(state.records.length?state.records.map(r=>`<div class="card"><div class="row"><b>${r.title}</b><span>${r.t}</span></div><div class="sub">${r.note}</div></div>`).join(''):`<div class="card empty">还没有记录<br>去「记录」页记第一笔吧</div>`);
+ else if(state.tab==='我的')h=myPage();
+ else h=recordPage();
+ if(state.modal)h+=modalHtml();
+ if(state.toast)h+=`<div class="toast">${state.toast}</div>`;
+ document.getElementById('app').innerHTML=h;
+}
+function recordPage(){
+ const s=summary(),mode=state.init.feedingMode,ro=state.readonly;
+ let feed='';
+ if(mode==='formula')feed=`<div class="card"><div class="ct">喂奶 · 纯奶粉（保持 1.0.4 位置与步骤）</div>
+   <div class="quick">${[120,150,180].map(v=>`<button class="q" ${ro?'disabled':''} onclick="quickFormula(${v})"><b>${v}</b>ml</button>`).join('')}<button class="q" ${ro?'disabled':''} onclick="openModal('formula')"><b>＋</b>自定义</button></div>
+   <div class="sub" style="margin-top:10px">点一下即按该奶量保存；最近成功 ${state.lastFormulaMl} ml，补录默认带入。</div>
+   <button class="ghost" ${ro?'disabled':''} onclick="openModal('addBreast')">＋ 添加母乳喂养</button></div>`;
+ else feed=`<div class="card"><div class="ct">喂奶 · ${mode==='mixed'?'混合喂养':'母乳'}（记住上次：${state.lastMethod==='formula'?'奶粉':state.lastMethod==='bottle'?'母乳瓶喂':'母乳亲喂'}）</div>
+   ${timerHtml(ro)}
+   <div class="seg" style="margin-top:10px">
+     <button ${ro?'disabled':''} onclick="bottle('breast')">母乳瓶喂 ${state.lastBottleBreastMl}ml</button>
+     <button ${ro?'disabled':''} onclick="quickFormula(${state.lastFormulaMl})">奶粉 ${state.lastFormulaMl}ml</button>
+   </div>
+   <button class="ghost" ${ro?'disabled':''} onclick="openModal('addFormula')">＋ 添加奶粉喂养</button>
+   <button class="ghost" ${ro?'disabled':''} onclick="openModal('backfill')">手动补录亲喂</button></div>`;
+ return `<h2>记录</h2><div class="sub">今天 · 虚构宝宝${ro?' · 家人只读，不能修改':''}</div>
+ <div class="card"><div class="today">
+   <div><div class="num">${s.count}</div><div class="lbl">喂养次数</div></div>
+   <div><div class="num">${s.count?s.knownMl+' ml':'—'}</div><div class="lbl">已知奶量</div></div>
+   <div><div class="num">${s.breastMin} 分</div><div class="lbl">亲喂时长</div></div>
+   <div><div class="num">${s.last}</div><div class="lbl">上次喂奶</div></div></div>
+   <div class="sub" style="margin:8px 0 0">亲喂不估算毫升；纯亲喂日不显示 0 ml。吸奶单列，不计宝宝奶量。</div></div>
+ ${feed}
+ <div class="card"><div class="ct">其他</div><div class="quick">
+   <button class="q" ${ro?'disabled':''} onclick="toast('尿布：沿用原入口与步骤')"><b>尿布</b>快捷</button>
+   <button class="q" ${ro?'disabled':''} onclick="toast('睡眠：沿用原入口与步骤')"><b>睡眠</b>计时</button>
+   <button class="q" ${ro?'disabled':''} onclick="openModal('pump')"><b>吸奶</b>独立记录</button></div></div>
+ <div class="card"><div class="ct">今天明细</div>${state.records.length?state.records.map(r=>`<div class="row"><span>${r.title}<br><small style="color:#795E56">${r.note}</small></span><span>${r.t}</span></div>`).join(''):'<div class="empty">今天还没有喂养记录</div>'}</div>`;
+}
+function fmt(sec){return Math.floor(sec/60)+' 分 '+String(sec%60).padStart(2,'0')+' 秒'}
+function timerHtml(ro){const t=state.timer;
+ if(!t)return `<div class="sub">上次结束侧：${state.lastEndSide}侧</div><div class="seg">
+   <button ${ro?'disabled':''} onclick="startTimer('左')">左侧开始</button>
+   <button ${ro?'disabled':''} onclick="startTimer('右')">右侧开始</button></div>`;
+ const cur=t.running?Math.floor((Date.now()-t.startedAt)/1000):0;
+ const L=t.leftSec+(t.side==='左'?cur:0),R=t.rightSec+(t.side==='右'?cur:0);
+ return `<div class="warn">亲喂进行中 · ${t.running?t.side+'侧计时中':'已暂停（暂停不计时）'} · 锁屏/重启后由 Codex 计时恢复</div>
+ <div class="side" style="margin-top:10px"><div class="${t.side==='左'?'on':''}">左<br><b>${fmt(L)}</b></div><div class="${t.side==='右'?'on':''}">右<br><b>${fmt(R)}</b></div></div>
+ <div class="seg" style="margin-top:10px">
+  ${t.running?`<button onclick="pauseTimer()">暂停</button>`:`<button onclick="resumeTimer()">继续</button>`}
+  <button onclick="switchSide()">换到${t.side==='左'?'右':'左'}侧</button>
+  <button onclick="endTimer()">结束</button></div>`}
+function myPage(){const mode=state.init.feedingMode;
+ return `<h2>我的</h2><div class="sub">宝宝档案（虚构）</div>
+ <div class="card"><div class="ct">喂养方式（随时切换，旧记录可查可编辑）</div>
+ <div class="seg">${[['breast','母乳'],['formula','奶粉'],['mixed','混合']].map(([k,v])=>`<button class="${mode===k?'on':''}" ${state.readonly?'disabled':''} onclick="setMode('${k}')">${v}</button>`).join('')}</div>
+ <div class="sub" style="margin-top:10px">切换偏好不改旧记录类型；阶段只推荐入口，不按年龄强关功能，手动排序保留。</div></div>
+ <div class="card"><div class="ct">成长阶段</div><div class="row"><span>当前阶段</span><b>婴儿期</b></div>
+ <div class="row"><span>疫苗方案</span><b>已选省份方案（复用，不重复建计划）</b></div>
+ <button class="ghost" onclick="openModal('guide')">重新编辑初始化</button></div>`}
+function modalHtml(){const m=state.modal;let body='';
+ if(m==='guide')body=`<h2>宝宝出生啦</h2><div class="sub">孕期转出生与直接创建已出生宝宝共用此引导；出生信息已继承，可改。</div>
+  <label>生日</label><input class="field" value="2026-10-04"><label>出生体重（g）</label><input class="field" value="3200">
+  <div class="ct" style="margin-top:14px">打算怎么喂？</div><div class="seg" id="modeSeg">
+  ${[['breast','母乳'],['formula','奶粉'],['mixed','混合']].map(([k,v])=>`<button class="${state.init.feedingMode===k?'on':''}" onclick="pickMode('${k}')">${v}</button>`).join('')}</div>
+  <button class="primary" onclick="finishGuide()">完成</button>
+  <button class="ghost" onclick="skipGuide()">先跳过，之后在档案补填</button>`;
+ if(m==='addFormula')body=`<h2>添加奶粉喂养</h2><div class="warn">确认后将切换为混合喂养，并打开奶粉填写；取消则保持母乳不变。</div>
+  <button class="primary" onclick="confirmAddFormula()">确认，添加奶粉</button><button class="ghost" onclick="closeModal()">取消</button>`;
+ if(m==='addBreast')body=`<h2>添加母乳喂养</h2><div class="warn">确认后将切换为混合喂养；取消则保持纯奶粉不变，原快捷记录位置不变。</div>
+  <button class="primary" onclick="state.init.feedingMode='mixed';closeModal();toast('已切换为混合喂养')">确认，添加母乳</button><button class="ghost" onclick="closeModal()">取消</button>`;
+ if(m==='formula')body=`<h2>奶粉补录</h2><label>奶量（ml，默认最近成功 ${state.lastFormulaMl}）</label><input class="field" id="ml" value="${state.lastFormulaMl}">
+  <button class="primary" onclick="saveFormulaInput()">保存</button><button class="ghost" onclick="closeModal()">取消</button>`;
+ if(m==='backfill')body=`<h2>手动补录亲喂</h2><label>左侧（分钟）</label><input class="field" id="bl" value="8"><label>右侧（分钟）</label><input class="field" id="br" value="6">
+  <button class="primary" onclick="saveBackfill()">保存补录</button><button class="ghost" onclick="closeModal()">取消</button>`;
+ if(m==='supplement')body=`<h2>亲喂结束</h2><div class="sub">已保存亲喂时长。需要同次补奶吗？显式选择才计同一次，不按时间自动合并。</div>
+  <label>补奶粉（ml）</label><input class="field" id="sup" value="60">
+  <button class="primary" onclick="saveSupplement()">同次补奶，计 1 次</button><button class="ghost" onclick="closeModal()">不补了</button>`;
+ if(m==='pump')body=`<h2>吸奶（独立记录）</h2><div class="sub">不计宝宝奶量、次数与间隔；默认不共享私人记录。库存暂缓。</div>
+  <label>左侧（ml）</label><input class="field" id="pl" value="60"><label>右侧（ml）</label><input class="field" id="pr" value="60">
+  <label>时长（分钟）</label><input class="field" value="15">
+  <button class="primary" onclick="closeModal();toast('吸奶已保存（合计 120 ml，单列）')">保存吸奶</button><button class="ghost" onclick="closeModal()">取消</button>`;
+ if(m==='retry')body=`<h2>保存失败</h2><div class="warn">输入已保留，没有重复保存。请检查网络后重试。</div>
+  <button class="primary" onclick="retrySave()">重试保存</button><button class="ghost" onclick="closeModal()">稍后再说</button>`;
+ return `<div class="modal"><div class="sheet">${body}</div></div>`}
+let pendingRetry=null;
+function toast(t){state.toast=t;render();setTimeout(()=>{state.toast='';render()},2200)}
+function setScen(k){state=fresh(k);if(k==='new')state.modal='guide';render()}
+function openModal(m){state.modal=m;render()}function closeModal(){state.modal=null;render()}
+function pickMode(k){state.init.feedingMode=k;render()}
+async function finishGuide(){try{await mockApi.saveInit({status:'done',feedingMode:state.init.feedingMode||'mixed'});state.modal=null;toast('初始化完成')}catch(e){pendingRetry=finishGuide;state.modal='retry';render()}}
+async function skipGuide(){await mockApi.saveInit({status:'skipped'});state.init.feedingMode='mixed';state.modal=null;toast('已跳过，可在「我的」档案补填，不会重复弹窗')}
+function setMode(k){state.init.feedingMode=k;toast('已切换喂养方式，旧记录不变')}
+function confirmAddFormula(){state.init.feedingMode='mixed';state.modal='formula';render()}
+async function quickFormula(ml){try{await mockApi.saveFeeding({t:'现在',title:'奶粉 '+ml+' ml',note:'快捷记录 · 一键保存'});state.lastFormulaMl=ml;state.lastMethod='formula';toast('已保存奶粉 '+ml+' ml')}catch(e){pendingRetry=()=>quickFormula(ml);state.modal='retry';render()}}
+async function bottle(kind){const ml=state.lastBottleBreastMl;try{await mockApi.saveFeeding({t:'现在',title:'母乳瓶喂 '+ml+' ml',note:'瓶喂奶量单独记忆'});state.lastMethod='bottle';toast('已保存母乳瓶喂 '+ml+' ml')}catch(e){pendingRetry=()=>bottle(kind);state.modal='retry';render()}}
+function saveFormulaInput(){const ml=+document.getElementById('ml').value||state.lastFormulaMl;state.modal=null;quickFormula(ml)}
+function saveBackfill(){const l=document.getElementById('bl').value,r=document.getElementById('br').value;state.records.unshift({t:'补录',title:`亲喂 左 ${l} 分 · 右 ${r} 分`,note:'手动补录'});state.modal=null;toast('补录已保存')}
+function saveSupplement(){const ml=document.getElementById('sup').value;if(state.records[0])state.records[0].note='同次补奶粉 '+ml+' ml · 计 1 次';state.modal=null;toast('同次补奶已保存，仍计 1 次')}
+function retrySave(){state.modal=null;if(pendingRetry){const f=pendingRetry;pendingRetry=null;f()}}
+function startTimer(side){state.timer={side,leftSec:0,rightSec:0,running:true,startedAt:Date.now()};state.lastMethod='breast-direct';render()}
+function bank(){const t=state.timer;if(t&&t.running){const s=Math.floor((Date.now()-t.startedAt)/1000);if(t.side==='左')t.leftSec+=s;else t.rightSec+=s;t.startedAt=Date.now()}}
+function pauseTimer(){bank();state.timer.running=false;render()}
+function resumeTimer(){state.timer.running=true;state.timer.startedAt=Date.now();render()}
+function switchSide(){bank();state.timer.side=state.timer.side==='左'?'右':'左';render()}
+async function endTimer(){bank();const t=state.timer;state.lastEndSide=t.side;state.timer=null;
+ try{await mockApi.saveFeeding({t:'现在',title:`亲喂 左 ${Math.round(t.leftSec/60)} 分 · 右 ${Math.round(t.rightSec/60)} 分`,note:'上次结束侧：'+state.lastEndSide});state.modal='supplement';render()}
+ catch(e){pendingRetry=endTimer;state.modal='retry';render()}}
+setInterval(()=>{if(state&&state.timer&&state.timer.running)render()},1000);
+state=fresh('new');state.modal='guide';render();
+</script></body></html>
