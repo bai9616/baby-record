@@ -28,7 +28,7 @@
       <view wx:for="{{sharedView.handover}}" wx:key="*this">{{item}}</view>
     </view>
     <view wx:if="{{extras||panel}}" class="card">截至所选日 · 汇总
-      <view>近七天 {{sharedView.week.milk}} mL · 尿布 {{sharedView.week.diapers}} 次 · 睡眠 {{sharedView.week.sleep}} 分钟</view>
-      <view>本月 {{sharedView.month.milk}} mL · 尿布 {{sharedView.month.diapers}} 次 · 睡眠 {{sharedView.month.sleep}} 分钟</view>
+      <view>近七天 {{sharedView.week.breast && !sharedView.week.milk ? '亲喂 ' + sharedView.week.breast + ' 分钟' : sharedView.week.milk + ' mL'}} · 尿布 {{sharedView.week.diapers}} 次 · 睡眠 {{sharedView.week.sleep}} 分钟</view>
+      <view>本月 {{sharedView.month.breast && !sharedView.month.milk ? '亲喂 ' + sharedView.month.breast + ' 分钟' : sharedView.month.milk + ' mL'}} · 尿布 {{sharedView.month.diapers}} 次 · 睡眠 {{sharedView.month.sleep}} 分钟</view>
     </view>
 </view>

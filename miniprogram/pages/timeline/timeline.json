@@ -1,1 +1,5 @@
-{}
+{
+  "usingComponents": {
+    "tj-feeding": "/components/feeding/index"
+  }
+}

@@ -39,7 +39,7 @@
       <text class="link" bindtap="openDetail" data-type="feed">查看详情 ›</text>
     </view>
     <view class="today metrics">
-      <view bindtap="openDetail" data-type="feed"><view class="today-lbl">喂奶</view><view class="today-num">{{summary.feedMl}}<text class="unit"> ml</text></view></view>
+      <view bindtap="openDetail" data-type="feed"><view class="today-lbl">喂奶</view><view class="today-num" wx:if="{{summary.knownMl === null && summary.breastMin}}">{{summary.breastMin}}<text class="unit"> 分钟亲喂</text></view><view class="today-num" wx:else>{{summary.feedMl}}<text class="unit"> ml</text></view></view>
       <view bindtap="openDetail" data-type="diaper"><view class="today-lbl">尿布</view><view class="today-num">{{summary.diaperTotal}}<text class="unit"> 次</text></view></view>
       <view bindtap="openDetail" data-type="sleep"><view class="today-lbl">睡眠</view><view class="duration">{{isToday ? sleepToday : daySleep}}</view></view>
     </view>
@@ -112,6 +112,7 @@
   </view>
   </view>
   <view class="jarFoot"><view wx:if="{{!sharedMode||house.write}}" bindtap="openBatch">手动批量补录喂奶</view><view bindtap="toggleExtras">{{extras || panel ? '收起' : '更多'}} {{extras || panel ? '⌃' : '⌄'}}</view></view>
+  <tj-feeding variant="full" feeding="{{feeding}}" error="{{feedingError}}" saved="{{feedingSaved}}" edit="{{feedingEdit}}" readonly="{{sharedMode && !(house && house.write)}}" bind:feeding="onFeeding"></tj-feeding>
   <block wx:if="{{extras || panel}}">
     <view class="row jarLinks"><text wx:if="{{!sharedMode||house.write}}" class="link" bindtap="openLate" data-tab="sleep">补录睡眠</text><text class="link" bindtap="openFeedback">反馈</text><text class="link" bindtap="goSettings">设置</text></view>
   <view wx:if="{{sharedMode&&house.write}}" class="link" bindtap="sharedExpand">同步管理</view>
@@ -166,7 +167,7 @@
       </view>
       <view class="week-range">{{week.rows[0].day}} 至 {{selectedDay}}</view>
       <block wx:if="{{trendTab === 'milk'}}">
-        <view class="week-total">共 {{week.total.ml}} ml · 喂奶 {{week.total.feeds}} 次</view>
+        <view class="week-total">{{week.total.ml || !week.total.minutes ? week.total.ml + " ml" : "亲喂 " + week.total.minutes + " 分钟"}} · 喂奶 {{week.total.feeds}} 次</view>
         <view class="hint" wx:if="{{week.total.minutes}}">母乳 {{week.total.minutes}} 分钟，计入次数，不折算奶量</view>
       </block>
       <block wx:elif="{{trendTab === 'diaper'}}">
@@ -181,7 +182,7 @@
         <text>{{item.label}}</text>
         <view class="week-track"><view class="week-fill fill-{{trendTab}}" style="width:{{trendTab === 'milk' ? item.milkPct : trendTab === 'diaper' ? item.diaperPct : sleepTrend[index].pct}}%;"></view></view>
         <view class="week-value" wx:if="{{trendTab === 'milk'}}">
-          <text>{{item.feeds ? item.ml + ' ml · ' + item.feeds + ' 次' : '未记录'}}</text>
+          <text>{{item.feeds ? (item.ml || !item.minutes ? item.ml + ' ml' : '亲喂 ' + item.minutes + ' 分钟') + ' · ' + item.feeds + ' 次' : '未记录'}}</text>
           <view class="hint" wx:if="{{item.minutes}}">母乳 {{item.minutes}} 分钟</view>
         </view>
         <view class="week-value" wx:elif="{{trendTab === 'diaper'}}">
@@ -244,7 +245,7 @@
       </view>
       <view class="err" wx:if="{{detail.error}}">{{detail.error}}</view>
       <block wx:if="{{detail.stats}}">
-        <view class="week-total" wx:if="{{detail.type === 'feed'}}">共 {{detail.stats.ml}} ml · {{detail.stats.count}} 次<text wx:if="{{detail.stats.breastMin}}"> · 母乳 {{detail.stats.breastMin}} 分钟</text></view>
+        <view class="week-total" wx:if="{{detail.type === 'feed'}}">{{detail.stats.ml || !detail.stats.breastMin ? detail.stats.ml + " ml · " : ""}}{{detail.stats.count}} 次<text wx:if="{{detail.stats.breastMin}}"> · 母乳 {{detail.stats.breastMin}} 分钟</text></view>
         <view class="hint" wx:if="{{detail.type === 'feed' && detail.stats.missingMl}}">有 {{detail.stats.missingMl}} 次奶量未记录，未按 0 计入总量</view>
         <view class="week-total" wx:if="{{detail.type === 'diaper'}}">共 {{detail.stats.count}} 次 · 尿湿 {{detail.stats.urine}} · 便便 {{detail.stats.stool}} · 混合 {{detail.stats.mixed}}</view>
         <view class="week-total" wx:if="{{detail.type === 'sleep'}}">共 {{detail.stats.count}} 段 · 本段合计 {{detail.stats.sleepMin}} 分钟</view>

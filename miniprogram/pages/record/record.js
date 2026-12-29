@@ -42,6 +42,13 @@ Page({
     }
     return this.dateInStation("date", d.date, db);
   },
+  onFeeding: require('../../utils/feedingPage').handle,
+  onShow(){
+    if(this.data.type==='feed'&&!this.data.editId){
+      const db=S.load()
+      this.setData({feeding:db.stage==='born'?require('../../utils/feeding').view(db,'local'):null})
+    }
+  },
   onLoad(q) {
     this.unloaded = false;
     this.sleepSaving = false;

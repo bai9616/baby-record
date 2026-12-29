@@ -1,0 +1,94 @@
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const path=require('node:path')
+const root=path.resolve(__dirname,'../miniprogram')
+let component,page
+const store=new Map()
+let fail=false,now=Date.parse('2026-12-19T12:00:00+08:00')
+Date.now=()=>now
+global.wx={env:{USER_DATA_PATH:'/test'},getFileSystemManager:()=>({}),
+  getStorageSync:k=>structuredClone(store.get(k)),setStorageSync:(k,v)=>{
+    if(fail)throw Error('空间不足')
+    store.set(k,structuredClone(v))
+  }}
+global.Component=x=>component=x
+global.Page=x=>page=x
+require(root+'/components/feeding/index')
+const S=require(root+'/utils/store'),F=require(root+'/utils/feeding')
+for(const name of ['home','record','settings','timeline']){
+  const base=root+'/pages/'+name+'/'+name
+  assert.equal(require(base+'.json').usingComponents['tj-feeding'],'/components/feeding/index')
+  assert.match(fs.readFileSync(base+'.wxml','utf8'),/tj-feeding .*bind:feeding="onFeeding"/)
+  require(base+'.js')
+  assert.equal(typeof page.onFeeding,'function')
+}
+const initial=S.load()
+initial.stage='born'
+initial.lastFeedMl=150
+S.save(initial)
+let ui
+const p={data:{},onFeeding:page.onFeeding,showRecords(){
+  this.setData({feeding:F.view(S.load(),'local')})
+},setData(values){
+  Object.assign(this.data,values)
+  if('feeding' in values){
+    ui.properties.feeding=values.feeding
+    for(const key of ['mode','timer'])component.observers['feeding.'+key].call(ui,values.feeding[key])
+  }
+  if('feedingSaved' in values)component.observers.saved.call(ui,values.feedingSaved)
+}}
+function mount(){
+  ui={...component.methods,data:structuredClone(component.data),properties:{variant:'entry'},
+    setData(x){Object.assign(this.data,x)},triggerEvent(name,detail){
+      assert.equal(name,'feeding')
+      p.onFeeding({detail})
+    }}
+  p.showRecords()
+}
+const event=dataset=>({currentTarget:{dataset}})
+mount()
+assert.equal(p.data.feeding.status,'done')
+ui.askAdd(event({target:'breast'}))
+ui.cancelAdd()
+assert.equal(p.data.feeding.mode,'formula')
+ui.askAdd(event({target:'breast'}))
+ui.confirmAdd()
+assert.equal(ui.data.panel,'direct')
+assert.equal(ui.data.ml,'')
+ui.startSide(event({side:'L'}))
+now+=480000
+ui.pauseTimer()
+now+=120000
+mount()
+ui.resumeTimer()
+ui.switchSide()
+now+=360000
+ui.finishTimer()
+mount()
+assert.equal(ui.data.useTimer,true)
+assert.equal(ui.data.ml,'')
+ui.setData({ml:'60'})
+fail=true
+ui.saveForm()
+assert.equal(ui.data.ml,'60')
+assert(p.data.feedingError)
+assert.equal(S.load().records.length,0)
+fail=false
+ui.saveForm()
+assert.equal(ui.data.panel,'')
+now+=60000
+ui.openEntry(event({method:'bottle'}))
+ui.setData({supplementMl:'90'})
+ui.saveForm()
+assert.deepEqual(F.summary(S.load().records),{count:2,leftMs:480000,rightMs:360000,minutes:14,ml:150})
+ui.openEntry(event({method:'direct'}))
+assert.equal(ui.data.ml+ui.data.supplementMl,'')
+ui.setData({leftMin:'5'})
+ui.saveForm()
+assert.equal(F.summary(S.load().records).ml,150)
+assert.equal(p.data.undo.id,S.load().records[2].id)
+ui.openEntry(event({method:'bottle'}))
+assert.equal(ui.data.supplementMl,'90')
+ui.openEntry(event({method:'formula'}))
+assert.equal(ui.data.ml,'60')
+console.log('R-052 component -> page -> storage OK')

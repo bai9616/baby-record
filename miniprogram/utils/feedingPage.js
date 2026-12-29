@@ -35,9 +35,12 @@ function handle({detail:e}) {
       const db=S.load()
       if(e.edit && (!this.feedingBase||JSON.stringify(db.records.find(r=>r.id===e.id))!==this.feedingBase))
         throw Error('记录已变化，请重新核对')
-      apply(db,'local',e)
+      const saved=apply(db,'local',e)
       S.save(db)
-      if(this.showRecords)this.showRecords()
+      if(this.showRecords){
+        this.showRecords()
+        if(saved&&!e.edit)this.setData({undo:{kind:'record',id:saved.id,fingerprint:S.stableStringify(saved),label:S.recordTitle(saved)}})
+      }
       else this.onShow()
     }
     if(e.action==='save')this.setData({feedingEdit:null})

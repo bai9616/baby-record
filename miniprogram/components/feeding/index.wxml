@@ -1,0 +1,128 @@
+<!-- tj-feeding R-052：feeding 属性 + bind:feeding="onFeeding"，只发事件不写数据 -->
+<block wx:if="{{feeding}}">
+  <view wx:if="{{error && !readonly}}" class="tj-error">{{error}}</view>
+  <!-- 只读 -->
+  <view wx:if="{{readonly}}" class="tj-card">
+    <view class="tj-title">喂养方式</view>
+    <view class="tj-hint">{{feeding.mode === 'breast' ? '母乳亲喂' : feeding.mode === 'mixed' ? '混合喂养' : feeding.mode === 'formula' ? '奶粉喂养' : '未设置'}} · 只读，不能修改</view>
+    <view wx:if="{{feeding.timer}}" class="tj-hint">亲喂进行中 · {{feeding.timer.side === 'L' ? '左侧' : '右侧'}} · {{clock}}</view>
+  </view>
+
+  <!-- 引导：未配置且非纯奶粉老用户（status 由数据层判定，已有奶粉用户为 done 不弹） -->
+  <view wx:elif="{{(feeding.status === 'unset' && !feeding.timer) || panel === 'guide'}}" class="tj-card">
+    <view class="tj-title">宝宝现在怎么喂？</view>
+    <view class="tj-hint">选一次就好，之后在档案里随时能改。已有记录不会受影响。</view>
+    <view class="tj-seg">
+      <view class="tj-seg-btn {{feeding.mode === 'breast' ? 'on' : ''}}" bindtap="chooseMode" data-mode="breast">母乳</view>
+      <view class="tj-seg-btn {{feeding.mode === 'formula' ? 'on' : ''}}" bindtap="chooseMode" data-mode="formula">奶粉</view>
+      <view class="tj-seg-btn {{feeding.mode === 'mixed' ? 'on' : ''}}" bindtap="chooseMode" data-mode="mixed">混合</view>
+    </view>
+    <view class="tj-link" bindtap="skipGuide">先跳过，之后在档案补填</view>
+  </view>
+
+  <!-- 档案/设置：切换方式、添加另一方式 -->
+  <view wx:elif="{{variant === 'settings'}}" class="tj-card">
+    <view class="tj-title">喂养方式</view>
+    <view class="tj-hint">当前：{{feeding.mode === 'breast' ? '母乳' : feeding.mode === 'mixed' ? '混合' : feeding.mode === 'formula' ? '奶粉' : '未设置'}}。切换不改已有记录。</view>
+    <view class="tj-seg">
+      <view class="tj-seg-btn {{feeding.mode === 'breast' ? 'on' : ''}}" bindtap="chooseMode" data-mode="breast">母乳</view>
+      <view class="tj-seg-btn {{feeding.mode === 'formula' ? 'on' : ''}}" bindtap="chooseMode" data-mode="formula">奶粉</view>
+      <view class="tj-seg-btn {{feeding.mode === 'mixed' ? 'on' : ''}}" bindtap="chooseMode" data-mode="mixed">混合</view>
+    </view>
+    <view wx:if="{{feeding.mode === 'breast'}}" class="tj-add" bindtap="askAdd" data-target="formula">＋ 添加奶粉喂养</view>
+    <view wx:if="{{feeding.mode === 'formula'}}" class="tj-add" bindtap="askAdd" data-target="breast">＋ 添加母乳喂养</view>
+  </view>
+
+  <!-- 记录页/首页入口与计时 -->
+  <block wx:else>
+    <view wx:if="{{feeding.timer}}" class="tj-card">
+      <view class="tj-row"><text class="tj-title">亲喂进行中</text><text class="tj-hint">{{feeding.timer.phase === 'paused' ? '已暂停' : feeding.timer.side === 'L' ? '左侧' : '右侧'}}</text></view>
+      <view class="tj-clock">{{clock}}</view>
+      <view class="tj-hint">左 {{leftText}} · 右 {{rightText}}{{feeding.lastSide ? ' · 上次结束侧 ' + (feeding.lastSide === 'L' ? '左' : '右') : ''}}</view>
+      <view class="tj-actions">
+        <view wx:if="{{feeding.timer.phase === 'running'}}" class="tj-btn" bindtap="pauseTimer">暂停</view>
+        <view wx:if="{{feeding.timer.phase === 'paused'}}" class="tj-btn" bindtap="resumeTimer">继续</view>
+        <view wx:if="{{feeding.timer.phase !== 'finished'}}" class="tj-btn" bindtap="switchSide">换到{{feeding.timer.side === 'L' ? '右' : '左'}}侧</view>
+        <view wx:if="{{feeding.timer.phase !== 'finished'}}" class="tj-btn primary" bindtap="finishTimer">结束</view>
+        <view wx:if="{{feeding.timer.phase === 'finished' && !useTimer}}" class="tj-btn primary" bindtap="resumeSave">继续保存</view>
+      </view>
+    </view>
+
+    <view wx:elif="{{feeding.mode === 'breast' || feeding.mode === 'mixed'}}" class="tj-card">
+      <view class="tj-row"><text class="tj-title">{{feeding.mode === 'mixed' ? '混合喂养' : '母乳喂养'}}</text><text wx:if="{{feeding.lastSide}}" class="tj-hint">上次结束侧 {{feeding.lastSide === 'L' ? '左' : '右'}}</text></view>
+      <view class="tj-actions">
+        <view class="tj-btn primary" bindtap="openLast">记一次{{feeding.lastMethod === 'bottle' ? '母乳瓶喂' : feeding.mode === 'mixed' && feeding.lastMethod === 'formula' ? '奶粉' : '亲喂'}}</view>
+        <view class="tj-btn" bindtap="openEntry" data-method="direct">亲喂</view>
+        <view class="tj-btn" bindtap="openEntry" data-method="bottle">母乳瓶喂</view>
+        <view wx:if="{{feeding.mode === 'mixed'}}" class="tj-btn" bindtap="openEntry" data-method="formula">奶粉</view>
+      </view>
+      <view wx:if="{{feeding.mode === 'breast'}}" class="tj-add" bindtap="askAdd" data-target="formula">＋ 添加奶粉喂养</view>
+    </view>
+    <!-- 纯奶粉：不渲染新入口，原快捷喂奶卡原样保留（1.0.4 习惯） -->
+    <view wx:if="{{feeding.mode === 'formula' && variant === 'entry'}}" class="tj-add" bindtap="askAdd" data-target="breast">＋ 添加母乳喂养</view>
+  </block>
+
+  <!-- 添加确认：确认才转混合，取消不变 -->
+  <view wx:if="{{!readonly && panel === 'confirmAdd'}}" class="tj-card">
+    <view class="tj-title">添加{{confirmTarget === 'formula' ? '奶粉' : '母乳'}}喂养？</view>
+    <view class="tj-hint">确认后切到混合喂养并打开填写，旧记录不变。取消则保持现在的方式。</view>
+    <view class="tj-actions">
+      <view class="tj-btn" bindtap="cancelAdd">取消</view>
+      <view class="tj-btn primary" bindtap="confirmAdd">确认添加</view>
+    </view>
+  </view>
+
+  <!-- 填写表单：亲喂（计时结束/手动补录）/瓶喂/奶粉/编辑 -->
+  <view wx:if="{{!readonly && (panel === 'direct' || panel === 'bottle' || panel === 'formula' || panel === 'edit')}}" class="tj-card">
+    <view class="tj-title">{{panel === 'edit' ? '编辑这次喂养' : panel === 'direct' ? (useTimer ? '亲喂结束 · 保存' : '记亲喂') : panel === 'bottle' ? '记母乳瓶喂' : '记奶粉'}}</view>
+
+    <block wx:if="{{panel === 'direct' && !useTimer}}">
+      <view class="tj-actions">
+        <view class="tj-btn" bindtap="startSide" data-side="L">开始左侧</view>
+        <view class="tj-btn" bindtap="startSide" data-side="R">开始右侧</view>
+      </view>
+      <view class="tj-hint">或手动补录时长（分钟）</view>
+      <view class="tj-fields">
+        <input class="tj-field" type="number" placeholder="左 分钟" value="{{leftMin}}" data-k="leftMin" bindinput="onInput" />
+        <input class="tj-field" type="number" placeholder="右 分钟" value="{{rightMin}}" data-k="rightMin" bindinput="onInput" />
+      </view>
+    </block>
+    <block wx:if="{{panel === 'edit'}}">
+      <view class="tj-hint">亲喂时长（分钟）</view>
+      <view class="tj-fields">
+        <input class="tj-field" type="number" placeholder="左 分钟" value="{{leftMin}}" data-k="leftMin" bindinput="onInput" />
+        <input class="tj-field" type="number" placeholder="右 分钟" value="{{rightMin}}" data-k="rightMin" bindinput="onInput" />
+      </view>
+      <view class="tj-hint">母乳瓶喂（ml）</view>
+      <input class="tj-field" type="number" placeholder="母乳瓶喂 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
+      <view class="tj-hint">奶粉（ml）</view>
+    </block>
+
+    <block wx:if="{{panel === 'bottle'}}">
+      <input class="tj-field" type="number" placeholder="喝了多少 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
+      <view wx:if="{{feeding.amounts.bottle}}" class="tj-hint">上次 {{feeding.amounts.bottle}} ml，已带入</view>
+    </block>
+
+    <block wx:if="{{panel === 'formula' || panel === 'edit'}}">
+      <view class="tj-seg">
+        <view wx:for="{{[60,90,120,150]}}" wx:key="*this" class="tj-seg-btn {{ml == item ? 'on' : ''}}" bindtap="pickMl" data-ml="{{item}}">{{item}}</view>
+      </view>
+      <input class="tj-field" type="number" placeholder="奶粉 ml" value="{{ml}}" data-k="ml" bindinput="onInput" />
+      <view wx:if="{{feeding.amounts.formula && panel !== 'edit'}}" class="tj-hint">上次成功 {{feeding.amounts.formula}} ml，已带入</view>
+    </block>
+
+    <block wx:if="{{panel === 'direct'}}">
+      <view class="tj-hint">同次补奶（可选，填了算同一次喂养）</view>
+      <view class="tj-fields">
+        <input class="tj-field" type="number" placeholder="补奶粉 ml" value="{{ml}}" data-k="ml" bindinput="onInput" />
+        <input class="tj-field" type="number" placeholder="补母乳瓶喂 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
+      </view>
+    </block>
+
+
+    <view class="tj-actions">
+      <view class="tj-btn" bindtap="cancelPanel">取消</view>
+      <view class="tj-btn primary" bindtap="saveForm">保存</view>
+    </view>
+  </view>
+</block>
