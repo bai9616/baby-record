@@ -36,7 +36,7 @@
   <!-- 记录页/首页入口与计时 -->
   <block wx:else>
     <view wx:if="{{feeding.timer}}" class="tj-card">
-      <view class="tj-row"><text class="tj-title">亲喂进行中</text><text class="tj-hint">{{feeding.timer.phase === 'paused' ? '已暂停' : feeding.timer.side === 'L' ? '左侧' : '右侧'}}</text></view>
+      <view class="tj-row"><text class="tj-title">{{feeding.timer.phase === 'finished' ? '亲喂待保存' : '亲喂进行中'}}</text><text class="tj-hint">{{feeding.timer.phase === 'paused' ? '已暂停' : feeding.timer.side === 'L' ? '左侧' : '右侧'}}</text></view>
       <view class="tj-clock">{{clock}}</view>
       <view class="tj-hint">左 {{leftText}} · 右 {{rightText}}{{feeding.lastSide ? ' · 上次结束侧 ' + (feeding.lastSide === 'L' ? '左' : '右') : ''}}</view>
       <view class="tj-actions">
@@ -45,6 +45,7 @@
         <view wx:if="{{feeding.timer.phase !== 'finished'}}" class="tj-btn" bindtap="switchSide">换到{{feeding.timer.side === 'L' ? '右' : '左'}}侧</view>
         <view wx:if="{{feeding.timer.phase !== 'finished'}}" class="tj-btn primary" bindtap="finishTimer">结束</view>
         <view wx:if="{{feeding.timer.phase === 'finished' && !useTimer}}" class="tj-btn primary" bindtap="resumeSave">继续保存</view>
+        <view wx:if="{{feeding.timer.phase === 'finished'}}" class="tj-btn" bindtap="discardTimer">放弃计时</view>
       </view>
     </view>
 
@@ -76,6 +77,13 @@
   <view wx:if="{{!readonly && (panel === 'direct' || panel === 'bottle' || panel === 'formula' || panel === 'edit')}}" class="tj-card">
     <view class="tj-title">{{panel === 'edit' ? '编辑这次喂养' : panel === 'direct' ? (useTimer ? '亲喂结束 · 保存' : '记亲喂') : panel === 'bottle' ? '记母乳瓶喂' : '记奶粉'}}</view>
 
+    <block wx:if="{{panel === 'direct' && useTimer && correctTime}}">
+      <view class="tj-hint">计时超出保存范围，请按实际情况填写左右时长，合计 1 至 720 分钟。</view>
+      <view class="tj-fields">
+        <input class="tj-field" type="number" placeholder="左 分钟" value="{{leftMin}}" data-k="leftMin" bindinput="onInput"/>
+        <input class="tj-field" type="number" placeholder="右 分钟" value="{{rightMin}}" data-k="rightMin" bindinput="onInput"/>
+      </view>
+    </block>
     <block wx:if="{{panel === 'direct' && !useTimer}}">
       <view class="tj-actions">
         <view class="tj-btn" bindtap="startSide" data-side="L">开始左侧</view>

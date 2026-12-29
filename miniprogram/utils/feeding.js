@@ -91,11 +91,19 @@ function record(id,ts,items) {
   const {ml,minutes}=summary([{type:'feed',items}])
   return {id,type:'feed',ts,kind,items,ml,minutes}
 }
+function discardTimer(db,id,start) {
+  const s=state(db,id,'born')
+  check(s.timer && s.timer.start===start && s.timer.phase==='finished')
+  delete s.timer
+}
 function commit(db,id,event) {
   const s=state(db,id,'born',true)
   const t=event.useTimer?s.timer:null
   if(event.useTimer) check(t && t.phase==='finished')
-  const items=t?[{method:'direct',...t},...(event.items||[])]:event.items
+  if(t && event.ts!==undefined)check(event.ts===t.start)
+  const direct=event.correction || t
+  if(event.correction)check(t && (t.leftMs+t.rightMs===0 || t.leftMs+t.rightMs>43200000))
+  const items=t?[{method:'direct',leftMs:direct.leftMs,rightMs:direct.rightMs},...(event.items||[])]:event.items
   const r=record(event.id,t?t.start:event.ts,items)
   check(r.ts<=Date.now())
   const index=db.records.findIndex(x=>x.id===r.id)
@@ -135,4 +143,4 @@ function validate(db) {
   }
   for(const r of db.records||[])if(r.type==='feed' && r.items!==undefined)clean(r.items)
 }
-module.exports={validate,view,configure,tick,summary,record,commit,clean}
+module.exports={discardTimer,validate,view,configure,tick,summary,record,commit,clean}

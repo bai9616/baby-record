@@ -3,6 +3,7 @@ const S=require('./store')
 
 // A component keeps the same id through retries. A new form gets a new id.
 function apply(db,id,e) {
+  if(e.action==='discardTimer')return F.discardTimer(db,id,e.start)
   if(e.action==='configure'||e.action==='skip') {
     if(e.action==='configure' && !e.mode)throw Error('请选择喂养方式')
     F.configure(db,id,'born',e.action==='skip'?null:e.mode)

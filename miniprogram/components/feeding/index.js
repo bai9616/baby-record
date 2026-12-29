@@ -48,6 +48,7 @@ Component({
       }
     },
     'feeding.timer': function (timer) {
+      if(!timer && this.data.useTimer)this.setData({panel:'',useTimer:false,correctTime:false,formId:''});
       this.refreshClock();
       if(timer?.phase==='finished' && this.data.panel==='' && this.properties.variant!=='settings' && !this.properties.readonly && this._dismissed!==timer.start)this.resumeSave();
       if(timer && timer.phase !== 'finished' && this.data.panel === 'direct') this.setData({panel:''});
@@ -122,9 +123,20 @@ Component({
     finishTimer() {
       this.emit({ action: 'finish' });
     },
+    discardTimer(){
+      const timer=this.properties.feeding?.timer
+      if(!timer || timer.phase!=='finished' || this.properties.readonly)return
+      wx.showModal({title:'放弃本次计时？',content:'本次计时和未保存的补奶将丢弃，已保存的记录不变。',confirmText:'放弃计时',
+        success:res=>{
+          if(res.confirm && this.properties.feeding?.timer?.start===timer.start && !this.properties.readonly)
+            this.emit({action:'discardTimer',start:timer.start})
+        }})
+    },
     resumeSave() {
       const f = this.properties.feeding || {};
-      this.setData({ panel: 'direct', useTimer: true,
+      if(f.timer?.phase!=='finished')return
+      const total=f.timer.leftMs+f.timer.rightMs
+      this.setData({ panel: 'direct', useTimer: true, correctTime:!total||total>43200000,leftMin:'',rightMin:'',
         formId: 'feed-' + Date.now() + '-' + Math.floor(Math.random() * 1e6),
         formTs: (f.timer && f.timer.start) || Date.now(),
         supplementMl: '', ml: '' });
@@ -179,7 +191,14 @@ Component({
         if (!num(d.ml)) return;
         items.push({ method: 'formula', ml: num(d.ml) });
       } else return;
-      this.emit({ action: 'save', id: d.formId, ts: d.formTs, items, useTimer: !!d.useTimer });
+      const detail={ action: 'save', id: d.formId, ts: d.formTs, items, useTimer: !!d.useTimer }
+      if(d.useTimer && d.correctTime){
+        const left=Number(d.leftMin),right=Number(d.rightMin)
+        if(![left,right].every(n=>Number.isInteger(n)&&n>=0)||left+right<1||left+right>720)
+          return wx.showToast({title:'请核对左右分钟数',icon:'none'})
+        detail.correction={leftMs:left*60000,rightMs:right*60000}
+      }
+      this.emit(detail);
     }
   }
 });
