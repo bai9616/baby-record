@@ -54,9 +54,9 @@ function daySummary(records, day, now) {
   const lastFeed = allFeeds[0] || null, prevFeed = allFeeds[1] || null;
   return {
     day, feedCount: feeds.length,
-    feedMl: feeds.reduce((s, r) => s + (r.kind === "奶粉" && !r.mlMissing ? +r.ml || 0 : 0), 0),
+    feedMl: require('./feeding').summary(feeds).ml || 0,
     missingMl: feeds.filter(r => r.kind === "奶粉" && (r.mlMissing || !(+r.ml > 0))).length,
-    breastMin: feeds.reduce((s, r) => s + (r.kind === "母乳" ? +r.minutes || 0 : 0), 0),
+    breastMin: require('./feeding').summary(feeds).minutes,
     diaperCounts: counts, diaperTotal: diapers.length,
     sleepMin: sleepMinutes(records, day),
     lastFeed, lastFeedAgoMin: lastFeed ? Math.max(0, Math.round(((now || Date.now()) - lastFeed.ts) / 6e4)) : null,
@@ -126,7 +126,7 @@ function report(records, startDay, endDay) {
   const growth = growthSeries(list);
   const first = growth[0], last = growth[growth.length - 1];
   return { startDay, endDay, hasFeed: feeds.length > 0, feedCount: feeds.length,
-    feedMl: feeds.reduce((s, r) => s + (r.kind === "奶粉" && !r.mlMissing ? +r.ml || 0 : 0), 0),
+    feedMl: require('./feeding').summary(feeds).ml || 0,
     missingMl: feeds.filter(r => r.kind === "奶粉" && (r.mlMissing || !(+r.ml > 0))).length,
     hasDiaper: diapers.length > 0, diaperTotal: diapers.length,
     hasSleep: (records || []).some(r => r.type === "sleep" && sleepOverlapMin(r, from, to) > 0),

@@ -9,6 +9,20 @@ function clean(row,from,now){
   check(Number.isSafeInteger(ts)&&ts>=from&&ts<=now,'记录时间超出共享范围')
   if(row.familyNote!==undefined)check(typeof row.familyNote==='string'&&row.familyNote.length<=500,'备注最多500字')
   const note=row.familyNote?{familyNote:row.familyNote}:{}
+  if(type==='feeding'){
+    check(Array.isArray(row.items)&&row.items.length>0&&row.items.length<=20)
+    const items=row.items.map(i=>{
+      check(i && typeof i==='object')
+      const {method,leftMs,rightMs,ml}=i
+      if(method==='direct'){
+        check([leftMs,rightMs].every(x=>Number.isSafeInteger(x)&&x>=0)&&leftMs+rightMs>0&&leftMs+rightMs<=43200000)
+        return {method,leftMs,rightMs}
+      }
+      check(['formula','bottle'].includes(method)&&Number.isInteger(ml)&&ml>0&&ml<=2000)
+      return {method,ml}
+    })
+    return {type,ts,items}
+  }
   if(type==='food'){
     check(typeof row.value==='string'&&row.value.trim()&&row.value.length<=500,'请核对辅食内容')
   }else if(type==='milk'){
@@ -49,7 +63,7 @@ async function mutate(tx,g,m,e,now){
       if(!added)check((old.end===null)===(row.end===null),'请使用接力结束计时')
       if(row.end)r.endedBy=old?.endedBy||m.name
     }else{
-      r.review=g.rows.some(x=>x.id!==r.id&&!x.deleted&&!x.review&&x.type===r.type&&
+      r.review=row.type!=='feeding'&&g.rows.some(x=>x.id!==r.id&&!x.deleted&&!x.review&&x.type===r.type&&
         x.value===r.value&&x.ts>=m.from&&Math.abs(x.ts-r.ts)<=300000)
       if(!added)check(!r.review,'更正与已有记录相似，请核对')
     }

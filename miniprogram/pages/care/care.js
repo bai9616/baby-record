@@ -27,7 +27,7 @@ Page({
           S.fmtTime(h.summary.lastDiaper.ts) + " · " + h.summary.lastDiaper.kind : "还没记过尿布",
         sleepText: h.sleeping ? "正在睡 · " + S.fmtTime(h.sleeping.since) + " 开始 · 已睡 " + S.fmtDuration(h.sleeping.durMin)
           : "没在计时睡眠 · 今日已睡 " + S.fmtDuration(h.summary.sleepMin),
-        summaryText: "今日奶量 " + h.summary.feedMl + " ml（" + h.summary.feedCount + " 次）· 尿布 " +
+        summaryText: (h.summary.breastMin && !h.summary.feedMl ? "今日亲喂 "+h.summary.breastMin+" 分钟（" : "今日奶量 " + h.summary.feedMl + " ml（") + h.summary.feedCount + " 次）· 尿布 " +
           h.summary.diaperTotal + " 次 · 睡眠 " + S.fmtDuration(h.summary.sleepMin),
         todos: h.todos.map(t => t.title)
       },

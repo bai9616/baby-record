@@ -112,7 +112,7 @@ Page({
       if(!r){ wx.showToast({title:'记录不存在',icon:'none'}); return; }
       const dt=new Date(r.ts);
       this.captureBase(r);
-      this.setData({editId:r.id,feedKind:r.kind,minutes:r.minutes,ml:r.ml,mlMissing:!!r.mlMissing,food:r.food,note:r.note,
+      this.setData({editId:r.id,feedKind:r.kind||"奶粉",minutes:r.minutes,ml:r.ml,mlMissing:!!r.mlMissing,food:r.food,note:r.note,
         date:dt.getFullYear()+'-'+S.pad(dt.getMonth()+1)+'-'+S.pad(dt.getDate()),time:S.fmtTime(r.ts)});
     }
   },
@@ -165,6 +165,7 @@ Page({
       let err='';
       S.commitLatest(db=>{
         const old=d.editId&&db.records.find(r=>r.id===d.editId && r.type==='feed');
+        if(old?.items){err='请从喂养详情编辑本次明细';return false;}
         if(d.editId&&!old){err='记录已被删除';return false;}
         if(old&&this.baseConflict(old)){err='记录已被修改（冲突），请重新打开再编辑';return false;}
         const v=X.validateCareEntry(input,db.records,Date.now(),d.editId||undefined);

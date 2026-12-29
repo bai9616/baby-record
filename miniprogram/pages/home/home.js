@@ -1,10 +1,12 @@
 const S = require("../../utils/store.js");
 
 Page({
+  onFeeding: require('../../utils/feedingPage').handle,
   data: {},
   onShow() { this.refresh(); },
   refresh() {
     const db = S.load();
+    this.setData({feeding:db.stage==='born'?require('../../utils/feeding').view(db,'local'):null});
     const d = { stage: db.stage };
     if (db.stage === "prep") {
       const c = S.cycleInfo(db);
@@ -23,8 +25,8 @@ Page({
     } else {
       const t = new Date(); t.setHours(0, 0, 0, 0);
       const tr = db.records.filter(r => r.ts >= t.getTime());
-      const feeds = tr.filter(r => r.type === "feed");
-      const milk = feeds.reduce((s, r) => s + (+r.ml || 0), 0);
+      const feeds = tr.filter(r => r.type === "feed" && r.kind!=="辅食");
+      const milk = require('../../utils/feeding').summary(feeds).ml || 0;
       const sleepMin = tr.filter(r => r.type === "sleep").reduce((s, r) => s + (+r.minutes || 0), 0);
       d.today = {
         feeds: feeds.length, milk,

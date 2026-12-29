@@ -35,7 +35,7 @@ function info(g,m){
     baby:g.baby?.name||'',name:m.name,from:m.role==='viewer'?(m.range?.from??m.from):(g.consent?.at??m.from),...rangeFields(m.role==='viewer'?m.range:null),stopped:g.stopped,
     archive:m.legacy&&!g.stopped?g.legacy?.epoch||'':'',cutDay:m.legacy?g.legacy?.day||0:0,
     transfer:g.offer===m.id,owner:m.role==='owner',manager:manager(m),
-    careForm:1,seq:g.seq,write:!!g.baby&&m.role!=='viewer'&&!g.stopped,
+    feedingV1:1,careForm:1,seq:g.seq,write:!!g.baby&&m.role!=='viewer'&&!g.stopped,
     members:manager(m)?g.members.map(({id,name,role,proposed,range})=>({id,name,role,...rangeFields(range),...(proposed?{proposed}:{})})):[]}
 }
 async function household(tx,uid,owner,e,now){

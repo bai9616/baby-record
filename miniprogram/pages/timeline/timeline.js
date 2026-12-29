@@ -17,8 +17,9 @@ function careWeek(records, days) {
     if (r.type === "feed") {
       if (r.kind === "辅食") continue;
       row.feeds++;
-      if (r.kind === "母乳") row.minutes += Number(r.minutes) || 0;
-      else row.ml += Number(r.ml) || 0;
+      const feed = require('../../utils/feeding').summary([r]);
+      row.minutes += feed.minutes;
+      row.ml += feed.ml || 0;
     } else {
       row.diapers++;
       if (r.kind === "尿") row.urine++;
@@ -44,6 +45,7 @@ const shared=require('./shared')
 Page(shared.bind({
   ...shared.methods,
   ...Quick.methods,
+  onFeeding: require('../../utils/feedingPage').handle,
   switchTrend(e) { this.setData({ trendTab: e.currentTarget.dataset.tab }); },
   openTrend(e) {
     this.setData({ panel: "trend", trendTab: e.currentTarget.dataset.tab }, () => {
@@ -103,10 +105,12 @@ Page(shared.bind({
     this.refreshSleepTimer();
     const db = S.load(), today = S.todayStr();
     const app = typeof getApp === "function" ? getApp() : null; const selectedDay = (app && app.recordDay) || this.data.selectedDay || today;
+    this.setData({feeding:require('../../utils/feeding').view(db,'local')});
     const summary = I.daySummary(db.records, selectedDay, Date.now());
     const sleepTrend = I.sleepTrend(db.records, selectedDay, 7);
     const week = careWeek(db.records, sleepTrend);
     const selected = week.rows[6];
+    summary.knownMl = selected.ml || null;
     summary.feedMl = selected.ml;
     summary.feedCount = selected.feeds;
     summary.diaperCounts["混合"] = selected.mixed;
@@ -328,7 +332,7 @@ Page(shared.bind({
     const out = X.categoryDetail(this.careData().records, d.type, from, to);
     const rows = out.rows.map(r => ({ ...r, ...(this.data.sharedMode?shared.detailInfo(this,r.id):{}),
       dayText: S.fmtDay(r.ts), timeText: S.fmtTime(r.ts),
-      title: d.type === "feed" ? (r.kind === "母乳" ? "母乳 " + r.minutes + " 分钟"
+      title: r.items ? S.recordTitle({...r,type:"feed"}) : d.type === "feed" ? (r.kind === "母乳" ? "母乳 " + r.minutes + " 分钟"
           : r.kind === "辅食" ? "辅食 " + r.food : r.mlMissing ? "奶粉 · 奶量未记录" : "奶粉 " + r.ml + " ml")
         : d.type === "diaper" ? "尿布 · " + r.kind
         : S.fmtTime(r.startTs) + "–" + S.fmtTime(r.endTs) + " · 睡了 " + S.fmtDuration(r.durationMin) +
@@ -339,6 +343,11 @@ Page(shared.bind({
   },
   editDetail(e) { const { id } = e.currentTarget.dataset;
     if(this.data.sharedMode)return shared.changeDetail(this,id,"edit");
+    const r=S.load().records.find(x=>x.id===id)
+    if(r?.items){
+      this.feedingBase=JSON.stringify(r)
+      return this.setData({detail:null,feedingEdit:{id,ts:r.ts,items:r.items}})
+    }
     wx.navigateTo({ url: "/pages/record/record?type=" + this.data.detail.type + "&id=" + encodeURIComponent(id) }); },
   delDetail(e) { if(this.data.sharedMode)return shared.changeDetail(this,e.currentTarget.dataset.id,"undo"); this.del(e); setTimeout(() => this.refreshDetail(), 0); },
   // R-045 补录弹窗：喂奶/尿布/睡眠切换，保存与保存并继续，失败保留输入。

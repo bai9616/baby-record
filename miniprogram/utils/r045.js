@@ -14,7 +14,7 @@ function parseDateTime(date, time) {
 function validMl(v) { const n = Number(v); return isFinite(n) && n > 0 && n <= 1000 ? Math.round(n) : null; }
 function lastValidMl(records, db) {
   if (db && validMl(db.lastFeedMl)) return validMl(db.lastFeedMl);
-  const rows = (records || []).filter(r => r.type === "feed" && r.kind === "奶粉" && !r.mlMissing && validMl(r.ml))
+  const rows = (records || []).filter(r => r.type === "feed" && (!r.kind || r.kind === "奶粉") && !r.mlMissing && validMl(r.ml))
     .slice().sort((a, b) => b.ts - a.ts);
   return rows.length ? validMl(rows[0].ml) : null;
 }
@@ -138,11 +138,15 @@ function categoryDetail(records, type, from, to) {
       const intervalMin = prevFeedTs === null || r.kind === "辅食" ? null : Math.round((r.ts - prevFeedTs) / 6e4);
       if (r.kind !== "辅食") prevFeedTs = r.ts;
       if (!inRange) continue;
-      rows.push({ id: r.id, ts: r.ts, kind: r.kind, ml: r.mlMissing ? null : (+r.ml || 0),
+      rows.push({ ...(r.items?{items:r.items}:{}), id: r.id, ts: r.ts, kind: r.kind, ml: r.mlMissing ? null : (+r.ml || 0),
         mlMissing: !!r.mlMissing, minutes: +r.minutes || 0, food: r.food || "", intervalMin, note: r.note || "" });
       if (r.kind === "辅食") continue; // 辅食不计奶量与喂奶次数
       stats.count++;
-      if (r.kind === "母乳") stats.breastMin += +r.minutes || 0;
+      if (r.items) {
+        const f=require('./feeding').summary([r])
+        stats.breastMin+=f.minutes
+        stats.ml+=f.ml||0
+      } else if (r.kind === "母乳") stats.breastMin += +r.minutes || 0;
       else if (r.mlMissing || !(+r.ml > 0)) stats.missingMl++;
       else stats.ml += +r.ml;
     } else if (type === "diaper" && inRange) {

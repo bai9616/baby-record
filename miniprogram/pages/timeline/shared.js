@@ -3,7 +3,7 @@ const mode=require('../../utils/accountMode')
 const L=require('../../utils/sharedLedger')
 const quickBlank={pendingFeed:0,pendingDiaper:'',pendingFeedDay:'',pendingDiaperDay:'',customFeed:'',showCustom:false,
   editingPresets:false,milkReview:null,undo:null,summary:null,selectedDay:'',lastFeedMl:0,sleeping:false,sleepingDur:'',lastWake:'',daySleep:'',sleepToday:'',lastFeed:'',isToday:true,feedPresets:[],quickStyle:{},sharedForm:false}
-const blank={familyLoading:false,pendingCount:0,canStartSharing:false,sharedBabyName:'',sharedMode:false,house:null,sharedError:'',sharedFrom:'',sharedView:null,sharedDraft:'',sharedEdit:null,
+const blank={feedingEdit:null,feeding:null,feedingSaved:"",feedingError:"",familyLoading:false,pendingCount:0,canStartSharing:false,sharedBabyName:'',sharedMode:false,house:null,sharedError:'',sharedFrom:'',sharedView:null,sharedDraft:'',sharedEdit:null,
   sharedType:'milk',sharedPresets:[],sharedLast:0,sharedOrder:[],sharedDiaper:'',sharedFold:false,
   sharedQueue:[],sharedBusy:false,sharedDay:'',sharedTime:'',sharedPaused:0}
 const valid=(p,s)=>s&&p.ledger===s&&s.token===auth.token()
@@ -40,13 +40,14 @@ function offline(p,date){
   const rows=personal(p,[])
   if(!rows.length)return
   const today=L.day(Date.now())
+  p.setData({feeding:null})
   p.careRows=rows
   p.careById=new Map(rows.map(r=>[r.id,r]))
   const house={write:false,offline:true}
   const sharedView=L.view(rows,date||today,house)
   const groups=groupRows(rows,house)
   const d=sharedView.today
-  const last=rows.filter(x=>['milk','breast'].includes(x.type)&&x.ts<=Date.now()).sort((a,b)=>b.ts-a.ts)[0]
+  const last=rows.filter(x=>['milk','breast','feeding'].includes(x.type)&&x.ts<=Date.now()).sort((a,b)=>b.ts-a.ts)[0]
   p.setData({house,groups,sharedDay:date||today,sharedToday:today,selectedDay:date||today,isToday:!date||date===today,
     sharedView,lastFeed:last?L.dateTime(last.ts)+' · '+L.describe(last):'暂无',summary:{recordCount:sharedView.details.length,feedMl:d.milk,feedCount:d.feeds,diaperTotal:d.diapers,missingMl:d.unknown},
     sleepToday:d.sleep+'分钟',daySleep:d.sleep+'分钟'})
@@ -78,6 +79,9 @@ function render(p){
   const past=s.history?.records||[]
   const archived=require('./history')({records:past},[]).map(r=>({...r,local:false,archived:true,name:'家庭历史'}))
   const rows=remote.concat(archived,personal(p,remote,new Set(past.map(r=>r.source))))
+  require("../../utils/feeding").validate({feedingV1:q.feedingV1})
+  const feeding=require('../../utils/feeding').view({...q,records:rows.filter(r=>!r.deleted&&!r.review).map(asRecord).map(r=>({...r,babyId:s.scope}))},s.scope)
+  p.setData({feeding})
   p.careRows=rows
   p.careById=new Map(rows.map(r=>[r.id,r]))
   const mine=rows.filter(x=>x.type==='milk'&&x.value&&!x.review&&!x.deleted&&
@@ -87,14 +91,14 @@ function render(p){
   const sharedView=L.view(rows,p.data.sharedDay,s.me)
   const groups=groupRows(rows,s.me)
   const minutes=n=>Math.floor(n/60)+'小时'+n%60+'分'
-  const last=rows.filter(x=>!x.deleted&&!x.review&&['milk','breast'].includes(x.type)&&x.ts<=clock(p)).sort((a,b)=>b.ts-a.ts)[0]
+  const last=rows.filter(x=>!x.deleted&&!x.review&&['milk','breast','feeding'].includes(x.type)&&x.ts<=clock(p)).sort((a,b)=>b.ts-a.ts)[0]
   const timer=sharedView.timer
   const dur=minutes(sharedView.today.sleep)
   p.setData({familyLoading:false,selectedDay:p.data.sharedDay,isToday:p.data.sharedDay===today,
     feedPresets:presets,lastFeedMl:mine[0]?.value||0,daySleep:dur,sleepToday:dur,sleeping:!!timer,
     sleepingDur:timer?minutes(Math.max(0,Math.floor((clock(p)-timer.ts)/60000))):'',
     lastFeed:last?L.dateTime(last.ts)+' · '+L.describe(last):'暂无',
-    groups,summary:{recordCount:sharedView.details.filter(r=>!r.review).length,feedMl:sharedView.today.milk,feedCount:sharedView.today.feeds,diaperTotal:sharedView.today.diapers,missingMl:sharedView.today.unknown},
+    groups,summary:{recordCount:sharedView.details.filter(r=>!r.review).length,knownMl:sharedView.today.milk||null,breastMin:sharedView.today.breast,feedMl:sharedView.today.milk,feedCount:sharedView.today.feeds,diaperTotal:sharedView.today.diapers,missingMl:sharedView.today.unknown},
     pendingCount:(s.me.members||[]).filter(x=>x.role==='pending').length,house:s.me,sharedFrom:L.dateTime(s.me.from),sharedPaused:q.paused?L.dateTime(q.paused):'',
     sharedPresets:presets,sharedLast:mine[0]?.value||0,
     sharedQueue,sharedView})
@@ -353,6 +357,7 @@ function bind(page){
 const diaper=v=>({'尿湿':'尿','便便':'便'})[v]||v
 // Project authorized rows into the original form model. Never persist this view in the personal database.
 function asRecord(r){
+  if(r.type==='feeding')return require('../../utils/feeding').record(r.id,r.ts,r.items)
   const base={id:r.id,ts:r.ts,note:r.familyNote||''}
   if(r.type==='sleep'&&r.legacyMinutes!==undefined)return {...base,type:'sleep',minutes:r.legacyMinutes}
   if(r.type==='sleep')return {...base,type:'sleep',startTs:r.ts,endTs:r.end,minutes:Math.round((r.end-r.ts)/60000)}
@@ -408,6 +413,7 @@ function beginEdit(p,r){
   if(!detailInfo(p,r.id).canChange||r.type==='sleep'&&!r.end)return
   const rec=asRecord(r), S=require('../../utils/store')
   p.closeDetail()
+  if(r.type==='feeding')return p.setData({feedingEdit:{id:r.id,ts:r.ts,items:r.items,version:r.version}})
   p.openLate({currentTarget:{dataset:{tab:rec.type}}})
   const late={...p.data.late,editId:r.id,version:r.version,date:L.day(r.ts),time:S.fmtTime(r.ts),note:rec.note}
   if(rec.type==='feed')Object.assign(late,{feedKind:rec.kind,food:rec.food,minutes:rec.minutes||'',mlMissing:rec.mlMissing,customMl:rec.ml?String(rec.ml):''})
@@ -447,4 +453,26 @@ function saveBatch(p,rows){
   if(!enqueue(p,rows.map(r=>({kind:'add',row:{type:'milk',value:r.ml,ts:r.ts}}))))return fail('请核对权限和待传记录')
   p.setData({batch:null})
 }
-module.exports={methods,show,hide,bind,render,careData,detailInfo,changeDetail,saveCare,saveBatch}
+function feedingChange(p,fn){
+  const s=p.ledger
+  if(!valid(p,s)||!s.me?.write||Date.now()-s.verified>60000)throw Error('请重新核对家庭授权')
+  L.open(s.scope).updateFeeding(box=>{
+    require('../../utils/feeding').validate({feedingV1:box.feedingV1})
+    const row=fn(box,s.scope)
+    if(!row)return
+    if(!s.me.feedingV1)throw Error('家庭服务尚未更新，输入已保留')
+    if(row.ts<s.me.from||row.ts>clock(p))throw Error('时间超出家庭范围')
+    const payload={type:'feeding',ts:row.ts,items:row.items}
+    if(row.edit){
+      const old=s.rows.get(row.id)
+      if(!old || old.type!=='feeding'||!detailInfo(p,row.id).canChange||old.version!==row.version)
+        throw Error('记录已变化，请重新核对')
+      if(old.author!==s.me.member)throw Error('请由原记录人更正喂养明细')
+      return {kind:'edit',row:payload,target:old.id,version:old.version,previous:L.describe(old)}
+    }
+    return {kind:'add',row:payload}
+  })
+  render(p)
+  refresh(p)
+}
+module.exports={feedingChange,methods,show,hide,bind,render,careData,detailInfo,changeDetail,saveCare,saveBatch}

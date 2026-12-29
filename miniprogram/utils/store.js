@@ -30,6 +30,7 @@ function assertDbShape(d) {
   if (d.sleepingStart !== undefined && d.sleepingStart !== null &&
       !(typeof d.sleepingStart === "number" && isFinite(d.sleepingStart)))
     stop("本机睡眠状态异常");
+  require('./feeding').validate(d);
   return d;
 }
 // 部分运行环境返回共享引用，修改前隔离，避免写失败时污染原库。
@@ -144,6 +145,10 @@ const TYPES = {
   birth: { ico: "🎉", label: "分娩", color: "#e8836b" }
 };
 function recordTitle(r) {
+  if (r.type==='feed' && r.items) return r.items.map(i=>i.method==='direct'
+    ? '亲喂 '+Math.round((i.leftMs+i.rightMs)/60000)+' 分钟'
+    : (i.method==='bottle'?'母乳瓶喂 ':'奶粉 ')+i.ml+' ml').join(' + ');
+  if (r.type==='feed' && !r.kind) r={...r,kind:'奶粉'};
   if(r.type==="photo")return r.story||"成长照片";
   if (r.type === "feed") return r.kind === "母乳" ? "母乳 " + (r.minutes || 0) + " 分钟"
     : r.kind === "奶粉" ? (r.mlMissing || !(+r.ml > 0) ? "奶粉 · 奶量未记录" : "奶粉 " + r.ml + " ml") : "辅食 " + (r.food || "");

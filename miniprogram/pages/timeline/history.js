@@ -9,7 +9,10 @@ function rows(db,remote,excluded=new Set()){
     if(seen.has(id))continue
     seen.add(id)
     const row={id,local:true,name:'仅自己',ts:r.ts,type:r.type}
-    if(r.type==='feed'){
+    if(r.type==='feed'&&r.items){
+      row.type='feeding'
+      row.items=require('../../utils/feeding').clean(r.items)
+    }else if(r.type==='feed'){
       const breast=r.kind==='母乳'
       row.type=breast?'breast':r.kind==='辅食'?'food':'milk'
       row.value=breast?Number(r.minutes)||0:row.type==='food'?r.food||'':!r.mlMissing&&Number(r.ml)>0?Number(r.ml):null

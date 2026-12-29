@@ -5,8 +5,9 @@ const day=ts=>stamp(ts).slice(0,10)
 const time=ts=>stamp(ts).slice(11,16)
 const dateTime=ts=>day(ts)+' '+time(ts)
 const start=date=>Date.parse(date+'T00:00:00+08:00')
-const types={food:'辅食',milk:'奶粉',breast:'亲喂',diaper:'尿布',sleep:'睡眠'}
+const types={feeding:'喂养',food:'辅食',milk:'奶粉',breast:'亲喂',diaper:'尿布',sleep:'睡眠'}
 function describe(r){
+  if(r.type==='feeding')return require('./store').recordTitle({type:'feed',items:r.items})
   const value=r.type==='milk'?(r.value===null?'未记奶量':r.value+' mL'):
     r.type==='breast'?r.value+' 分钟':r.type==='sleep'?(r.end?'至 '+dateTime(r.end):'计时中'):r.value
   return types[r.type]+' · '+value
@@ -25,7 +26,11 @@ function summary(rows,from,to){
       else{
         if(r.type==='food')continue
         s.feeds++
-        if(r.type==='breast')s.breast+=r.value
+        if(r.type==='feeding'){
+          const f=require('./feeding').summary([{type:'feed',items:r.items}])
+          s.breast+=f.minutes
+          s.milk+=f.ml||0
+        }else if(r.type==='breast')s.breast+=r.value
         else if(r.value===null)s.unknown++
         else s.milk+=r.value
       }
@@ -38,7 +43,7 @@ function view(rows,date,me){
   const from=start(date),to=from+DAY
   const list=rows.filter(x=>!x.deleted).sort((a,b)=>b.ts-a.ts)
   const latest=type=>list.find(x=>!x.review&&type.includes(x.type))
-  const handover=[latest(['milk','breast']),latest(['diaper']),latest(['sleep'])].filter(Boolean)
+  const handover=[latest(['milk','breast','feeding']),latest(['diaper']),latest(['sleep'])].filter(Boolean)
     .map(x=>dateTime(x.ts)+' '+describe(x)+' · '+x.name)
   const details=list.filter(x=>x.ts<to&&(x.ts>=from||x.type==='sleep'&&x.legacyMinutes===undefined&&(!x.end||x.end>from)))
     .map(x=>({...x,when:dateTime(x.ts),text:describe(x),mine:x.author===me.member}))
@@ -71,7 +76,13 @@ function open(scope){
     box.items=box.items.filter(x=>x.opId!==id)
     return save(box)
   }
-  return {read,add,drop,pause:paused=>save({...read(),paused})}
+  function updateFeeding(fn){
+    const box=JSON.parse(JSON.stringify(read()))
+    const item=fn(box)
+    if(item)box.items.push({...item,opId:Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+'_'+box.items.length})
+    save(box)
+  }
+  return {read,add,drop,updateFeeding,pause:paused=>save({...read(),paused})}
 }
 async function sync(state,valid){
   const me=await auth.request('status')
@@ -100,6 +111,10 @@ async function sync(state,valid){
     for(const item of box.items){
       if(!valid()||queue.read().paused)return
       try{
+        if(item.row?.type==='feeding'&&!me.feedingV1){
+          state.problem='家庭服务尚未更新，喂养已保留在待传列表'
+          break
+        }
         if(!me.careForm&&(item.row?.familyNote||item.row?.type==='food')){
           state.problem='家庭服务未更新，含辅食或家庭备注的记录已保留在待传列表'
           break
