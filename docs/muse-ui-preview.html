@@ -1,0 +1,3186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>小陶罐 UI 预览</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    color-scheme: light dark;
+    --outer-bg:#ece7e0; --outer-ink:#2b211b; --outer-muted:#7a6a5f;
+    --control-bg:rgba(255,255,255,.72); --control-border:rgba(43,33,27,.14);
+    --control-active-bg:#2b211b; --control-active-ink:#fbf9f5; --frame:#1c1714;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --outer-bg:#171310; --outer-ink:#f2ebe4; --outer-muted:#b3a294;
+      --control-bg:rgba(255,255,255,.07); --control-border:rgba(242,235,228,.18);
+      --control-active-bg:#f2ebe4; --control-active-ink:#2b211b; --frame:#000; }
+  }
+  html,body{height:100%}
+  body{margin:0;background:var(--outer-bg);color:var(--outer-ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  button{font:inherit;cursor:pointer}
+  button:focus-visible{outline:2px solid #a44230;outline-offset:2px}
+  .stage{min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:20px 16px 24px;gap:16px}
+
+  /* controls above phone */
+  .controls{width:min(680px,100%);display:flex;flex-direction:column;gap:10px}
+  .controls-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .controls-title{font-size:15px;font-weight:600}
+  .controls-note{font-size:12px;color:var(--outer-muted)}
+  .control-row{display:flex;gap:10px;flex-wrap:wrap}
+  .segmented{display:inline-flex;padding:3px;gap:2px;background:var(--control-bg);border:1px solid var(--control-border);border-radius:999px}
+  .segmented button{border:0;background:transparent;color:var(--outer-muted);min-height:36px;padding:0 18px;border-radius:999px;font-size:14px}
+  .segmented button[aria-pressed="true"]{background:var(--control-active-bg);color:var(--control-active-ink);font-weight:600}
+  .segmented.version button{padding:0 14px;font-size:13px}
+
+  /* phone: frame is exactly the device logical size in pt (17 Pro Max 440x956 / 17 402x874),
+     scaled down proportionally by JS when it exceeds the viewport */
+  .phone-shell{position:relative;flex:none}
+  .phone{position:absolute;left:0;top:0;width:440px;height:956px;transform-origin:0 0;box-sizing:content-box;
+    background:#fdf6ec;border:10px solid var(--frame);border-radius:54px;overflow:hidden;
+    box-shadow:0 24px 60px rgba(43,33,27,.28),0 4px 14px rgba(43,33,27,.16);
+    display:flex;flex-direction:column;color:#4a302b}
+  .screen-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .screen-scroll::-webkit-scrollbar{display:none}
+
+  .statusbar{position:relative;display:flex;align-items:center;justify-content:space-between;padding:14px 28px 0;font-size:15px;font-weight:600;color:#1c1714;font-variant-numeric:tabular-nums}
+  .island{position:absolute;left:50%;top:9px;transform:translateX(-50%);width:112px;height:29px;background:#000;border-radius:999px}
+  .statusbar .indicators{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500;line-height:1}
+  .statusbar .indicators svg{display:block}
+  .battery{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:16px;padding:0 5px;border-radius:5px;background:#63c96b;color:#fff;font-size:10.5px;font-weight:700;line-height:1}
+  .navbar{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px}
+  .navbar-title{font-size:16px;font-weight:600;color:#1c1714;line-height:1}
+  .capsule{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;height:32px;padding:0 10px;
+    border:1px solid rgba(28,23,20,.12);border-radius:999px;background:rgba(255,255,255,.55);color:#1c1714}
+  .capsule .dots{display:inline-flex;align-items:center;gap:3.5px}
+  .capsule .dots i{width:4.5px;height:4.5px;border-radius:50%;background:#1c1714}
+  .capsule .divider{width:1px;height:18px;background:rgba(28,23,20,.14);margin:0 8px}
+  .capsule .target{width:17px;height:17px;border:2px solid #1c1714;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+  .capsule .target::after{content:"";width:5px;height:5px;border-radius:50%;background:#1c1714}
+
+  /* shared mini-program */
+  .mpage{padding:8px 18px 30px}
+  .big-title{font-size:32px;font-weight:700;line-height:1.2;color:#4a302b;margin:0}
+  .terra{color:#a44230}
+  .link{display:inline-flex;align-items:center;gap:2px;border:0;background:transparent;padding:6px 0;color:#a44230;font-size:16px;font-weight:500;line-height:1}
+  .chev-ico{width:16px;height:16px;flex:none;display:block}
+  .chev-ico-sm{width:14px;height:14px}
+  .wcard{background:#fff;border-radius:24px;padding:20px 18px}
+
+  /* ===== 时光 ===== */
+  .time-head{display:flex;align-items:center;justify-content:space-between;padding:14px 2px 0}
+  .time-head .link{font-size:16px}
+  .rail{position:relative;display:flex;align-items:flex-start;margin:24px -18px 0;padding:0 18px}
+  .rail::before{content:"";position:absolute;left:0;right:24px;top:33px;height:2px;background:#eed9c8;border-radius:2px}
+  .station{position:relative;z-index:1;border:0;background:transparent;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;
+    font-size:14px;line-height:1.3;color:#8a7468;flex:none}
+  .station .circle-wrap{height:66px;display:flex;align-items:center;justify-content:center}
+  .station .circle{width:52px;height:52px;border-radius:50%;background:#fff;border:2.5px solid #ecd5c6;
+    display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1;
+    transition:width .18s ease,height .18s ease,background .18s ease,border-color .18s ease}
+  .station + .station{margin-left:18px}
+  .station[aria-pressed="true"]{color:#a44230;font-weight:600}
+  .station[aria-pressed="true"] .circle{width:66px;height:66px;background:#f2a183;border:3.5px solid #8a4a38;font-size:31px;
+    box-shadow:0 6px 18px rgba(242,161,131,.45)}
+  .time-actions{display:flex;gap:12px;margin-top:22px}
+  .time-actions button{flex:1;border:0;border-radius:999px;min-height:50px;font-size:16px;font-weight:600;line-height:1}
+  .time-actions .add-photo{background:#fbe3d8;color:#a44230}
+  .time-actions .add-growth{background:#a44230;color:#fff}
+  .time-actions button:active{transform:scale(.99)}
+  .by-date{display:inline-flex;align-items:center;gap:3px;margin:20px 2px 4px;border:0;background:transparent;padding:6px 0;
+    color:#a44230;font-size:16px;font-weight:600;line-height:1}
+  .tl{position:relative;margin-top:8px;padding-left:26px}
+  .tl::before{content:"";position:absolute;left:2px;top:26px;bottom:26px;width:2.5px;border-radius:3px;background:#eda27e}
+  .daycard{position:relative;background:#fff;border-radius:24px;padding:20px 18px;margin-top:16px}
+  .daycard::before{content:"";position:absolute;left:-29px;top:26px;width:13px;height:13px;border-radius:50%;
+    background:#f2a183;border:2.5px solid #a44230;box-sizing:border-box}
+  .daycard.small-dot::before{width:11px;height:11px;left:-28px;top:27px;background:#fdf6ec;border-color:#eda27e}
+  .day-head{display:block;width:100%;border:0;background:transparent;padding:0;text-align:left;color:#4a302b}
+  .day-date{font-size:18px;font-weight:700;letter-spacing:.01em;line-height:1.3;white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
+  .day-age{color:#a44230;font-size:14px;font-weight:600;line-height:1.4;white-space:nowrap}
+  .day-head.stack .day-age{display:block;margin-top:6px}
+  .day-head.inline{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .day-head.inline .day-age{font-size:13.5px;white-space:nowrap;text-align:right}
+  .milestone{margin-top:14px;background:#efecfa;border-radius:12px;padding:10px 14px;
+    color:#5b4fa3;font-size:15px;font-weight:500;line-height:1.3;display:flex;align-items:center;gap:9px}
+  .day-rows{margin-top:6px}
+  .day-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f6ece2;font-size:14.5px;line-height:1.45;color:#4a302b;font-variant-numeric:tabular-nums}
+  .day-row .row-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row-ico{flex:none;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
+  .row-ico svg{width:17px;height:17px;display:block}
+  .row-ico-feed{background:#fde9de}
+  .row-ico-diaper{background:#e2f0e9}
+  .row-ico-sleep{background:#e9e7fa}
+  .day-rows .day-row:first-child{border-top:1px solid #f6ece2;margin-top:8px}
+  .day-card-hidden{display:none}
+
+  /* ===== 记录 ===== */
+  .rec-head{display:flex;align-items:flex-start;justify-content:space-between;padding:14px 2px 0}
+  .rec-date{display:inline-flex;align-items:center;gap:4px;margin-top:4px;border:0;background:transparent;padding:4px 0;
+    font-size:15.5px;line-height:1.3;color:#8a7468;font-variant-numeric:tabular-nums}
+  .rec-date .chev-ico{width:15px;height:15px;color:#8a7468}
+  .rec-head-btns{display:flex;align-items:center;gap:16px;padding-top:24px;flex:none}
+  .rec-head-btns .link{font-size:16px}
+  .pill-add{display:inline-flex;align-items:center;border:0;background:#fbe3d8;color:#a44230;border-radius:999px;min-height:40px;padding:0 18px;font-size:16px;font-weight:600;line-height:1}
+  .rec-sub{display:flex;align-items:center;justify-content:space-between;padding:16px 2px 12px;font-size:15px;line-height:1.3;color:#8a7468}
+  .rec-sub .link{font-size:15px;padding:2px 0}
+  .rec-card{background:#fff;border-radius:24px;padding:20px 18px;margin-top:14px}
+  .rec-card:first-of-type{margin-top:0}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px}
+  .card-title{font-size:19px;font-weight:700;line-height:1.3;color:#4a302b;display:flex;align-items:center;gap:8px}
+  .drag{color:#8a7468;font-size:14px;letter-spacing:1px;line-height:1}
+  .card-hint{font-size:14px;color:#8a7468;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .card-head .link{font-size:15px;padding:2px 0}
+  .sum-grid{display:grid;grid-template-columns:1fr 1fr 1.18fr;gap:9px;margin-top:14px}
+  .sum-tile{border-radius:16px;min-height:72px;padding:12px 2px 13px;text-align:center;
+    display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .sum-tile .lbl{font-size:14px;font-weight:500;line-height:1.3;opacity:.82}
+  .sum-tile .val{margin-top:2px;font-size:22px;font-weight:700;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .sum-tile .val small{font-size:14px;font-weight:600}
+  .tile-feed{background:#fde9de;color:#a44230}
+  .tile-diaper{background:#e2f0e9;color:#2e6b57}
+  .tile-sleep{background:#e9e7fa;color:#4c4396}
+  .tile-sleep .val{font-size:18.5px;letter-spacing:-.01em;padding-top:2px}
+  .last-feed{margin-top:14px;font-size:14px;line-height:1.65;color:#4a302b;font-variant-numeric:tabular-nums}
+  .last-feed .dim{color:#8a7468}
+  .sleep-btn{width:100%;margin-top:14px;min-height:56px;border:0;border-radius:16px;background:#e9e7fa;
+    color:#4c4396;font-size:18px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;gap:10px}
+  .feed-ml{font-size:13px;font-weight:500;color:#8a7468;margin-left:-3px}
+  .chip-row{display:flex;gap:8px;margin-top:14px}
+  .chip{flex:1;border:0;border-radius:14px;min-height:54px;font-size:18px;font-weight:700;line-height:1;padding:0 2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .chip-feed{background:#fde9de;color:#a44230}
+  .chip-diaper{background:#e2f0e9;color:#2e6b57;font-size:17px}
+  .chip[aria-pressed="true"]{box-shadow:inset 0 0 0 2px currentColor}
+  .feed-links{display:flex;justify-content:space-between;margin-top:10px}
+  .feed-links button{border:0;background:transparent;padding:6px 0;font-size:14px;line-height:1.3;color:#8a7468}
+  .rec-foot{display:flex;align-items:center;justify-content:space-between;padding:18px 2px 4px}
+  .rec-foot .manual{border:0;background:transparent;padding:6px 0;color:#a44230;font-size:16px;font-weight:600;line-height:1}
+  .rec-foot .more{display:inline-flex;align-items:center;gap:3px;border:0;background:transparent;padding:6px 0;color:#8a7468;font-size:15px;line-height:1}
+  .rec-foot .more .chev-ico{width:14px;height:14px}
+
+  /* ===== 我的 ===== */
+  .mine-page{padding:14px 18px 30px}
+  .mine-heading{margin:10px 2px 16px;font-size:32px;font-weight:700;line-height:1.2;color:#4a302b}
+  .user-card{background:#fff;border-radius:24px;padding:22px 18px}
+  .user-name{font-size:22px;font-weight:700;line-height:1.3;display:flex;align-items:center;gap:8px}
+  .user-name .sprout{line-height:1;font-size:20px}
+  .user-id{margin-top:6px;font-size:12px;letter-spacing:-.01em;line-height:1.5;color:#8a7468;word-break:break-all}
+  .btn{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;border-radius:16px;
+    min-height:56px;padding:0 20px;font-size:17px;font-weight:600;line-height:1}
+  .btn:active{transform:scale(.99)}
+  .btn-primary{margin-top:20px;background:#2f5d4e;color:#fff}
+  .btn-soft{margin-top:12px;background:#fef3e2;color:#8a4a33;justify-content:center}
+  .mine-note{margin:16px 2px 0;font-size:14px;line-height:1.65;color:#8a7468}
+  .entry-card{background:#fff;border-radius:24px;padding:4px 18px;margin-top:16px}
+  .entry-row{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:64px;padding:0;border:0;background:transparent;
+    text-align:left;font-size:17px;font-weight:500;line-height:1.3;color:#4a302b}
+  .entry-row + .entry-row{border-top:1px solid #f3e9de}
+  .entry-row .chev-ico{color:#8a7468}
+  .feedback-card{background:#fff;border-radius:24px;padding:20px 18px;margin-top:16px}
+  .feedback-card .btn-soft{margin-top:0}
+  .feedback-card .card-sub{margin:14px 2px 2px;font-size:14px;line-height:1.65;color:#8a7468}
+
+  /* ===== 改版预览 v3：近白暖纸 + 纯文字汇总 + 线条图标 + WeUI 列表 ===== */
+  .phone.redesign{background:#fdfbf7;color:#33241d}
+  .phone.redesign .tabbar{background:#fdfbf7;border-top:1px solid #ede4da}
+  .phone.redesign .tabbar button{color:#8a7a6e}
+  .phone.redesign .tabbar button[aria-pressed="true"]{color:#a44230}
+  .island,.capsule{pointer-events:none}
+
+  /* 时光改版：横轴阶段圆圈 + 竖轴按天卡结构不动，只换底色/线条/图标，照片通栏 */
+  .phone.redesign .big-title{color:#33241d}
+  .phone.redesign .rail::before{background:#e8dccf}
+  .phone.redesign .station{color:#8a7a6e}
+  .phone.redesign .station .circle{border-color:#e3d5c6}
+  .phone.redesign .station[aria-pressed="true"]{color:#a44230}
+  .phone.redesign .station[aria-pressed="true"] .circle{background:#f6c3a5;border-color:#a44230;box-shadow:none}
+  .phone.redesign .time-actions .add-photo{background:#f7ede4;color:#a44230}
+  .phone.redesign .time-actions .add-growth{background:#a44230}
+  .phone.redesign .by-date{color:#a44230}
+  .phone.redesign .tl::before{background:#e3bda6;width:2px}
+  .phone.redesign .daycard{border:1px solid #f0e6da;border-radius:20px}
+  .phone.redesign .daycard::before{background:#fff;border-color:#a44230}
+  .phone.redesign .daycard.small-dot::before{background:#fdfbf7;border-color:#d9a583}
+  .phone.redesign .day-head{color:#33241d}
+  .phone.redesign .milestone{background:#f7f3ec;color:#33241d;border-radius:10px}
+  .phone.redesign .day-row{border-top-color:#f0e6da;color:#33241d}
+  .phone.redesign .day-rows .day-row:first-child{border-top-color:#f0e6da}
+  .phone.redesign .row-ico{background:transparent;width:24px;height:24px}
+  .phone.redesign .row-ico svg{width:20px;height:20px}
+  .day-photo{position:relative;margin:16px -18px 2px}
+  .day-photo svg{display:block;width:100%;height:auto}
+  .day-photo .photo-date{position:absolute;left:14px;bottom:12px;background:rgba(51,36,29,.55);color:#fff;
+    font-size:12.5px;line-height:1;padding:6px 11px;border-radius:999px;font-variant-numeric:tabular-nums}
+
+  /* 记录改版：区块直排无卡中卡；字号 6 档 12/14/16/20/28/34，间距 4pt 网格 */
+  .phone{transition:background-color .25s ease,color .25s ease}
+  .r-page{padding:24px 20px 40px;color:#33241d}
+  .r-headrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .r-title{font-size:28px;font-weight:700;line-height:1.2;margin:0;color:#33241d}
+  .r-sub{margin-top:8px;font-size:14px;line-height:1.5;color:#8a7a6e;font-variant-numeric:tabular-nums}
+  .r-sub .r-date{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;padding:2px 0;color:#8a7a6e;font-size:14px;line-height:1.3}
+  .r-sub .r-date .chev-ico{width:14px;height:14px}
+  .r-add{flex:none;border:0;background:#f7ede4;color:#a44230;border-radius:999px;min-height:36px;padding:0 16px;font-size:14px;font-weight:600;line-height:1}
+  .head-actions{display:flex;align-items:center;gap:8px;flex:none}
+  .night-pill{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:36px;padding:0 14px;
+    border:1px solid #ddd9f2;border-radius:999px;background:#efeef7;color:#4c4396;
+    font-size:14px;font-weight:600;line-height:1}
+  .night-pill svg{width:18px;height:18px;display:block;flex:none}
+  .night-pill:active{transform:scale(.98)}
+  .night-pill[aria-pressed="true"]{background:#f0b48f;border-color:#f0b48f;color:#33241d}
+  .r-sum{display:grid;grid-template-columns:.95fr .85fr 1.2fr;margin-top:24px;padding:20px 0;
+    border-top:1px solid #ede4da;border-bottom:1px solid #ede4da}
+  .r-sum-item{padding-left:16px;border-left:1px solid #ede4da}
+  .r-sum-item:first-child{padding-left:0;border-left:0}
+  .r-sum-item .lbl{font-size:12px;line-height:1.3;color:#8a7a6e}
+  .r-sum-item .val{margin-top:4px;font-size:28px;font-weight:700;line-height:1.15;color:#33241d;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .r-sum-item .val small{font-size:14px;font-weight:500;color:#8a7a6e}
+  .r-sum-item .val.sleep{font-size:20px;padding-top:8px}
+  .r-last{margin-top:12px;font-size:14px;line-height:1.5;color:#8a7a6e;font-variant-numeric:tabular-nums}
+  .r-section{margin-top:32px}
+  .r-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .r-section-title{font-size:16px;font-weight:600;line-height:1.3;display:inline-flex;align-items:center;gap:8px}
+  .r-section-title svg{width:20px;height:20px;display:block}
+  .r-section-title small{font-size:12px;font-weight:500;color:#b3a294}
+  .r-hint{font-size:14px;color:#8a7a6e;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .r-sleep-btn{width:100%;margin-top:12px;min-height:56px;border:0;border-radius:16px;background:#efeef7;
+    color:#4c4396;font-size:16px;font-weight:600;line-height:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px}
+  .r-sleep-btn svg{width:20px;height:20px;display:block;flex:none}
+  .r-repeat{width:100%;margin-top:12px;min-height:56px;border:0;border-radius:16px;padding:0 16px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    font-size:16px;font-weight:600;line-height:1.3;text-align:left}
+  .r-repeat:active{transform:scale(.99)}
+  .r-repeat-sub{font-size:14px;font-weight:500;opacity:.78;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .r-repeat-feed{background:#f3ddcb;color:#a44230}
+  .r-repeat-diaper{background:#dcebe1;color:#2e6b57}
+  .r-sleep-btn:active{transform:scale(.99)}
+  .r-chip-row{display:flex;gap:8px;margin-top:8px}
+  .r-chip{flex:1;border:0;border-radius:12px;min-height:52px;font-size:16px;font-weight:600;line-height:1;padding:0 2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .r-chip-feed{background:#f7ede4;color:#a44230}
+  .r-chip-diaper{background:#edf3ee;color:#2e6b57;font-size:16px}
+  .r-chip[aria-pressed="true"]{box-shadow:inset 0 0 0 2px currentColor}
+
+  /* 我的改版：家庭卡 + WeUI cell 列表 */
+  .mine-v3{padding:24px 20px 40px;color:#33241d}
+  .mine-v3-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+  .mine-v3-title{margin:0;font-size:28px;font-weight:700;line-height:1.2;color:#33241d}
+  .family-card{background:#fff;border:1px solid #f0e6da;border-radius:20px;padding:20px}
+  .family-name{font-size:20px;font-weight:700;line-height:1.3;color:#33241d}
+  .family-sub{margin-top:8px;font-size:14px;line-height:1.5;color:#8a7a6e}
+  .family-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;
+    margin-top:16px;border:0;border-radius:16px;background:#a44230;color:#fff;
+    font-size:16px;font-weight:600;line-height:1}
+  .family-btn:active{transform:scale(.99)}
+  .mine-v3-entries{background:#fff;border:1px solid #f0e6da;border-radius:20px;margin-top:16px;overflow:hidden}
+  .mine-v3-row{position:relative;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;
+    padding:0 20px;border:0;background:transparent;text-align:left;
+    font-size:16px;font-weight:500;line-height:1.3;color:#33241d}
+  .mine-v3-row + .mine-v3-row::before{content:"";position:absolute;left:20px;right:0;top:0;height:1px;background:#f0e6da}
+  .mine-v3-row .chev-ico{width:15px;height:15px;color:#b3a294}
+  .mine-v3-feedback{display:block;margin:24px auto 0;border:0;background:transparent;
+    padding:8px 16px;font-size:14px;line-height:1.3;color:#8a7a6e}
+
+  .phone.redesign .mpage{padding:8px 20px 32px}
+  .phone.redesign .big-title{font-size:28px}
+  .phone.redesign .rail{margin:24px -20px 0;padding:0 20px}
+  .phone.redesign .station{font-size:14px}
+  .phone.redesign .time-actions{gap:12px;margin-top:24px}
+  .phone.redesign .time-actions button{min-height:52px;font-size:16px}
+  .phone.redesign .by-date{font-size:16px;margin:20px 0 4px}
+  .phone.redesign .daycard{padding:20px 16px;margin-top:16px}
+  .phone.redesign .day-date{font-size:20px}
+  .phone.redesign .day-age{font-size:14px}
+  .phone.redesign .milestone{margin-top:12px;padding:12px 16px;font-size:16px}
+  .phone.redesign .day-row{padding:12px 0;font-size:14px}
+  .phone.redesign .day-photo{margin:16px -16px 0}
+  .phone.redesign .day-photo .photo-date{left:12px;bottom:12px;font-size:12px;padding:8px 12px}
+  .empty-day{margin-top:12px;padding:4px 0}
+  .empty-day p{margin:0;font-size:14px;line-height:1.5;color:#8a7a6e}
+  .empty-go{margin-top:12px;border:0;background:#f7ede4;color:#a44230;border-radius:999px;
+    min-height:40px;padding:0 16px;font-size:14px;font-weight:600;line-height:1}
+
+  /* 记错撤销浮条 */
+  .undo-bar{position:absolute;left:16px;right:16px;bottom:92px;z-index:5;min-height:56px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    background:#33241d;color:#fdfbf7;border-radius:16px;padding:8px 8px 8px 16px;
+    font-size:14px;line-height:1.4;box-shadow:0 12px 32px rgba(43,33,27,.28);
+    opacity:0;visibility:hidden;transform:translateY(8px);pointer-events:none;
+    transition:opacity .22s ease,transform .22s ease}
+  .undo-bar.show{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto}
+  .undo-bar[hidden]{display:none}
+  .undo-bar button{flex:none;border:0;border-radius:12px;min-height:40px;padding:0 16px;
+    background:rgba(255,255,255,.14);color:#f6c3a5;font-size:14px;font-weight:600;line-height:1}
+
+  /* 夜间模式：暖黑整页，关键数字 34，默认日间无白闪 */
+  .phone.redesign.night{background:#1e1713;color:#f3e9df}
+  .phone.night .screen-scroll{background:#1e1713}
+  .phone.night .statusbar{color:#f3e9df}
+  .phone.night .statusbar .indicators svg{fill:#f3e9df}
+  .phone.night .navbar-title{color:#f3e9df}
+  .phone.night .capsule{background:rgba(255,255,255,.08);border-color:rgba(243,233,223,.22);color:#f3e9df}
+  .phone.night .capsule .dots i{background:#f3e9df}
+  .phone.night .capsule .divider{background:rgba(243,233,223,.22)}
+  .phone.night .capsule .target{border-color:#f3e9df}
+  .phone.night .capsule .target::after{background:#f3e9df}
+  .phone.redesign.night .tabbar{background:#1e1713;border-top:1px solid #3a2d26}
+  .phone.redesign.night .tabbar button{color:#b8a08d}
+  .phone.redesign.night .tabbar button[aria-pressed="true"]{color:#f0b48f}
+  .phone.night .tabbar::after{background:rgba(243,233,223,.4)}
+  .phone.night .link{color:#f0b48f}
+  .phone.night .r-page,.phone.night .mine-v3{color:#f3e9df}
+  .phone.night .r-title,.phone.night .mine-v3-title,.phone.night .family-name,.phone.night .mine-v3-row{color:#f3e9df}
+  .phone.night .r-sub,.phone.night .r-sub .r-date,.phone.night .r-hint,.phone.night .r-last,
+  .phone.night .r-sum-item .lbl,.phone.night .r-sum-item .val small,
+  .phone.night .family-sub,.phone.night .mine-v3-feedback{color:#c9b4a3}
+  .phone.night .r-add{background:#3a2a22;color:#f0b48f}
+  .phone.night .r-sum{grid-template-columns:.9fr .8fr 1.3fr;border-top-color:#3a2d26;border-bottom-color:#3a2d26}
+  .phone.night .r-sum-item{padding-left:12px;border-left-color:#3a2d26}
+  .phone.night .r-sum-item:first-child{padding-left:0}
+  .phone.night .r-sum-item .val{font-size:34px;color:#fff6ec}
+  .phone.night .r-sum-item .val.sleep{font-size:34px;padding-top:0}
+  .phone.night .r-sleep-btn{background:#2c2a3d;color:#c9c4f2}
+  .phone.night .r-repeat-feed{background:#3a2a22;color:#f0b48f}
+  .phone.night .r-repeat-diaper{background:#24332b;color:#a8d5bc}
+  .phone.night .r-chip-feed{background:#33261f;color:#f0b48f}
+  .phone.night .r-chip-diaper{background:#22302a;color:#a8d5bc}
+  .phone.night .big-title{color:#f3e9df}
+  .phone.night .rail::before{background:#3a2d26}
+  .phone.night .station{color:#b8a08d}
+  .phone.night .station .circle{background:#2a201b;border-color:#4a382c}
+  .phone.night .station[aria-pressed="true"]{color:#f0b48f}
+  .phone.night .station[aria-pressed="true"] .circle{background:#6b3a2a;border-color:#f0b48f}
+  .phone.night .time-actions .add-photo{background:#3a2a22;color:#f0b48f}
+  .phone.night .by-date{color:#f0b48f}
+  .phone.night .tl::before{background:#6b4a38}
+  .phone.night .daycard{background:#2a201b;border-color:#3a2d26}
+  .phone.night .daycard::before{background:#1e1713;border-color:#f0b48f}
+  .phone.night .daycard.small-dot::before{background:#1e1713;border-color:#a97a5c}
+  .phone.night .day-head{color:#f3e9df}
+  .phone.night .day-age{color:#f0b48f}
+  .phone.night .milestone{background:#33291f;color:#f3e9df}
+  .phone.night .day-row{border-top-color:#3a2d26;color:#f3e9df}
+  .phone.night .day-rows .day-row:first-child{border-top-color:#3a2d26}
+  .phone.night .day-photo svg{filter:brightness(.82) saturate(.9)}
+  .phone.night .empty-day p{color:#c9b4a3}
+  .phone.night .empty-go{background:#3a2a22;color:#f0b48f}
+  .phone.night .family-card,.phone.night .mine-v3-entries{background:#2a201b;border-color:#3a2d26}
+  .phone.night .mine-v3-row + .mine-v3-row::before{background:#3a2d26}
+  .phone.night .undo-bar{background:#f3e9df;color:#33241d}
+  .phone.night .undo-bar button{background:#ead9c8;color:#a44230}
+
+  /* ===== 子页通用（与改版三页同风格） ===== */
+  .phone.redesign{--ink:#33241d;--muted:#8a7a6e;--faint:#b3a294;--line:#ede4da;--card:#fff;
+    --soft:#f7ede4;--accent:#a44230;--green:#2e6b57;--green-soft:#edf3ee;
+    --purple:#4c4396;--purple-soft:#efeef7;--field:#fdfbf7}
+  .phone.redesign.night{--ink:#f3e9df;--muted:#c9b4a3;--faint:#a98f7c;--line:#3a2d26;--card:#2a201b;
+    --soft:#3a2a22;--accent:#f0b48f;--green:#a8d5bc;--green-soft:#22302a;
+    --purple:#c9c4f2;--purple-soft:#2c2a3d;--field:#241b16}
+  .dir-select{appearance:none;-webkit-appearance:none;border:1px solid var(--control-border);
+    background:var(--control-bg);color:var(--outer-ink);border-radius:999px;min-height:42px;
+    padding:0 36px 0 16px;font-size:14px;font-weight:600;cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%238a7a6e' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 14px center}
+  .sub-page{padding:16px 20px 44px;color:var(--ink)}
+  .sub-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .sub-back{display:inline-flex;align-items:center;gap:2px;border:0;background:transparent;
+    padding:8px 8px 8px 0;color:var(--accent);font-size:16px;font-weight:600;line-height:1}
+  .sub-back svg{width:18px;height:18px;transform:rotate(180deg)}
+  .sub-code{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .sub-title{margin:8px 0 0;font-size:28px;font-weight:700;line-height:1.2;color:var(--ink)}
+  .sub-desc{margin:8px 0 0;font-size:14px;line-height:1.6;color:var(--muted)}
+  .sub-h{margin:32px 0 0;font-size:16px;font-weight:600;line-height:1.3;color:var(--ink);
+    display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .sub-h small{font-size:12px;font-weight:500;color:var(--faint)}
+  .cell-list{background:var(--card);border:1px solid var(--line);border-radius:20px;margin-top:16px;overflow:hidden}
+  .cell-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;
+    width:100%;min-height:56px;padding:12px 20px;border:0;background:transparent;text-align:left;
+    font-size:16px;line-height:1.4;color:var(--ink)}
+  .cell-row + .cell-row::before{content:"";position:absolute;left:20px;right:0;top:0;height:1px;background:var(--line)}
+  .cell-row .cell-main{min-width:0}
+  .cell-row .cell-sub{display:block;margin-top:2px;font-size:12px;line-height:1.5;color:var(--muted)}
+  .cell-row .cell-val{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .cell-row .cell-val .chev-ico{width:15px;height:15px;color:var(--faint)}
+  button.cell-row:active{background:var(--soft)}
+  .pill{flex:none;font-size:12px;font-weight:600;line-height:1;padding:6px 10px;border-radius:999px}
+  .pill-done{background:var(--green-soft);color:var(--green)}
+  .pill-todo{background:var(--soft);color:var(--accent)}
+  .pill-plain{background:var(--purple-soft);color:var(--purple)}
+  .primary-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;
+    margin-top:20px;border:0;border-radius:16px;background:#a44230;color:#fff;
+    font-size:16px;font-weight:600;line-height:1}
+  .primary-btn:active,.soft-btn:active{transform:scale(.99)}
+  .soft-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;
+    margin-top:12px;border:0;border-radius:16px;background:var(--soft);color:var(--accent);
+    font-size:16px;font-weight:600;line-height:1}
+  .danger-btn{display:block;margin:24px auto 0;border:0;background:transparent;padding:8px 16px;
+    font-size:14px;color:var(--accent)}
+  .note-line{margin:16px 2px 0;font-size:12px;line-height:1.7;color:var(--muted)}
+  .stat-row{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:24px;padding:20px 0;
+    border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .stat-item{padding-left:16px;border-left:1px solid var(--line)}
+  .stat-item:first-child{padding-left:0;border-left:0}
+  .stat-item .lbl{font-size:12px;line-height:1.3;color:var(--muted)}
+  .stat-item .val{margin-top:4px;font-size:24px;font-weight:700;line-height:1.15;color:var(--ink);
+    white-space:nowrap;font-variant-numeric:tabular-nums}
+  .stat-item .val small{font-size:12px;font-weight:500;color:var(--muted)}
+  .next-card{width:100%;margin-top:16px;border:1px solid var(--line);border-radius:20px;background:var(--card);
+    padding:20px;text-align:left;color:var(--ink)}
+  .next-card .next-k{font-size:12px;color:var(--muted)}
+  .next-card .next-t{margin-top:6px;font-size:20px;font-weight:700;line-height:1.3}
+  .next-card .next-s{margin-top:6px;font-size:14px;line-height:1.5;color:var(--muted);font-variant-numeric:tabular-nums}
+  .quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+  .quick-tile{border:1px solid var(--line);border-radius:20px;background:var(--card);padding:18px;
+    text-align:left;color:var(--ink);min-height:96px}
+  .quick-tile svg{width:24px;height:24px;display:block}
+  .quick-tile .qt{margin-top:12px;font-size:16px;font-weight:600;line-height:1.3}
+  .quick-tile .qs{margin-top:4px;font-size:12px;line-height:1.5;color:var(--muted)}
+  .cal{background:var(--card);border:1px solid var(--line);border-radius:20px;margin-top:16px;padding:18px 14px 14px}
+  .cal-head{display:flex;align-items:baseline;justify-content:space-between;padding:0 6px 12px}
+  .cal-head .cal-m{font-size:16px;font-weight:600}
+  .cal-head .cal-n{font-size:12px;color:var(--muted)}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+  .cal-grid .dow{font-size:12px;color:var(--faint);padding:6px 0}
+  .cal-grid .day{position:relative;min-height:42px;display:flex;align-items:center;justify-content:center;
+    font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums;border-radius:12px}
+  .cal-grid .day.dim{color:var(--faint)}
+  .cal-grid .day.today{background:#a44230;color:#fff;font-weight:700}
+  .cal-grid .day .dot{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);
+    width:5px;height:5px;border-radius:50%;background:var(--green)}
+  .cal-grid .day.today .dot{background:#fff}
+  .curve-card{background:var(--card);border:1px solid var(--line);border-radius:20px;margin-top:16px;padding:18px 12px 8px}
+  .curve-card svg{display:block;width:100%;height:auto}
+  .curve-legend{display:flex;gap:20px;padding:4px 8px 10px;font-size:12px;color:var(--muted)}
+  .curve-legend i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  .photo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+  .photo-tile{position:relative;border:0;padding:0;border-radius:16px;overflow:hidden;background:var(--soft);text-align:left}
+  .photo-tile svg{display:block;width:100%;height:auto}
+  .photo-tile .photo-cap{position:absolute;left:10px;bottom:10px;background:rgba(51,36,29,.55);color:#fff;
+    font-size:12px;line-height:1;padding:6px 10px;border-radius:999px;font-variant-numeric:tabular-nums}
+  .seg-tabs{display:flex;gap:2px;margin-top:20px;padding:3px;border:1px solid var(--line);
+    border-radius:999px;background:var(--card)}
+  .seg-tabs button{flex:1;border:0;background:transparent;color:var(--muted);min-height:40px;
+    border-radius:999px;font-size:14px;font-weight:500}
+  .seg-tabs button[aria-pressed="true"]{background:#a44230;color:#fff;font-weight:600}
+  .form-list{background:var(--card);border:1px solid var(--line);border-radius:20px;margin-top:16px;padding:4px 20px}
+  .form-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:10px 0}
+  .form-row + .form-row{border-top:1px solid var(--line)}
+  .form-row label{flex:none;font-size:16px;color:var(--ink)}
+  .form-row input,.form-row select{flex:1;min-width:0;border:0;background:transparent;text-align:right;
+    font:inherit;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums;padding:8px 0}
+  .form-row input:focus,.form-row select:focus{outline:none;color:var(--accent)}
+  .form-note{width:100%;border:0;background:transparent;font:inherit;font-size:16px;line-height:1.6;
+    color:var(--ink);padding:14px 0;resize:none}
+  .form-note:focus{outline:none}
+  .toggle{flex:none;width:52px;height:32px;border:0;border-radius:999px;background:var(--line);
+    position:relative;transition:background .2s ease}
+  .toggle::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 4px rgba(51,36,29,.25);transition:left .2s ease}
+  .toggle[aria-pressed="true"]{background:#2e6b57}
+  .toggle[aria-pressed="true"]::after{left:23px}
+  .avatar{flex:none;width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;
+    justify-content:center;font-size:16px;font-weight:700}
+  .member-main{display:flex;align-items:center;gap:12px;min-width:0}
+  .rec-more{margin-top:32px;border-top:1px solid var(--line);padding-top:8px}
+  .rec-more-row{display:flex;gap:8px;margin-top:12px}
+  .rec-more-row button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:14px;min-height:48px;font-size:14px;font-weight:600}
+  .day-row-btn{width:100%;border:0;background:transparent;text-align:left;cursor:pointer}
+  .phone.night .primary-btn{background:#8a3a28}
+  .phone.night .seg-tabs button[aria-pressed="true"]{background:#8a3a28}
+  .phone.night .cal-grid .day.today{background:#8a3a28}
+  .phone.night .photo-tile svg{filter:brightness(.82) saturate(.9)}
+
+  /* ===== 底部弹层（统一，夜间随变量变暖黑） ===== */
+  .phone{--ink:#33241d;--muted:#8a7a6e;--faint:#b3a294;--line:#ede4da;--card:#fff;
+    --soft:#f7ede4;--accent:#a44230;--green:#2e6b57;--green-soft:#edf3ee;
+    --purple:#4c4396;--purple-soft:#efeef7;--field:#fdfbf7}
+  .sheet-backdrop{position:absolute;inset:0;z-index:20;background:rgba(43,33,27,.48);
+    display:flex;align-items:flex-end}
+  .sheet-backdrop[hidden]{display:none!important}
+  .sheet{width:100%;max-height:88%;overflow-y:auto;scrollbar-width:none;
+    background:var(--card);color:var(--ink);border-radius:24px 24px 0 0;
+    padding:10px 20px 30px;animation:sheetUp .24s ease}
+  .sheet::-webkit-scrollbar{display:none}
+  @keyframes sheetUp{from{transform:translateY(36px);opacity:.6}to{transform:translateY(0);opacity:1}}
+  .sheet-handle{width:40px;height:5px;border-radius:999px;background:var(--line);margin:2px auto 6px}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0 4px}
+  .sheet-title{font-size:20px;font-weight:700;line-height:1.3}
+  .sheet-close{flex:none;border:0;background:transparent;color:var(--accent);
+    font-size:16px;font-weight:600;padding:8px 0 8px 16px;line-height:1}
+  .sheet-note{margin:10px 0 0;font-size:13px;line-height:1.6;color:var(--muted)}
+  .sheet .seg-tabs{margin-top:14px}
+  .range-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .range-grid label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .field input,.field select,.field textarea,.range-grid input{width:100%;border:1px solid var(--line);
+    background:var(--field);color:var(--ink);border-radius:12px;min-height:48px;
+    padding:0 14px;font:inherit;font-size:16px;font-variant-numeric:tabular-nums}
+  .field textarea{min-height:84px;padding:12px 14px;resize:none;line-height:1.5}
+  .field{margin-top:14px}
+  .field>label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .sheet-total{margin-top:20px;font-size:24px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}
+  .sheet-total small{font-size:14px;font-weight:500;color:var(--muted)}
+  .sheet-entries{margin-top:8px}
+  .sheet-entry{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+  .sheet-entry .e-main{flex:1;min-width:0}
+  .sheet-entry .e-title{font-size:16px;font-weight:600;line-height:1.35;font-variant-numeric:tabular-nums}
+  .sheet-entry .e-sub{margin-top:2px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .e-btn{flex:none;border:0;border-radius:10px;min-height:38px;padding:0 14px;
+    background:var(--soft);color:var(--accent);font-size:14px;font-weight:600;line-height:1}
+  .e-btn.del{background:var(--field);color:var(--muted);border:1px solid var(--line)}
+  .opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .opt-tile{border:1px solid var(--line);background:var(--field);color:var(--ink);
+    border-radius:16px;min-height:64px;padding:14px;text-align:left}
+  .opt-tile .ot{font-size:16px;font-weight:600;line-height:1.3}
+  .opt-tile .os{margin-top:3px;font-size:12px;color:var(--muted);line-height:1.45}
+  .opt-tile[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}
+  .big-amount{margin-top:18px;text-align:center;font-size:44px;font-weight:700;line-height:1.15;
+    font-variant-numeric:tabular-nums}
+  .big-amount small{font-size:16px;font-weight:500;color:var(--muted)}
+  .ref-line{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    margin-top:16px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .ref-line button{flex:none;border:0;background:transparent;color:var(--accent);
+    font-size:14px;font-weight:600;padding:4px 0;line-height:1}
+  .preset-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:16px}
+  .preset-grid input{width:100%;border:1px solid var(--line);background:var(--field);color:var(--ink);
+    border-radius:12px;min-height:52px;text-align:center;font:inherit;font-size:16px;font-weight:600;
+    font-variant-numeric:tabular-nums;padding:0 2px}
+  .thumb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+  .thumb{border:2px solid transparent;border-radius:14px;overflow:hidden;padding:0;background:var(--soft)}
+  .thumb svg{display:block;width:100%;height:auto}
+  .thumb[aria-pressed="true"]{border-color:var(--accent)}
+  .sheet .cell-list{margin-top:14px}
+  .sheet .primary-btn{margin-top:20px}
+  .invite-code{margin-top:16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);
+    padding:18px;text-align:center;font-size:22px;font-weight:700;letter-spacing:.14em;
+    font-variant-numeric:tabular-nums}
+  .cal-day-btn{border:0;background:transparent;cursor:pointer;font:inherit}
+  .cal-day-btn.sel{background:var(--accent);color:#fff;font-weight:700}
+  .cal-day-btn.today-ring{box-shadow:inset 0 0 0 2px var(--accent)}
+
+  /* 记录页新增区块 */
+  .r-sum-head{display:flex;align-items:center;justify-content:space-between;margin-top:28px}
+  .r-sum-head .t{font-size:16px;font-weight:600}
+  .r-sum-head button{border:0;background:transparent;color:#a44230;font-size:14px;font-weight:600;
+    padding:6px 0;display:inline-flex;align-items:center;gap:2px;line-height:1}
+  .r-sum-head button .chev-ico{width:14px;height:14px}
+  .phone.night .r-sum-head button{color:#f0b48f}
+  .r-sum{margin-top:8px}
+  button.r-sum-item{border-top:0;border-right:0;border-bottom:0;background:transparent;
+    text-align:left;font:inherit;cursor:pointer;padding-top:0;padding-bottom:0}
+  .todo-list{margin-top:6px}
+  .todo-row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;
+    text-align:left;padding:13px 0;border-top:1px solid var(--line);color:var(--ink);font:inherit}
+  .todo-row:first-child{border-top:0}
+  .todo-check{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);
+    display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:14px;line-height:1}
+  .todo-row.done .todo-check{background:#2e6b57;border-color:#2e6b57}
+  .todo-row .todo-main{flex:1;min-width:0}
+  .todo-row .todo-t{font-size:16px;line-height:1.35}
+  .todo-row.done .todo-t{color:var(--muted);text-decoration:line-through}
+  .todo-row .todo-s{display:block;margin-top:2px;font-size:12px;color:var(--muted);line-height:1.45}
+  .add-line-btn{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;
+    color:var(--accent);font-size:14px;font-weight:600;padding:8px 0;line-height:1}
+  .detail-list{margin-top:6px}
+  .detail-row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;
+    text-align:left;padding:11px 0;border-top:1px solid var(--line);color:var(--ink);font:inherit;
+    font-variant-numeric:tabular-nums}
+  .detail-row:first-child{border-top:0}
+  .detail-row .d-time{flex:none;width:52px;font-size:14px;color:var(--muted)}
+  .detail-row .d-main{flex:1;min-width:0;font-size:15px;line-height:1.4;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .detail-row .chev-ico{width:14px;height:14px;color:var(--faint);flex:none}
+  .feed-ref{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;
+    font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .feed-ref button{flex:none;border:0;background:transparent;color:var(--accent);
+    font-size:13px;font-weight:600;padding:4px 0;line-height:1}
+  .trend-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);
+    border-radius:999px;background:var(--card)}
+  .trend-seg button{border:0;background:transparent;color:var(--muted);min-height:32px;
+    padding:0 14px;border-radius:999px;font-size:13px;font-weight:500;line-height:1}
+  .trend-seg button[aria-pressed="true"]{background:#a44230;color:#fff;font-weight:600}
+  .phone.night .trend-seg button[aria-pressed="true"]{background:#8a3a28}
+  .trend-bars{display:flex;align-items:flex-end;gap:10px;height:128px;margin-top:18px}
+  .trend-col{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;
+    justify-content:flex-end;gap:6px;min-width:0}
+  .trend-val{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .trend-bar{width:100%;max-width:34px;border-radius:8px 8px 4px 4px;background:#eec9b2;min-height:8px}
+  .trend-bar.sleep{background:#cfc9ec}
+  .trend-bar.today{background:#a44230}
+  .trend-bar.sleep.today{background:#5b5496}
+  .phone.night .trend-bar{background:#5a3d2e}
+  .phone.night .trend-bar.sleep{background:#3d3a5c}
+  .phone.night .trend-bar.today{background:#f0b48f}
+  .phone.night .trend-bar.sleep.today{background:#a49ae0}
+  .trend-day{font-size:11px;color:var(--faint);white-space:nowrap}
+  .trend-day.today{color:var(--accent);font-weight:700}
+  .rec-more-row{flex-wrap:wrap}
+  .rec-more-row button{flex:1 1 28%}
+
+  .placeholder{min-height:440px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:40px 32px}
+  .placeholder .ph-title{font-size:24px;font-weight:600}
+  .placeholder .ph-sub{font-size:14px;line-height:1.7;color:#8a7468;max-width:250px}
+
+  /* 高优先补齐：模式切换/待传/计时/批量/预览横幅 */
+  .mode-row{display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .mode-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+  .mode-seg button{border:0;background:transparent;color:var(--muted);min-height:36px;padding:0 16px;border-radius:999px;font-size:14px;font-weight:500}
+  .mode-seg button[aria-pressed="true"]{background:#a44230;color:#fff;font-weight:600}
+  .phone.night .mode-seg button[aria-pressed="true"]{background:#8a3a28}
+  .mode-note{font-size:13px;color:var(--muted)}
+  .pending-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;
+    border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:16px;padding:12px 16px;font-size:14px;line-height:1.5}
+  .pending-bar button{flex:none;border:0;background:transparent;color:var(--accent);font-size:14px;font-weight:700;padding:6px 0}
+  .feed-tools{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .feed-tools button{flex:1 1 28%;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:14px;min-height:48px;font-size:14px;font-weight:600;padding:6px 4px}
+  .timer-big{margin-top:20px;text-align:center;font-size:56px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+  .timer-sub{text-align:center;margin-top:6px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .timer-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+  .timer-btns .primary-btn,.timer-btns .soft-btn{margin-top:0}
+  .batch-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+  .batch-row .b-main{flex:1;font-size:16px}
+  .preview-banner{margin-top:16px;border:1px solid var(--line);background:var(--purple-soft);color:var(--ink);
+    border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.6;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .preview-banner button{flex:none;border:0;background:transparent;color:var(--accent);font-size:14px;font-weight:700;padding:6px 0}
+  .time-tools{display:flex;align-items:center;gap:18px;margin-top:14px;flex-wrap:wrap}
+  .time-tools button{border:0;background:transparent;padding:6px 0;color:var(--accent);font-size:14px;font-weight:600}
+  .seg-wrap{flex-wrap:wrap;border-radius:20px}
+  .seg-wrap button{flex:1 1 22%}
+  .approve-btns{display:flex;gap:8px;flex:none}
+  .count-big{margin-top:16px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+
+  /* tab bar */
+  .tabbar{position:relative;flex:none;display:flex;background:#fdf6ec;border-top:1px solid rgba(74,48,43,.07);
+    padding:7px 12px 24px}
+  .tabbar::after{content:"";position:absolute;left:50%;bottom:7px;transform:translateX(-50%);
+    width:134px;height:5px;border-radius:999px;background:rgba(28,23,20,.32)}
+  .tabbar button{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    min-height:46px;padding:2px 0 0;font-size:11px;line-height:1.3;color:#8a7468}
+  .tabbar button svg{width:25px;height:25px;display:block}
+  .tabbar button[aria-pressed="true"]{color:#a44230}
+  .tabbar .ico-on{display:none}
+  .tabbar button[aria-pressed="true"] .ico-on{display:block}
+  .tabbar button[aria-pressed="true"] .ico-off{display:none}
+
+  .toast{position:absolute;left:50%;bottom:96px;transform:translate(-50%,8px);background:rgba(43,33,27,.92);color:#fbf9f5;
+    font-size:13px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;
+    transition:opacity .22s ease,transform .22s ease;white-space:nowrap;max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .footnote{font-size:12px;line-height:1.6;color:var(--outer-muted);text-align:center;margin:0;padding:0 8px}
+  @media (max-width:480px){
+    .stage{padding:14px 10px 16px;gap:12px}
+    .segmented button{padding:0 14px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="controls">
+    <div class="controls-head">
+      <span class="controls-title">小陶罐成长记 · UI 预览</span>
+      <span class="controls-note" id="deviceSpec">iPhone 17 Pro Max · 440×956pt · 虚构数据</span>
+    </div>
+    <div class="control-row">
+      <div class="segmented" role="group" aria-label="页面切换">
+        <button type="button" data-page="time" aria-pressed="false">时光</button>
+        <button type="button" data-page="record" aria-pressed="true">记录</button>
+        <button type="button" data-page="mine" aria-pressed="false">我的</button>
+      </div>
+      <div class="segmented version" role="group" aria-label="版本切换">
+        <button type="button" data-version="current" aria-pressed="false">现行版</button>
+        <button type="button" data-version="redesign" aria-pressed="true">改版预览</button>
+      </div>
+      <div class="segmented version" role="group" aria-label="日夜切换">
+        <button type="button" data-mode="day" aria-pressed="true">日间</button>
+        <button type="button" data-mode="night" aria-pressed="false">夜间模式</button>
+      </div>
+      <div class="segmented version" role="group" aria-label="机型切换">
+        <button type="button" data-device="pm" aria-pressed="true">17 Pro Max</button>
+        <button type="button" data-device="17" aria-pressed="false">17</button>
+      </div>
+      <select class="dir-select" id="pageDir" aria-label="页面目录，直达任一页">
+        <optgroup label="主页面">
+          <option value="time">时光 journey</option>
+          <option value="record" selected>记录 timeline</option>
+          <option value="mine">我的 me</option>
+        </optgroup>
+        <optgroup label="子页面">
+          <option value="home">首页 home</option>
+          <option value="growth">成长 growth</option>
+          <option value="vaccine">接种 vaccine</option>
+          <option value="settings">档案与设置 settings</option>
+          <option value="recordEdit">记录编辑 record</option>
+          <option value="moments">成长时光 moments</option>
+          <option value="care">交接提醒报告 care</option>
+          <option value="family">家庭空间 family</option>
+          <option value="history">历史共享 history</option>
+          <option value="vault">加密备份 vault</option>
+          <option value="backup">备份与恢复 backup</option>
+        </optgroup>
+        <optgroup label="弹窗流程">
+          <option value="sheet:firstStage">首开选阶段/生日</option>
+          <option value="sheet:feedGuide">喂养方式引导</option>
+          <option value="sheet:breast">亲喂左右计时</option>
+          <option value="sheet:batch">手动批量补录喂奶</option>
+          <option value="sheet:feedback">反馈弹窗</option>
+          <option value="sheet:createFamily">创建家庭</option>
+          <option value="sheet:restore">备份恢复预览</option>
+        </optgroup>
+      </select>
+    </div>
+  </div>
+
+  <div class="phone-shell" id="phoneShell">
+  <div class="phone" id="phone" aria-label="小程序手机预览框">
+    <div class="screen-scroll" id="screenScroll">
+      <div class="statusbar" aria-hidden="true">
+        <span>23:34</span>
+        <span class="island"></span>
+        <span class="indicators">
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="#1c1714"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          5G
+          <span class="battery">77</span>
+        </span>
+      </div>
+      <div class="navbar">
+        <span class="navbar-title" id="navTitle">记录</span>
+        <span class="capsule" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="divider"></span><span class="target"></span></span>
+      </div>
+      <div id="screen"></div>
+    </div>
+
+    <nav class="tabbar" aria-label="小程序底栏">
+      <button type="button" data-page="time" aria-pressed="false">
+        <svg class="ico-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 8.2c0-2.2 1.6-3.8 3.8-4-.2 2.2-1.6 3.8-3.8 4Z"/><path d="M12 8.2c0-2.2-1.6-3.8-3.8-4 .2 2.2 1.6 3.8 3.8 4Z"/>
+          <path d="M12 8.2v2.3"/><path d="M7.5 10.5h9l.7 5.2c.3 2.4-1.6 4.3-4 4.3h-2.4c-2.4 0-4.3-1.9-4-4.3l.7-5.2Z"/>
+          <path d="M12 17.6c-.9-.7-1.6-1.3-1.6-2.1 0-.6.4-1 1-1 .3 0 .5.1.6.3.1-.2.3-.3.6-.3.6 0 1 .4 1 1 0 .8-.7 1.4-1.6 2.1Z"/>
+        </svg>
+        <svg class="ico-on" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 8.2c0-2.4 1.8-4.1 4.2-4.3-.2 2.4-1.8 4.1-4.2 4.3Z"/><path d="M12 8.2c0-2.4-1.8-4.1-4.2-4.3.2 2.4 1.8 4.1 4.2 4.3Z"/>
+          <path d="M7.2 10.3h9.6l.8 5.4c.3 2.6-1.7 4.6-4.3 4.6h-2.6c-2.6 0-4.6-2-4.3-4.6l.8-5.4Z"/>
+          <path d="M12 17.8c-1-.8-1.8-1.5-1.8-2.3 0-.7.5-1.1 1.1-1.1.3 0 .6.1.7.4.1-.3.4-.4.7-.4.6 0 1.1.4 1.1 1.1 0 .8-.8 1.5-1.8 2.3Z" fill="#fdf6ec"/>
+        </svg>
+        时光
+      </button>
+      <button type="button" data-page="record" aria-pressed="true">
+        <svg class="ico-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="4" width="13" height="16" rx="2"/><path d="M8.5 9h6M8.5 12.5h6M8.5 16h3.5"/>
+          <path d="m15.5 17.5 3.8-3.8 1.7 1.7-3.8 3.8-2.2.5.5-2.2Z"/>
+        </svg>
+        <svg class="ico-on" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="4.5" y="3.5" width="14" height="17" rx="2.5"/>
+          <path d="M8 8.5h7M8 12h7M8 15.5h4" stroke="#fdf6ec" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+          <path d="m15.8 18.2 4-4 1.9 1.9-4 4-2.4.5.5-2.4Z"/>
+        </svg>
+        记录
+      </button>
+      <button type="button" data-page="mine" aria-pressed="false">
+        <svg class="ico-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.6"/><path d="M5 20c.9-3.4 3.7-5.1 7-5.1s6.1 1.7 7 5.1"/>
+        </svg>
+        <svg class="ico-on" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.8"/>
+          <path d="M4.5 20c.8-3.6 3.8-5.4 7.5-5.4s6.7 1.8 7.5 5.4c.1.6-.3 1-1 1h-13c-.7 0-1.1-.4-1-1Z"/>
+        </svg>
+        我的
+      </button>
+    </nav>
+    <div class="sheet-backdrop" id="sheetBackdrop" hidden><div class="sheet" id="sheetBox" role="dialog" aria-modal="true" aria-label="底部弹层"></div></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="undo-bar" id="undoBar" hidden role="status" aria-live="polite"><span id="undoText"></span><button type="button" id="undoBtn" disabled>撤销</button></div>
+  </div>
+  </div>
+
+  <p class="footnote" id="footnote">改版预览：近白暖纸 · 上方目录可直达任一页 · 记录页右上角「夜间模式」一键切换（虚构数据）</p>
+</main>
+
+<script>
+(function () {
+  var state = { page: "record", sub: null, version: "redesign", device: "pm", night: false, nightAuto: true,
+    feedTotal: 670, feedCount: 5, diaperCount: 6, sleeping: true, careTab: "交接",
+    recDay: 29, trend: "feed", presets: [130, 60, 90, 120, 150],
+    todos: [{ t: "维生素 D", s: "每天 1 滴，喂奶后吃", done: false },
+      { t: "趴着玩一会儿", s: "醒着的时候练抬头", done: true }],
+    showSec: { sleep: true, feed: true, diaper: true, todo: true, detail: true, trend: true },
+    babyName: "陶陶", birth: "2026-10-01", role: "爸爸", stage: "已出生",
+    feedMode: "", sharedMode: "family", pending: 2, familyPreview: false,
+    vaccinePlan: "国家程序", shareRange: "从现在开始", inviteCode: "", inviteLeft: 0,
+    pendingMember: "奶奶", members: ["陶陶妈", "爸爸"],
+    vaccines: [
+      { name: "乙肝 · 第 2 针", plan: "2026-12-02", done: true, doneDate: "2026-12-02", place: "社区卫生服务中心" },
+      { name: "脊灰 · 第 1 针", plan: "2026-12-02", done: true, doneDate: "2026-12-02", place: "社区卫生服务中心" },
+      { name: "百白破 · 第 1 针", plan: "2027-01-05", done: false, doneDate: "", place: "" },
+      { name: "脊灰 · 第 2 针", plan: "2027-01-05", done: false, doneDate: "", place: "" }] };
+  var DEVICES = {
+    pm: { w: 440, h: 956, spec: "iPhone 17 Pro Max · 440×956pt · 虚构数据" },
+    "17": { w: 402, h: 874, spec: "iPhone 17 · 402×874pt · 虚构数据" }
+  };
+  var phone = document.getElementById("phone");
+  var phoneShell = document.getElementById("phoneShell");
+  var deviceSpec = document.getElementById("deviceSpec");
+
+  /* Frame keeps the exact device pt size; scale down proportionally to fit the viewport. */
+  function fitPhone() {
+    var d = DEVICES[state.device];
+    var stage = document.querySelector(".stage");
+    var controls = document.querySelector(".controls");
+    var footnote = document.getElementById("footnote");
+    var stageStyle = window.getComputedStyle(stage);
+    var padX = parseFloat(stageStyle.paddingLeft) + parseFloat(stageStyle.paddingRight);
+    var padY = parseFloat(stageStyle.paddingTop) + parseFloat(stageStyle.paddingBottom);
+    var gap = parseFloat(stageStyle.rowGap) || 16;
+    var availW = stage.clientWidth - padX;
+    var availH = window.innerHeight - padY - gap * 2 -
+      controls.offsetHeight - footnote.offsetHeight;
+    availH = Math.max(availH, 520);
+    var outerW = d.w + 20, outerH = d.h + 20;
+    var scale = Math.min(1, availW / outerW, availH / outerH);
+    phone.style.width = d.w + "px";
+    phone.style.height = d.h + "px";
+    phone.style.transform = "scale(" + scale + ")";
+    phoneShell.style.width = outerW * scale + "px";
+    phoneShell.style.height = outerH * scale + "px";
+    deviceSpec.textContent = d.spec;
+  }
+  var sleepTimer = null;
+  var screen = document.getElementById("screen");
+  var navTitle = document.getElementById("navTitle");
+  var scrollBox = document.getElementById("screenScroll");
+  var toast = document.getElementById("toast");
+  var toastTimer = null;
+  var NAV = { time: "小陶罐 · 时光", record: "小陶罐", mine: "我的",
+    home: "首页", growth: "成长", vaccine: "接种计划", settings: "档案与设置",
+    recordEdit: "记录编辑", moments: "成长时光", care: "交接提醒报告",
+    family: "家庭空间", history: "历史共享", vault: "加密备份", backup: "备份与恢复" };
+  /* 子页归属的底栏主页面（原家庭 legacy 按已定不做入口） */
+  var PARENT = { home: "record", growth: "record", vaccine: "mine", settings: "mine",
+    recordEdit: "record", moments: "time", care: "record", family: "mine",
+    history: "mine", vault: "mine", backup: "mine" };
+
+  var undoBar = document.getElementById("undoBar");
+  var undoText = document.getElementById("undoText");
+  var undoTimer = null;
+  var undoHandler = null;
+  function hideUndo() {
+    undoBar.classList.remove("show");
+    undoBar.hidden = true;
+    document.getElementById("undoBtn").disabled = true;
+    undoHandler = null;
+    clearTimeout(undoTimer);
+    undoTimer = null;
+  }
+  function showUndo(text, revert) {
+    undoText.textContent = text;
+    undoHandler = revert;
+    document.getElementById("undoBtn").disabled = false;
+    undoBar.hidden = false;
+    requestAnimationFrame(function () { undoBar.classList.add("show"); });
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(hideUndo, 5000);
+  }
+  document.getElementById("undoBtn").addEventListener("click", function () {
+    if (!undoHandler) return;
+    var revert = undoHandler;
+    hideUndo();
+    revert();
+    showToast("已撤销");
+  });
+
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 2200);
+  }
+
+  var DIAPER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#2e6b57" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M4 4.5h16V9c0 5-3.6 9.5-8 9.5S4 14 4 9V4.5Z"/>' +
+    '<path d="M4 7.5h16"/>' +
+    '<path d="M4.2 9.5c2.3.2 3.8 1.8 3.8 4.2"/>' +
+    '<path d="M19.8 9.5c-2.3.2-3.8 1.8-3.8 4.2"/></svg>';
+
+  var CHEV_R = '<svg class="chev-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+  var CHEV_R_SM = '<svg class="chev-ico chev-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+  var CHEV_D = '<svg class="chev-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>';
+
+  function rowIcon(text) {
+    if (text.indexOf("换尿布") !== -1) {
+      return '<span class="row-ico row-ico-diaper" aria-hidden="true">' + DIAPER_SVG + "</span>";
+    }
+    if (text.indexOf("奶粉") !== -1 || text.indexOf("喂奶") !== -1) {
+      return '<span class="row-ico row-ico-feed" aria-hidden="true">🍼</span>';
+    }
+    if (text.indexOf("睡") !== -1) {
+      return '<span class="row-ico row-ico-sleep" aria-hidden="true">🌙</span>';
+    }
+    return '<span class="row-ico row-ico-feed" aria-hidden="true">🌱</span>';
+  }
+
+  function rows(list) {
+    return '<div class="day-rows">' + list.map(function (r) {
+      return '<div class="day-row">' + rowIcon(r) +
+        '<span class="row-text">' + r + "</span></div>";
+    }).join("") + "</div>";
+  }
+
+  function timeHTML() {
+    var stages = [["🍼", "婴儿期"], ["🐻", "幼儿期"], ["🎒", "学龄前"]];
+    var rail = stages.map(function (s, i) {
+      return '<button type="button" class="station" data-stage aria-pressed="' + (i === 0) + '">' +
+        '<span class="circle-wrap"><span class="circle">' + s[0] + "</span></span>" + s[1] + "</button>";
+    }).join("");
+    var day29 = ["19:55 奶粉 140 ml"];
+    return (
+      '<div class="mpage">' +
+        '<div class="time-head"><h1 class="big-title">时光</h1>' +
+          '<button type="button" class="link" data-action="更多">更多</button></div>' +
+        '<div class="rail" role="group" aria-label="成长阶段">' + rail + "</div>" +
+        '<div class="time-actions">' +
+          '<button type="button" class="add-photo" data-open-sheet="photo">+ 加照片</button>' +
+          '<button type="button" class="add-growth" data-open-sheet="growthSheet">+ 记成长</button>' +
+        "</div>" +
+        '<button type="button" class="by-date" data-open-sheet="pickDate">按日期查看或补录' + CHEV_R_SM + "</button>" +
+        '<div class="tl">' +
+          '<section class="daycard small-dot">' +
+            '<button type="button" class="day-head stack" data-day aria-expanded="false">' +
+              '<span class="day-date">2026-12-29</span>' +
+              '<span class="day-age">出生第 90 天 · 已满 2 个月 · <span data-toggle-word>展开 1 条</span></span>' +
+            "</button>" +
+            '<div data-day-body hidden>' + rows(day29) + "</div>" +
+          "</section>" +
+          '<section class="daycard small-dot">' +
+            '<div class="day-head inline"><span class="day-date">2026-12-28</span>' +
+              '<span class="day-age">出生第 89 天</span></div>' +
+            '<div class="empty-day"><p>还没有记录，点记录页记第一条</p>' +
+              '<button type="button" class="empty-go" data-go-record>去记录</button></div>' +
+          "</section>" +
+          '<section class="daycard">' +
+            '<div class="day-head inline"><span class="day-date">2026-11-01</span>' +
+              '<span class="day-age">出生第 32 天 · 已满 1 个月</span></div>' +
+            '<div class="milestone"><span aria-hidden="true">🌕</span>满月</div>' +
+          "</section>" +
+          '<section class="daycard">' +
+            '<div class="day-head inline"><span class="day-date">2026-10-01</span>' +
+              '<span class="day-age">出生第 1 天 · 已满 0 个月</span></div>' +
+            '<div class="milestone"><span aria-hidden="true">🎂</span>出生</div>' +
+          "</section>" +
+        "</div>" +
+      "</div>"
+    );
+  }
+
+  function recordHTML() {
+    function chips(group, cls, items) {
+      return items.map(function (label) {
+        return '<button type="button" class="chip ' + cls + '" data-chip="' + group +
+          '" aria-pressed="false">' + label + "</button>";
+      }).join("");
+    }
+    return (
+      '<div class="mpage">' +
+        '<div class="rec-head">' +
+          "<div><h1 class=\"big-title\">记录</h1>" +
+            '<button type="button" class="rec-date" data-open-sheet="pickDate">今天 · 2026-12-29' + CHEV_D + "</button></div>" +
+          '<div class="rec-head-btns">' +
+            '<button type="button" class="link" data-action="家庭">家庭</button>' +
+            '<button type="button" class="pill-add" data-open-sheet="backfill">+ 补录</button>' +
+          "</div>" +
+        "</div>" +
+        '<div class="rec-sub"><span>陶陶 · 可记录</span>' +
+          '<button type="button" class="link" data-action="刷新">刷新</button></div>' +
+
+        '<section class="rec-card">' +
+          '<div class="card-head"><span class="card-title">今日汇总</span>' +
+            '<button type="button" class="link" data-open-sheet="detail" data-tab="feed">查看详情' + CHEV_R_SM + "</button></div>" +
+          '<div class="sum-grid">' +
+            '<div class="sum-tile tile-feed"><div class="lbl">喂奶</div><div class="val">670 <small>ml</small></div></div>' +
+            '<div class="sum-tile tile-diaper"><div class="lbl">尿布</div><div class="val">6 <small>次</small></div></div>' +
+            '<div class="sum-tile tile-sleep"><div class="lbl">睡眠</div><div class="val">7小时27分</div></div>' +
+          "</div>" +
+          '<div class="last-feed">上次喂奶 · 2026-12-29 19:55 · 奶粉 · 140 mL<br>' +
+            '<span class="dim">219 分钟前 · 间隔 177 分钟</span></div>' +
+        "</section>" +
+
+        '<section class="rec-card">' +
+          '<div class="card-head"><span class="card-title"><span class="drag" aria-hidden="true">⠿</span>快捷睡眠</span>' +
+            '<span class="card-hint" data-sleep-hint>已睡 3小时38分</span></div>' +
+          '<button type="button" class="sleep-btn" data-sleep aria-pressed="true"><span aria-hidden="true">🌙</span><span data-sleep-word>结束睡眠</span></button>' +
+        "</section>" +
+
+        '<section class="rec-card">' +
+          '<div class="card-head"><span class="card-title"><span class="drag" aria-hidden="true">⠿</span>快捷喂奶<span class="feed-ml">ml</span></span>' +
+            '<span class="card-hint">今天 5 次</span></div>' +
+          '<div class="chip-row">' + chips("feed", "chip-feed", ["130", "60", "90", "120", "150"]) + "</div>" +
+          '<div class="feed-links">' +
+            '<button type="button" data-action="近7天参考">近7天参考</button>' +
+            '<button type="button" data-action="自定义奶量">自定义奶量</button>' +
+            '<button type="button" data-action="改预设">改预设</button>' +
+          "</div>" +
+        "</section>" +
+
+        '<section class="rec-card">' +
+          '<div class="card-head"><span class="card-title"><span class="drag" aria-hidden="true">⠿</span>快捷尿布</span>' +
+            '<span class="card-hint">今天 6 次</span></div>' +
+          '<div class="chip-row">' + chips("diaper", "chip-diaper", ["尿湿", "便便", "混合"]) + "</div>" +
+        "</section>" +
+
+        '<div class="rec-foot">' +
+          '<button type="button" class="manual" data-action="手动批量补录喂奶">手动批量补录喂奶</button>' +
+          '<button type="button" class="more" data-action="更多">更多' + CHEV_D + "</button>" +
+        "</div>" +
+      "</div>"
+    );
+  }
+
+  function mineHTML() {
+    return (
+      '<div class="mine-page">' +
+        '<h1 class="mine-heading">我的</h1>' +
+        '<section class="user-card">' +
+          '<div class="user-name"><span class="sprout" aria-hidden="true">🌱</span>小陶罐用户</div>' +
+          '<div class="user-id">小陶罐号 a1b2c3d4e5f60718293a4b5c6d7e8f90</div>' +
+          '<button type="button" class="btn btn-primary" data-open-sheet="familySheet"><span>宝宝与家庭</span>' + CHEV_R + "</button>" +
+          '<button type="button" class="btn btn-soft" data-open-sheet="security">账号设置</button>' +
+        "</section>" +
+        '<p class="mine-note">账号可单独使用。登录不会上传本机日记、照片和记录。换机请使用原设备的完整备份恢复。</p>' +
+        '<section class="entry-card">' +
+          '<button type="button" class="entry-row" data-action="本机档案与设置"><span>本机档案与设置</span>' + CHEV_R + "</button>" +
+          '<button type="button" class="entry-row" data-action="接种计划"><span>接种计划</span>' + CHEV_R + "</button>" +
+          '<button type="button" class="entry-row" data-action="备份到手机与恢复"><span>备份到手机与恢复</span>' + CHEV_R + "</button>" +
+        "</section>" +
+        '<section class="feedback-card">' +
+          '<button type="button" class="btn btn-soft" data-action="向开发者反馈">向开发者反馈</button>' +
+          '<p class="card-sub">请在微信反馈页确认后提交，避免填写宝宝资料或附带私人照片。复制反馈仅保存到剪贴板。</p>' +
+        "</section>" +
+      "</div>"
+    );
+  }
+
+  var BOTTLE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M10 2.8h4"/><path d="M10.6 2.8v3.4h2.8V2.8"/>' +
+    '<path d="M9.2 9.2c0-1.7 1.2-3 2.8-3s2.8 1.3 2.8 3V19a2.2 2.2 0 0 1-2.2 2h-1.2A2.2 2.2 0 0 1 9.2 19V9.2Z"/>' +
+    '<path d="M9.2 12.6h5.6"/><path d="M12.8 15.6h2"/><path d="M12.8 18.4h2"/></svg>';
+  var MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M20.2 14.6A8.6 8.6 0 1 1 9.4 3.8a7 7 0 1 0 10.8 10.8Z"/></svg>';
+  /* 记录页标题行右上角的夜间模式胶囊（只留记录页）：点一下整页暖黑，再点回日间，与顶部日夜切换共用 state.night */
+  function nightPillHTML() {
+    return '<button type="button" class="night-pill" data-night-pill aria-pressed="' + state.night +
+      '" aria-label="' + (state.night ? "关掉夜间模式" : "打开夜间模式") + '">' + MOON_SVG + "夜间模式</button>";
+  }
+  var DIAPER_LINE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M4 4.5h16V9c0 5-3.6 9.5-8 9.5S4 14 4 9V4.5Z"/><path d="M4 7.5h16"/>' +
+    '<path d="M4.2 9.5c2.3.2 3.8 1.8 3.8 4.2"/><path d="M19.8 9.5c-2.3.2-3.8 1.8-3.8 4.2"/></svg>';
+  var SPROUT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 21v-8"/><path d="M12 13c0-3.4 2.4-5.6 6-5.8-.2 3.6-2.4 5.8-6 5.8Z"/>' +
+    '<path d="M12 10.5c0-3-2-4.9-5-5.1.2 3.1 2 5 5 5.1Z"/></svg>';
+
+  function rowIconLine(text) {
+    if (text.indexOf("换尿布") !== -1) {
+      return '<span class="row-ico" style="color:#2e6b57" aria-hidden="true">' + DIAPER_LINE_SVG + "</span>";
+    }
+    if (text.indexOf("奶粉") !== -1 || text.indexOf("喂奶") !== -1) {
+      return '<span class="row-ico" style="color:#a44230" aria-hidden="true">' + BOTTLE_SVG + "</span>";
+    }
+    if (text.indexOf("睡") !== -1) {
+      return '<span class="row-ico" style="color:#5b5496" aria-hidden="true">' + MOON_SVG + "</span>";
+    }
+    return '<span class="row-ico" style="color:#a44230" aria-hidden="true">' + SPROUT_SVG + "</span>";
+  }
+
+  function rowsLine(list) {
+    return '<div class="day-rows">' + list.map(function (r) {
+      return '<button type="button" class="day-row day-row-btn" data-goto="recordEdit" aria-label="编辑这条记录：' + r + '">' +
+        rowIconLine(r) + '<span class="row-text">' + r + "</span>" + CHEV_R_SM + "</button>";
+    }).join("") + "</div>";
+  }
+
+  /* 通栏照片占位图（示意）：暖色小景 + 日期角标，落地时换真实照片 */
+  var PHOTO_PLACEHOLDER =
+    '<div class="day-photo" role="img" aria-label="照片占位图示意">' +
+    '<svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<rect width="400" height="260" fill="#f3e7d8"/>' +
+      '<circle cx="318" cy="58" r="30" fill="#f2a183"/>' +
+      '<path d="M0 196c70-44 140-52 210-26 60 22 120 16 190-14v104H0Z" fill="#e4cdb2"/>' +
+      '<path d="M0 228c80-34 170-34 250-10 55 16 105 12 150-4v46H0Z" fill="#d3b28c"/>' +
+      '<g stroke="#8a6a4a" stroke-width="5" stroke-linecap="round" fill="none">' +
+        '<path d="M200 226v-58"/>' +
+        '<path d="M200 178c0-26 18-42 46-44-2 28-18 44-46 44Z" fill="#a8bf9a"/>' +
+        '<path d="M200 160c0-22-15-36-38-38 2 24 15 37 38 38Z" fill="#bccfae"/>' +
+      "</g>" +
+      '<path d="M158 226h84l6 22c1 6-4 10-10 10h-76c-6 0-11-4-10-10Z" fill="#a44230"/>' +
+    "</svg>" +
+    '<span class="photo-date">2026-12-29 · 出生第 90 天</span></div>';
+
+  function rTimeHTML() {
+    var stages = [["🍼", "婴儿期"], ["🐻", "幼儿期"], ["🎒", "学龄前"]];
+    var rail = stages.map(function (st, i) {
+      return '<button type="button" class="station" data-stage aria-pressed="' + (i === 0) + '">' +
+        '<span class="circle-wrap"><span class="circle">' + st[0] + "</span></span>" + st[1] + "</button>";
+    }).join("");
+    return (
+      '<div class="mpage">' +
+        '<div class="time-head"><h1 class="big-title">时光</h1>' +
+          '<button type="button" class="link" data-goto="moments">更多</button></div>' +
+        '<div class="rail" role="group" aria-label="成长阶段">' + rail + "</div>" +
+        '<div class="time-actions">' +
+          '<button type="button" class="add-photo" data-open-sheet="photo">+ 加照片</button>' +
+          '<button type="button" class="add-growth" data-open-sheet="growthSheet">+ 记成长</button>' +
+        "</div>" +
+        '<button type="button" class="by-date" data-open-sheet="pickDate">按日期查看或补录' + CHEV_R_SM + "</button>" +
+        '<div class="time-tools">' +
+          '<button type="button" data-family-preview aria-pressed="' + state.familyPreview + '">' +
+            (state.familyPreview ? "退出家人预览" : "家人预览") + "</button>" +
+          '<button type="button" data-open-sheet="firstStage">首开选阶段</button>' +
+          '<button type="button" data-open-sheet="feedback">向开发者反馈</button>' +
+        "</div>" +
+        (state.familyPreview
+          ? '<div class="preview-banner"><span>家人预览中：家人看到的就是这样，私人备注不会出现。</span>' +
+            '<button type="button" data-family-preview>退出预览</button></div>' : "") +
+        '<div class="tl">' +
+          '<section class="daycard small-dot">' +
+            '<button type="button" class="day-head stack" data-day aria-expanded="true">' +
+              '<span class="day-date">2026-12-29</span>' +
+              '<span class="day-age">出生第 90 天 · 已满 2 个月 · <span data-toggle-word>收起</span></span>' +
+            "</button>" +
+            '<div data-day-body>' + PHOTO_PLACEHOLDER +
+              rowsLine(TODAY_ALL.slice(0, 6).map(function (r) { return r[0] + " " + r[1]; })) +
+              '<p class="note-line">和记录页当天明细是同一份，新增记录会同步出现在这里。</p>' +
+            "</div>" +
+          "</section>" +
+          '<section class="daycard">' +
+            '<div class="day-head inline"><span class="day-date">2026-11-01</span>' +
+              '<span class="day-age">出生第 32 天 · 已满 1 个月</span></div>' +
+            '<div class="milestone"><span class="row-ico" style="color:#a44230" aria-hidden="true">' + SPROUT_SVG + "</span>满月</div>" +
+          "</section>" +
+          '<section class="daycard">' +
+            '<div class="day-head inline"><span class="day-date">2026-10-01</span>' +
+              '<span class="day-age">出生第 1 天 · 已满 0 个月</span></div>' +
+            '<div class="milestone"><span class="row-ico" style="color:#a44230" aria-hidden="true">' + SPROUT_SVG + "</span>出生</div>" +
+          "</section>" +
+        "</div>" +
+      "</div>"
+    );
+  }
+
+  function rRecordHTML() {
+    function chips(group, cls, items) {
+      return items.map(function (label) {
+        return '<button type="button" class="r-chip ' + cls + '" data-chip="' + group +
+          '" data-value="' + label + '" aria-pressed="false">' + label + "</button>";
+      }).join("");
+    }
+    var isToday = state.recDay === 29;
+    var dateLabel = isToday ? "今天 · 2026-12-29" : "2026-12-" + state.recDay;
+    var html = '<div class="r-page">' +
+      '<div class="r-headrow"><h1 class="r-title">记录</h1>' +
+        '<span class="head-actions">' + nightPillHTML() +
+        '<button type="button" class="r-add" data-open-sheet="backfill">+ 补录</button></span></div>' +
+      '<div class="r-sub"><button type="button" class="r-date" data-open-sheet="pickDate">' +
+        dateLabel + CHEV_D + "</button> · " +
+        (state.sharedMode === "family" ? "和陶陶妈一起记" : "个人记录，只自己看") + "</div>" +
+      '<div class="mode-row"><span class="mode-seg" role="group" aria-label="个人或家庭记录">' +
+        '<button type="button" data-shared-mode="personal" aria-pressed="' + (state.sharedMode === "personal") + '">个人记录</button>' +
+        '<button type="button" data-shared-mode="family" aria-pressed="' + (state.sharedMode === "family") + '">家庭记录</button></span>' +
+        '<span class="mode-note">' + (state.sharedMode === "family" ? "家人能看到新记的" : "家人看不到") + "</span></div>" +
+      (state.sharedMode === "family" && state.pending > 0
+        ? '<div class="pending-bar"><span>有 ' + state.pending + ' 条还没传给家人，网络好了会自动传。</span>' +
+          '<button type="button" data-pending-retry>现在重试</button></div>' : "") +
+      '<div class="r-sum-head"><span class="t">' + (isToday ? "今日汇总" : "当日汇总") + "</span>" +
+        '<button type="button" data-open-sheet="detail" data-tab="feed">查看详情' + CHEV_R_SM + "</button></div>" +
+      '<div class="r-sum">' +
+        '<button type="button" class="r-sum-item" data-open-sheet="detail" data-tab="feed" aria-label="看喂奶详情">' +
+          '<div class="lbl">喂奶</div>' +
+          '<div class="val"><span data-sum-feed>' + state.feedTotal + '</span> <small>ml</small></div></button>' +
+        '<button type="button" class="r-sum-item" data-open-sheet="detail" data-tab="diaper" aria-label="看尿布详情">' +
+          '<div class="lbl">尿布</div>' +
+          '<div class="val"><span data-sum-diaper>' + state.diaperCount + '</span> <small>次</small></div></button>' +
+        '<button type="button" class="r-sum-item" data-open-sheet="detail" data-tab="sleep" aria-label="看睡眠详情">' +
+          '<div class="lbl">睡眠</div>' +
+          '<div class="val sleep">7时27分</div></button>' +
+      "</div>" +
+      '<div class="r-last">上次 19:55 喝了 140ml · 3小时39分前</div>';
+
+    if (state.showSec.todo) {
+      html += '<section class="r-section">' +
+        '<div class="r-section-head"><span class="r-section-title">今日待办</span>' +
+          '<button type="button" class="add-line-btn" data-open-sheet="reminder">+ 加提醒</button></div>' +
+        '<div class="todo-list">' + state.todos.map(function (t, i) {
+          return '<button type="button" class="todo-row' + (t.done ? " done" : "") +
+            '" data-todo="' + i + '" aria-pressed="' + t.done + '">' +
+            '<span class="todo-check" aria-hidden="true">' + (t.done ? "✓" : "") + "</span>" +
+            '<span class="todo-main"><span class="todo-t">' + t.t + "</span>" +
+            '<span class="todo-s">' + t.s + "</span></span>" +
+            '<span class="pill ' + (t.done ? "pill-done" : "pill-todo") + '">' +
+            (t.done ? "已完成" : "还没做") + "</span></button>";
+        }).join("") + "</div></section>";
+    }
+
+    if (state.showSec.sleep) {
+      html += '<section class="r-section">' +
+        '<div class="r-section-head"><span class="r-section-title"><span style="color:#5b5496">' + MOON_SVG + "</span>睡眠</span>" +
+          '<span class="r-hint" data-sleep-hint>' + (state.sleeping ? "已睡 3小时38分" : "还没开始睡") + "</span></div>" +
+        '<button type="button" class="r-sleep-btn" data-sleep aria-pressed="' + state.sleeping + '">' + MOON_SVG +
+          '<span data-sleep-word>' + (state.sleeping ? "结束睡眠 · 已睡 3小时38分" : "开始睡眠") + "</span></button>" +
+      "</section>";
+    }
+
+    if (state.showSec.feed) {
+      html += '<section class="r-section">' +
+        '<div class="r-section-head"><span class="r-section-title"><span style="color:#a44230">' + BOTTLE_SVG + "</span>喂奶<small>ml</small></span>" +
+          '<span class="r-hint" data-count-feed>今天 ' + state.feedCount + " 次</span></div>" +
+        '<button type="button" class="r-repeat r-repeat-feed" data-repeat="feed">' +
+          '<span>按上次记</span><span class="r-repeat-sub">上次 140ml · 3小时前</span></button>' +
+        '<div class="r-chip-row">' + chips("feed", "r-chip-feed", state.presets.map(String)) + "</div>" +
+        '<div class="feed-ref"><span>近7天平均每天 644 ml，每次约 135 ml</span>' +
+          '<button type="button" data-open-sheet="preset">改预设</button></div>' +
+        '<div class="feed-tools">' +
+          '<button type="button" data-open-sheet="feedGuide">喂养方式' + (state.feedMode ? " · " + state.feedMode : "") + "</button>" +
+          '<button type="button" data-open-sheet="breast">亲喂计时</button>' +
+          '<button type="button" data-open-sheet="batch">批量补录</button>' +
+        "</div>" +
+      "</section>";
+    }
+
+    if (state.showSec.diaper) {
+      html += '<section class="r-section">' +
+        '<div class="r-section-head"><span class="r-section-title"><span style="color:#2e6b57">' + DIAPER_LINE_SVG + "</span>尿布</span>" +
+          '<span class="r-hint" data-count-diaper>今天 ' + state.diaperCount + " 次</span></div>" +
+        '<button type="button" class="r-repeat r-repeat-diaper" data-repeat="diaper">' +
+          '<span>按上次记</span><span class="r-repeat-sub">上次尿湿</span></button>' +
+        '<div class="r-chip-row">' + chips("diaper", "r-chip-diaper", ["尿湿", "便便", "混合"]) + "</div>" +
+      "</section>";
+    }
+
+    if (state.showSec.detail) {
+      html += '<section class="r-section">' +
+        '<div class="r-section-head"><span class="r-section-title">' +
+          (isToday ? "今天明细" : "当天明细") + "</span>" +
+          '<span class="r-hint">共 ' + TODAY_ALL.length + " 条 · 点一条可改</span></div>" +
+        '<div class="detail-list">' + TODAY_ALL.map(function (r) {
+          return '<button type="button" class="detail-row" data-goto="recordEdit" ' +
+            'aria-label="编辑 ' + r[0] + " " + r[1] + '">' +
+            '<span class="d-time">' + r[0] + '</span><span class="d-main">' + r[1] + "</span>" +
+            CHEV_R_SM + "</button>";
+        }).join("") + "</div></section>";
+    }
+
+    if (state.showSec.trend) {
+      html += '<section class="r-section">' +
+        '<div class="r-section-head"><span class="r-section-title">近7天趋势</span>' +
+          '<span class="trend-seg" role="group" aria-label="趋势切换">' +
+            '<button type="button" data-trend="feed" aria-pressed="' + (state.trend === "feed") + '">喂奶</button>' +
+            '<button type="button" data-trend="sleep" aria-pressed="' + (state.trend === "sleep") + '">睡眠</button>' +
+          "</span></div>" +
+        '<div class="trend-bars" data-trend-bars>' + trendBarsHTML() + "</div>" +
+        '<div class="feed-ref"><span data-trend-note>' +
+          (state.trend === "feed" ? "单位 ml · 今天到现在 " + state.feedTotal + " ml" : "单位 小时 · 每天睡多久") +
+        "</span></div></section>";
+    }
+
+    html += '<section class="rec-more">' +
+        '<div class="r-section-head"><span class="r-section-title">更多</span></div>' +
+        '<div class="rec-more-row">' +
+          '<button type="button" data-goto="growth">成长</button>' +
+          '<button type="button" data-goto="vaccine">接种</button>' +
+          '<button type="button" data-goto="care">交接提醒</button>' +
+          '<button type="button" data-open-sheet="pumping">吸奶</button>' +
+          '<button type="button" data-open-sheet="entries">入口管理</button>' +
+        "</div>" +
+      "</section>" +
+    "</div>";
+    return html;
+  }
+
+  function rMineHTML() {
+    var entries = [["成长记录", "growth"], ["成长时光", "moments"], ["接种计划", "vaccine"],
+      ["交接提醒报告", "care"], ["备份与恢复", "backup"], ["档案与设置", "settings"]];
+    var rowsHtml = entries.map(function (e) {
+      return '<button type="button" class="mine-v3-row" data-goto="' + e[1] + '">' +
+        "<span>" + e[0] + "</span>" + CHEV_R + "</button>";
+    }).join("") +
+      '<button type="button" class="mine-v3-row" data-open-sheet="profile"><span>编辑资料</span>' + CHEV_R + "</button>" +
+      '<button type="button" class="mine-v3-row" data-open-sheet="security"><span>账号安全</span>' + CHEV_R + "</button>";
+    return '<div class="mine-v3">' +
+      '<div class="mine-v3-head"><h1 class="mine-v3-title">我的</h1></div>' +
+      '<section class="family-card">' +
+        '<div class="family-name">陶陶的家庭</div>' +
+        '<div class="family-sub">2 位家人一起记</div>' +
+        '<button type="button" class="family-btn" data-open-sheet="familySheet">宝宝与家庭</button>' +
+      "</section>" +
+      '<section class="mine-v3-entries">' + rowsHtml + "</section>" +
+      '<button type="button" class="mine-v3-feedback" data-action="向开发者反馈">向开发者反馈</button>' +
+    "</div>";
+  }
+
+  /* ===== 子页（Codex 交接页面同风格补齐，虚构数据） ===== */
+  var CHEV_L = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+  function subShell(title, code, desc, body) {
+    return '<div class="sub-page">' +
+      '<div class="sub-top"><button type="button" class="sub-back" data-back>' + CHEV_L + "返回</button>" +
+      '<span class="sub-code">' + code + " · 虚构数据</span></div>" +
+      '<h1 class="sub-title">' + title + "</h1>" +
+      (desc ? '<p class="sub-desc">' + desc + "</p>" : "") + body + "</div>";
+  }
+  function cellGoto(label, sub, goto, val) {
+    return '<button type="button" class="cell-row" data-goto="' + goto + '"><span class="cell-main">' + label +
+      (sub ? '<span class="cell-sub">' + sub + "</span>" : "") + '</span><span class="cell-val">' +
+      (val || "") + CHEV_R + "</span></button>";
+  }
+  function cellPill(label, sub, pill, pillCls) {
+    return '<div class="cell-row"><span class="cell-main">' + label +
+      (sub ? '<span class="cell-sub">' + sub + "</span>" : "") +
+      '</span><span class="pill ' + pillCls + '">' + pill + "</span></div>";
+  }
+  function cellToggle(label, sub, on, extra) {
+    return '<div class="cell-row"><span class="cell-main">' + label +
+      (sub ? '<span class="cell-sub">' + sub + "</span>" : "") +
+      '</span><button type="button" class="toggle" ' + (extra || "data-toggle") +
+      ' aria-pressed="' + on + '" aria-label="' + label + '"></button></div>';
+  }
+
+  function homeHTML() {
+    return subShell("陶陶今天", "home", "出生第 90 天 · 和陶陶妈一起记",
+      '<div class="stat-row">' +
+        '<div class="stat-item"><div class="lbl">喂奶</div><div class="val">' + state.feedTotal + ' <small>ml</small></div></div>' +
+        '<div class="stat-item"><div class="lbl">尿布</div><div class="val">' + state.diaperCount + ' <small>次</small></div></div>' +
+        '<div class="stat-item"><div class="lbl">睡眠</div><div class="val">7时27分</div></div>' +
+      "</div>" +
+      '<button type="button" class="next-card" data-goto="vaccine">' +
+        '<div class="next-k">下一针</div><div class="next-t">百白破 · 第 1 针</div>' +
+        '<div class="next-s">2027-01-05 · 还有 7 天，记得带接种证</div></button>' +
+      '<h2 class="sub-h">常用</h2><div class="quick-grid">' +
+        '<button type="button" class="quick-tile" data-goto="record"><span style="color:#a44230">' + BOTTLE_SVG + '</span><div class="qt">记一笔</div><div class="qs">喂奶 · 尿布 · 睡眠</div></button>' +
+        '<button type="button" class="quick-tile" data-goto="growth"><span style="color:#2e6b57">' + SPROUT_SVG + '</span><div class="qt">成长</div><div class="qs">身高体重 · 里程碑</div></button>' +
+        '<button type="button" class="quick-tile" data-goto="moments"><span style="color:#a44230">' + SPROUT_SVG + '</span><div class="qt">成长时光</div><div class="qs">照片按天收好</div></button>' +
+        '<button type="button" class="quick-tile" data-goto="care"><span style="color:#5b5496">' + MOON_SVG + '</span><div class="qt">交接提醒</div><div class="qs">换人带娃先看这里</div></button>' +
+      "</div>" +
+      '<h2 class="sub-h">今天待办</h2><div class="cell-list">' +
+        cellPill("维生素 D", "每天 1 滴，喂奶后吃", "还没吃", "pill-todo") +
+        cellPill("趴着玩一会儿", "醒着的时候练抬头", "已完成", "pill-done") +
+      "</div>");
+  }
+
+  function growthHTML() {
+    var curve = '<svg viewBox="0 0 340 190" role="img" aria-label="身高体重曲线示意图">' +
+      '<g stroke="#ede4da" stroke-width="1"><path d="M34 20H326M34 65H326M34 110H326M34 150H326"/></g>' +
+      '<path d="M40 138 L130 96 L220 62 L312 40" fill="none" stroke="#a44230" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<path d="M40 146 L130 112 L220 84 L312 64" fill="none" stroke="#2e6b57" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<g fill="#a44230"><circle cx="40" cy="138" r="4"/><circle cx="130" cy="96" r="4"/><circle cx="220" cy="62" r="4"/><circle cx="312" cy="40" r="4"/></g>' +
+      '<g fill="#2e6b57"><circle cx="40" cy="146" r="4"/><circle cx="130" cy="112" r="4"/><circle cx="220" cy="84" r="4"/><circle cx="312" cy="64" r="4"/></g>' +
+      '<g font-size="11" fill="#8a7a6e" text-anchor="middle">' +
+      '<text x="40" y="172">出生</text><text x="130" y="172">1个月</text>' +
+      '<text x="220" y="172">2个月</text><text x="312" y="172">3个月</text></g></svg>';
+    return subShell("成长", "growth", "最近一次量：2026-12-29",
+      '<div class="stat-row">' +
+        '<div class="stat-item"><div class="lbl">身高</div><div class="val">62.5 <small>cm</small></div></div>' +
+        '<div class="stat-item"><div class="lbl">体重</div><div class="val">6.5 <small>kg</small></div></div>' +
+        '<div class="stat-item"><div class="lbl">头围</div><div class="val">41.0 <small>cm</small></div></div>' +
+      "</div>" +
+      '<div class="curve-card">' + curve +
+        '<div class="curve-legend"><span><i style="background:#a44230"></i>体重</span>' +
+        '<span><i style="background:#2e6b57"></i>身高</span><span>曲线为示意</span></div></div>' +
+      '<button type="button" class="primary-btn" data-action="量一次">量一次，记下来</button>' +
+      '<h2 class="sub-h">里程碑</h2><div class="cell-list">' +
+        cellPill("会抬头了", "2026-11-20 · 出生第 51 天", "已达成", "pill-done") +
+        cellPill("第一次笑出声", "2026-12-15 · 出生第 76 天", "已达成", "pill-done") +
+        cellPill("会翻身", "慢慢来，不着急", "还没呢", "pill-plain") +
+      "</div>");
+  }
+
+  function vaccineHTML() {
+    var dows = ["一", "二", "三", "四", "五", "六", "日"].map(function (d) {
+      return '<span class="dow">' + d + "</span>";
+    }).join("");
+    var days = '<span class="day dim">30</span>';
+    for (var d = 1; d <= 31; d++) {
+      days += '<span class="day' + (d === 29 ? " today" : "") + '">' + d +
+        (d === 2 ? '<i class="dot"></i>' : "") + "</span>";
+    }
+    var vacList = state.vaccines.map(function (v, i) {
+      return '<button type="button" class="cell-row" data-vaccine="' + i + '">' +
+        '<span class="cell-main">' + v.name + '<span class="cell-sub">' +
+        (v.done ? v.doneDate + " 已打" + (v.place ? " · " + v.place : "") : v.plan + " 去打") +
+        '</span></span><span class="pill ' + (v.done ? "pill-done" : "pill-todo") + '">' +
+        (v.done ? "已记录" : "待记录") + "</span></button>";
+    }).join("");
+    return subShell("接种计划", "vaccine", "当前方案：" + state.vaccinePlan + " · 家里自己记的账，打针以接种证和医生说的为准",
+      '<button type="button" class="next-card" data-vaccine="2">' +
+        '<div class="next-k">下一针</div><div class="next-t">百白破 · 第 1 针</div>' +
+        '<div class="next-s">2027-01-05 · 还有 7 天</div></button>' +
+      '<div class="cal"><div class="cal-head"><span class="cal-m">2026 年 12 月</span>' +
+        '<span class="cal-n">绿点是打过针的日子</span></div>' +
+        '<div class="cal-grid">' + dows + days + "</div></div>" +
+      '<button type="button" class="soft-btn" data-open-sheet="vaccinePlan">选接种方案（分省）</button>' +
+      '<h2 class="sub-h">清单<small>点一条登记</small></h2><div class="cell-list">' + vacList + "</div>" +
+      '<p class="note-line">这里只帮家里记日子，不替代接种证，也不是官方查验。</p>');
+  }
+
+  function settingsHTML() {
+    var stageFields = state.stage === "备孕"
+      ? '<div class="form-row"><label for="setLmp">末次月经</label><input id="setLmp" type="date" value="2026-12-01"></div>' +
+        '<div class="form-row"><label for="setCycle">周期天数</label><input id="setCycle" type="number" value="28"></div>'
+      : state.stage === "孕期"
+        ? '<div class="form-row"><label for="setDue">预产期</label><input id="setDue" type="date" value="2027-06-15"></div>'
+        : '<div class="form-row"><label for="setBirth">出生日期</label><input id="setBirth" type="date" value="' + state.birth + '"></div>';
+    return subShell("档案与设置", "settings", "",
+      '<h2 class="sub-h" style="margin-top:16px">当前阶段</h2>' +
+      '<div class="seg-tabs" role="group" aria-label="当前阶段">' +
+        ["备孕", "孕期", "已出生"].map(function (st) {
+          return '<button type="button" data-set-stage="' + st + '" aria-pressed="' + (state.stage === st) + '">' + st + "</button>";
+        }).join("") + "</div>" +
+      '<div class="form-list">' + stageFields + "</div>" +
+      '<button type="button" class="primary-btn" data-save-stage>保存阶段</button>' +
+      '<h2 class="sub-h">宝宝档案</h2><div class="cell-list">' +
+        '<button type="button" class="cell-row" data-action="改昵称"><span class="cell-main">昵称</span><span class="cell-val">' + state.babyName + CHEV_R + "</span></button>" +
+        '<button type="button" class="cell-row" data-action="改出生日期"><span class="cell-main">出生日期</span><span class="cell-val">' + state.birth + CHEV_R + "</span></button>" +
+        '<button type="button" class="cell-row" data-action="改家里身份"><span class="cell-main">我是<span class="cell-sub">家里记的身份</span></span><span class="cell-val">' + state.role + CHEV_R + "</span></button>" +
+      "</div>" +
+      '<h2 class="sub-h">提醒</h2><div class="cell-list">' +
+        cellToggle("夜间模式", "晚上打开不刺眼", state.nightAuto, "data-night-auto-toggle") +
+        cellToggle("喂奶提醒", "隔太久没记，轻轻提醒一下", true) +
+        cellToggle("接种提醒", "打针前一天提醒带接种证", true) +
+      "</div>" +
+      '<h2 class="sub-h">本机</h2><div class="cell-list">' +
+        cellGoto("备份与恢复", "换手机前先备份", "backup") +
+        '<button type="button" class="cell-row" data-open-sheet="clearCache"><span class="cell-main">清理缓存' +
+        '<span class="cell-sub">只清临时文件，不动记录和照片</span></span><span class="cell-val">' + CHEV_R + "</span></button>" +
+        '<button type="button" class="cell-row" data-open-sheet="clearAll"><span class="cell-main">清除全部数据' +
+        '<span class="cell-sub">记录和照片都删掉，删前先备份</span></span><span class="cell-val">' + CHEV_R + "</span></button>" +
+      "</div>");
+  }
+
+  var EDIT_TYPES = ["喂奶", "尿布", "睡眠", "身高体重", "日记", "辅食", "胎动"];
+  function editFormHTML(type) {
+    var t = '<div class="form-row"><label for="editTime">时间</label>' +
+      '<input id="editTime" type="text" value="2026-12-29 19:55" inputmode="numeric"></div>';
+    var note = '<textarea class="form-note" id="editNote" rows="2" aria-label="备注" placeholder="备注（可不填）"></textarea>';
+    if (type === "喂奶") return t +
+      '<div class="form-row"><label for="editAmount">奶量 ml</label><input id="editAmount" type="number" value="140" inputmode="numeric"></div>' +
+      '<div class="form-row"><label for="editKind">种类</label><select id="editKind"><option>奶粉</option><option>母乳</option><option>混合</option></select></div>' + note;
+    if (type === "尿布") return t +
+      '<div class="form-row"><label for="editKind">情况</label><select id="editKind"><option>尿湿</option><option>便便</option><option>混合</option></select></div>' + note;
+    if (type === "睡眠") return t +
+      '<div class="form-row"><label for="editEnd">醒了</label><input id="editEnd" type="text" value="2026-12-29 15:44"></div>' + note;
+    if (type === "身高体重") return t +
+      '<div class="form-row"><label for="editHeight">身高 cm</label><input id="editHeight" type="number" value="62.5"></div>' +
+      '<div class="form-row"><label for="editWeight">体重 kg</label><input id="editWeight" type="number" value="6.5"></div>' + note;
+    if (type === "日记") return t +
+      '<textarea class="form-note" id="editDiary" rows="3" aria-label="日记" placeholder="今天陶陶……"></textarea>';
+    if (type === "辅食") return t +
+      '<div class="form-row"><label for="editFood">吃了什么</label><input id="editFood" type="text" value="米粉"></div>' +
+      '<div class="form-row"><label for="editFoodAmt">吃了多少</label><input id="editFoodAmt" type="text" value="小半碗"></div>' + note;
+    return t +
+      '<div class="form-row"><label for="editKicks">胎动次数</label><input id="editKicks" type="number" value="10" inputmode="numeric"></div>' +
+      '<div class="form-row"><label for="editKickMin">用了几分钟</label><input id="editKickMin" type="number" value="30" inputmode="numeric"></div>' + note;
+  }
+  function recordEditHTML() {
+    var types = EDIT_TYPES.map(function (t, i) {
+      return '<button type="button" data-edit-type="' + t + '" aria-pressed="' + (i === 0) + '">' + t + "</button>";
+    }).join("");
+    return subShell("记录编辑", "record", "类型换了，下面要填的也跟着换；改完点保存",
+      '<div class="seg-tabs seg-wrap" role="group" aria-label="记录类型">' + types + "</div>" +
+      '<div class="form-list" data-edit-form>' + editFormHTML("喂奶") + "</div>" +
+      '<button type="button" class="primary-btn" data-save-record>保存</button>' +
+      '<button type="button" class="danger-btn" data-action="删除这条记录">删除这条记录</button>');
+  }
+
+  function photoTile(bg, hill, sun, cap) {
+    return '<button type="button" class="photo-tile" data-action="看大图">' +
+      '<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<rect width="200" height="200" fill="' + bg + '"/>' +
+      '<circle cx="152" cy="46" r="22" fill="' + sun + '"/>' +
+      '<path d="M0 148c40-30 84-36 124-18 30 13 56 10 76-4v74H0Z" fill="' + hill + '"/>' +
+      '<g stroke="#8a6a4a" stroke-width="4" stroke-linecap="round" fill="none">' +
+      '<path d="M100 172v-42"/><path d="M100 138c0-19 13-30 33-31-1 20-13 31-33 31Z" fill="#a8bf9a"/>' +
+      '<path d="M100 126c0-16-11-26-27-27 1 17 11 26 27 27Z" fill="#bccfae"/></g>' +
+      '<path d="M72 172h56l4 16c1 4-3 7-7 7H75c-4 0-8-3-7-7Z" fill="#a44230"/></svg>' +
+      '<span class="photo-cap">' + cap + "</span></button>";
+  }
+  function momentsHTML() {
+    return subShell("成长时光", "moments", "照片按拍摄的日子收好，点开看大图",
+      '<div class="photo-grid">' +
+        photoTile("#f3e7d8", "#e4cdb2", "#f2a183", "12-29 · 第 90 天") +
+        photoTile("#e8efe4", "#c9d8bd", "#f6c3a5", "12-25 · 第 86 天") +
+        photoTile("#f6ece2", "#e0c6ac", "#eda27e", "12-15 · 第 76 天") +
+        photoTile("#eef0f6", "#ccd2e4", "#f2a183", "11-20 · 第 51 天") +
+        photoTile("#f3e7d8", "#dcc3a4", "#f6c3a5", "11-01 · 满月") +
+        photoTile("#e8efe4", "#bccfae", "#eda27e", "10-01 · 出生") +
+      "</div>" +
+      '<button type="button" class="soft-btn" data-action="加照片">+ 加照片</button>' +
+      '<p class="note-line">照片占位图为示意，落地换真实照片。</p>');
+  }
+
+  function careHTML() {
+    var tabs = ["交接", "提醒", "报告"].map(function (t) {
+      return '<button type="button" data-care-tab="' + t + '" aria-pressed="' +
+        (state.careTab === t) + '">' + t + "</button>";
+    }).join("");
+    var body = "";
+    if (state.careTab === "交接") {
+      body = '<div class="cell-list">' +
+        cellPill("上次喂奶", "19:55 喝了 140ml，下次大概 23 点", "3小时前", "pill-plain") +
+        cellPill("正在睡觉", "20:16 睡着的，别吵醒", "已睡 3时38分", "pill-plain") +
+        cellPill("尿布", "今天换了 6 次，最后一次是尿湿", "正常", "pill-done") +
+        "</div>" +
+        '<button type="button" class="soft-btn" data-action="写一句交接">写一句交接</button>';
+    } else if (state.careTab === "提醒") {
+      body = '<div class="cell-list">' +
+        cellToggle("喂奶提醒", "隔太久没记就提醒", true) +
+        cellToggle("维生素 D", "每天上午提醒一次", true) +
+        cellToggle("接种提醒", "打针前一天提醒", false) +
+        "</div>";
+    } else {
+      body = '<div class="stat-row">' +
+          '<div class="stat-item"><div class="lbl">近7天奶量</div><div class="val">4,620 <small>ml</small></div></div>' +
+          '<div class="stat-item"><div class="lbl">日均睡眠</div><div class="val">14时20分</div></div>' +
+          '<div class="stat-item"><div class="lbl">尿布</div><div class="val">42 <small>次</small></div></div>' +
+        "</div>" +
+        '<p class="note-line">报告只看家里记的数，图个心里有数，不当体检结论。</p>';
+    }
+    return subShell("交接提醒报告", "care", "换人带娃、怕忘事、想看近况，都在这",
+      '<div class="seg-tabs" role="group" aria-label="交接提醒报告切换">' + tabs + "</div>" + body);
+  }
+
+  function familyHTML() {
+    function member(name, role, bg, fg) {
+      return '<div class="cell-row"><span class="member-main">' +
+        '<span class="avatar" style="background:' + bg + ";color:" + fg + '">' + name.charAt(0) + "</span>" +
+        '<span class="cell-main">' + name + '<span class="cell-sub">' + role + "</span></span></span>" +
+        '<span class="pill pill-done">一起记</span></div>';
+    }
+    var memberRows = state.members.map(function (m) {
+      return member(m, m === "爸爸" ? "我" : "一起记", m === "爸爸" ? "#edf3ee" : "#f7ede4",
+        m === "爸爸" ? "#2e6b57" : "#a44230");
+    }).join("");
+    var pendingRow = state.pendingMember
+      ? '<div class="cell-row"><span class="member-main"><span class="avatar" style="background:#efeef7;color:#4c4396">' +
+        state.pendingMember.charAt(0) + '</span><span class="cell-main">' + state.pendingMember +
+        '<span class="cell-sub">申请加入，等你批准</span></span></span>' +
+        '<span class="approve-btns"><button type="button" class="e-btn" data-approve>批准</button>' +
+        '<button type="button" class="e-btn del" data-reject>拒绝</button></span></div>' : "";
+    return subShell("家庭空间", "family", state.babyName + "的家庭 · " + state.members.length + " 位家人一起记",
+      '<div class="cell-list">' + memberRows + pendingRow + "</div>" +
+      '<button type="button" class="primary-btn" data-open-sheet="inviteCode">邀请家人一起记</button>' +
+      '<button type="button" class="soft-btn" data-open-sheet="createFamily">创建家庭</button>' +
+      '<h2 class="sub-h">共享范围</h2>' +
+      '<div class="seg-tabs" role="group" aria-label="共享范围">' +
+        ["从现在开始", "含今天", "停止共享"].map(function (r) {
+          return '<button type="button" data-share-range="' + r + '" aria-pressed="' + (state.shareRange === r) + '">' + r + "</button>";
+        }).join("") + "</div>" +
+      '<p class="note-line">私人备注永远不共享；停止共享后家人看不到新记的。</p>' +
+      '<h2 class="sub-h">共享与备份</h2><div class="cell-list">' +
+        cellGoto("历史共享", "以前记的，要不要给家人看", "history") +
+        cellGoto("加密备份", "设个密码再备份，更安心", "vault") +
+        cellGoto("宝宝档案", "昵称、出生日期", "settings") +
+      "</div>");
+  }
+
+  function historyHTML() {
+    return subShell("历史共享", "history", "加入家庭之前记的，默认只有自己看得见",
+      '<div class="cell-list">' +
+        cellToggle("把以前的记录也共享", "2026-10-01 到今天，共 90 天", false) +
+        cellPill("照片", "共享记录时，照片单独确认", "未共享", "pill-plain") +
+        cellPill("私人备注", "自己写的小备注永远不共享", "不共享", "pill-done") +
+      "</div>" +
+      '<p class="note-line">关掉开关，家人就看不到以前的了；已经看过的没法收回。</p>');
+  }
+
+  function vaultHTML() {
+    return subShell("加密备份", "vault", "备份文件加了密码，别人拿到也打不开",
+      '<div class="form-list">' +
+        '<div class="form-row"><label for="vaultPwd">备份密码</label>' +
+          '<input id="vaultPwd" type="password" placeholder="至少 10 位" autocomplete="new-password"></div>' +
+        '<div class="form-row"><label for="vaultPwd2">再输一次</label>' +
+          '<input id="vaultPwd2" type="password" placeholder="确认密码" autocomplete="new-password"></div>' +
+      "</div>" +
+      '<button type="button" class="primary-btn" data-vault-export>导出加密备份</button>' +
+      '<p class="note-line">密码忘了，备份就找不回来了，记在家里靠谱的地方。</p>');
+  }
+
+  function backupHTML() {
+    return subShell("备份与恢复", "backup", "换手机、清缓存之前，先备份一次",
+      '<div class="cell-list">' +
+        cellPill("上次备份", "2026-12-28 · 文字和照片都备了", "已备份", "pill-done") +
+      "</div>" +
+      '<button type="button" class="primary-btn" data-open-sheet="backupNow">备份到手机</button>' +
+      '<button type="button" class="soft-btn" data-open-sheet="restore">从备份恢复</button>' +
+      '<h2 class="sub-h">更安心</h2><div class="cell-list">' +
+        cellGoto("加密备份", "设个密码再备份", "vault") +
+      "</div>" +
+      '<p class="note-line">只备文字的文件不含照片；要连照片一起搬，用完整备份。</p>');
+  }
+
+  var SUB_HTML = { home: homeHTML, growth: growthHTML, vaccine: vaccineHTML,
+    settings: settingsHTML, recordEdit: recordEditHTML, moments: momentsHTML,
+    care: careHTML, family: familyHTML, history: historyHTML, vault: vaultHTML,
+    backup: backupHTML };
+
+  /* ===== 底部弹层系统（虚构数据，全部可点开/关闭，夜间暖黑） ===== */
+  var sheetBackdrop = document.getElementById("sheetBackdrop");
+  var sheetBox = document.getElementById("sheetBox");
+  var sheetOnClose = null;
+  var TODAY_FEED = [["04:00", 135, "奶粉"], ["07:40", 130, "奶粉"], ["11:20", 125, "奶粉"],
+    ["15:30", 140, "奶粉"], ["19:55", 140, "奶粉"]];
+  var TODAY_DIAPER = [["04:10", "尿湿"], ["07:55", "混合"], ["10:35", "尿湿"],
+    ["13:00", "便便"], ["16:20", "尿湿"], ["19:40", "尿湿"]];
+  var TODAY_SLEEP = [["00:30–03:08", "睡了 2小时38分"], ["08:05–10:20", "睡了 2小时15分"],
+    ["13:10–15:44", "睡了 2小时34分"]];
+  var TODAY_ALL = [
+    ["19:55", "喂奶 · 奶粉 140 ml"], ["19:40", "尿布 · 尿湿"], ["16:20", "尿布 · 尿湿"],
+    ["15:30", "喂奶 · 奶粉 140 ml"], ["13:10", "睡眠 · 睡到 15:44"], ["13:00", "尿布 · 便便"],
+    ["11:20", "喂奶 · 奶粉 125 ml"], ["10:35", "尿布 · 尿湿"], ["08:05", "睡眠 · 睡到 10:20"],
+    ["07:55", "尿布 · 混合"], ["07:40", "喂奶 · 奶粉 130 ml"], ["04:10", "尿布 · 尿湿"],
+    ["04:00", "喂奶 · 奶粉 135 ml"], ["00:30", "睡眠 · 睡到 03:08"]];
+  var TREND = {
+    feed: { vals: [620, 645, 600, 680, 655, 640, 670], unit: "", max: 720 },
+    sleep: { vals: [13.5, 14.2, 13.8, 14.6, 14.1, 13.9, 14.4], unit: "时", max: 16 }
+  };
+  function trendBarsHTML() {
+    var d = TREND[state.trend];
+    var days = ["23日", "24日", "25日", "26日", "27日", "28日", "今天"];
+    return d.vals.map(function (v, i) {
+      var h = Math.round(v / d.max * 78);
+      return '<div class="trend-col"><span class="trend-val">' + v + d.unit + "</span>" +
+        '<div class="trend-bar' + (state.trend === "sleep" ? " sleep" : "") +
+        (i === 6 ? " today" : "") + '" style="height:' + h + 'px"></div>' +
+        '<span class="trend-day' + (i === 6 ? " today" : "") + '">' + days[i] + "</span></div>";
+    }).join("");
+  }
+  function segHTML(name, options, active) {
+    return '<div class="seg-tabs" role="group">' + options.map(function (o) {
+      return '<button type="button" data-seg="' + name + '" data-val="' + o +
+        '" aria-pressed="' + (o === active) + '">' + o + "</button>";
+    }).join("") + "</div>";
+  }
+  function segVal(name) {
+    var el = sheetBox.querySelector('[data-seg="' + name + '"][aria-pressed="true"]');
+    return el ? el.getAttribute("data-val") : "";
+  }
+  function fieldHTML(label, id, value, type) {
+    return '<div class="field"><label for="' + id + '">' + label + '</label>' +
+      '<input id="' + id + '" type="' + (type || "text") + '" value="' + value + '"></div>';
+  }
+  function closeSheet(runCb) {
+    if (sheetBackdrop.hidden) return;
+    sheetBackdrop.hidden = true;
+    var cb = sheetOnClose;
+    sheetOnClose = null;
+    if (runCb !== false && cb) cb();
+  }
+  function openSheet(title, body, mount, onClose) {
+    sheetOnClose = onClose || null;
+    sheetBox.innerHTML = '<div class="sheet-handle" aria-hidden="true"></div>' +
+      '<div class="sheet-head"><span class="sheet-title">' + title + "</span>" +
+      '<button type="button" class="sheet-close" data-sheet-close>关闭</button></div>' + body;
+    sheetBackdrop.hidden = false;
+    sheetBox.scrollTop = 0;
+    sheetBox.querySelectorAll("[data-sheet-close]").forEach(function (el) {
+      el.addEventListener("click", function () { closeSheet(); });
+    });
+    sheetBox.querySelectorAll("[data-seg]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        sheetBox.querySelectorAll('[data-seg="' + el.getAttribute("data-seg") + '"]')
+          .forEach(function (c) {
+            c.setAttribute("aria-pressed", c === el ? "true" : "false");
+          });
+      });
+    });
+    sheetBox.querySelectorAll("[data-toggle]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var on = el.getAttribute("aria-pressed") !== "true";
+        el.setAttribute("aria-pressed", on ? "true" : "false");
+        showToast(on ? "已打开" : "已关掉");
+      });
+    });
+    sheetBox.querySelectorAll("[data-sheet-goto]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var target = el.getAttribute("data-sheet-goto");
+        closeSheet(false);
+        state.version = "redesign";
+        if (PARENT[target]) { state.sub = target; state.page = PARENT[target]; }
+        else { state.page = target; state.sub = null; }
+        render();
+      });
+    });
+    if (mount) mount(sheetBox);
+    var closeBtn = sheetBox.querySelector("[data-sheet-close]");
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
+  }
+  sheetBackdrop.addEventListener("click", function (e) {
+    if (e.target === sheetBackdrop) closeSheet();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeSheet();
+  });
+  function syncSummaryBehind() {
+    var f = screen.querySelector("[data-sum-feed]");
+    var d = screen.querySelector("[data-sum-diaper]");
+    var cf = screen.querySelector("[data-count-feed]");
+    var cd = screen.querySelector("[data-count-diaper]");
+    if (f) f.textContent = String(state.feedTotal);
+    if (d) d.textContent = String(state.diaperCount);
+    if (cf) cf.textContent = "今天 " + state.feedCount + " 次";
+    if (cd) cd.textContent = "今天 " + state.diaperCount + " 次";
+  }
+
+  /* ① 汇总详情：喂奶/尿布/睡眠三段，起止范围、总量、逐条编辑/删除 */
+  function detailSheet(tab) {
+    tab = tab || "feed";
+    var titles = { feed: "喂奶详情", diaper: "尿布详情", sleep: "睡眠详情" };
+    var tabs = [["feed", "喂奶"], ["diaper", "尿布"], ["sleep", "睡眠"]].map(function (t) {
+      return '<button type="button" data-detail-tab="' + t[0] + '" aria-pressed="' +
+        (t[0] === tab) + '">' + t[1] + "</button>";
+    }).join("");
+    var entries = "", total = "";
+    if (tab === "feed") {
+      total = '<span data-sheet-total>' + state.feedTotal + ' ml</span> <small>· ' +
+        state.feedCount + " 次</small>";
+      entries = TODAY_FEED.map(function (e) {
+        return '<div class="sheet-entry" data-amt="' + e[1] + '"><div class="e-main">' +
+          '<div class="e-title">' + e[2] + " " + e[1] + ' ml</div>' +
+          '<div class="e-sub">今天 ' + e[0] + "</div></div>" +
+          '<button type="button" class="e-btn" data-entry-edit>编辑</button>' +
+          '<button type="button" class="e-btn del" data-entry-del data-kind="feed">删除</button></div>';
+      }).join("");
+    } else if (tab === "diaper") {
+      total = '<span data-sheet-total>' + state.diaperCount + ' 次</span> <small>· 尿布</small>';
+      entries = TODAY_DIAPER.map(function (e) {
+        return '<div class="sheet-entry" data-amt="1"><div class="e-main">' +
+          '<div class="e-title">尿布 · ' + e[1] + "</div>" +
+          '<div class="e-sub">今天 ' + e[0] + "</div></div>" +
+          '<button type="button" class="e-btn" data-entry-edit>编辑</button>' +
+          '<button type="button" class="e-btn del" data-entry-del data-kind="diaper">删除</button></div>';
+      }).join("");
+    } else {
+      total = '7时27分 <small>· 已睡完 3 段，正在睡不算在内</small>';
+      entries = TODAY_SLEEP.map(function (e) {
+        return '<div class="sheet-entry" data-amt="0"><div class="e-main">' +
+          '<div class="e-title">睡眠 ' + e[0] + "</div>" +
+          '<div class="e-sub">' + e[1] + "</div></div>" +
+          '<button type="button" class="e-btn" data-entry-edit>编辑</button>' +
+          '<button type="button" class="e-btn del" data-entry-del data-kind="sleep">删除</button></div>';
+      }).join("");
+    }
+    openSheet(titles[tab],
+      '<div class="seg-tabs" role="group" aria-label="详情类型">' + tabs + "</div>" +
+      '<p class="sheet-note">自定义跨天起止，只统计所选范围内的部分；睡眠跨界会裁剪。</p>' +
+      '<div class="range-grid">' +
+        '<div><label for="rangeFromD">开始日期</label><input id="rangeFromD" type="date" value="2026-12-29"></div>' +
+        '<div><label for="rangeFromT">开始时间</label><input id="rangeFromT" type="time" value="00:00"></div>' +
+        '<div><label for="rangeToD">结束日期</label><input id="rangeToD" type="date" value="2026-12-29"></div>' +
+        '<div><label for="rangeToT">结束时间</label><input id="rangeToT" type="time" value="23:59"></div>' +
+      "</div>" +
+      '<div class="sheet-total">' + total + "</div>" +
+      '<div class="sheet-entries">' + entries + "</div>",
+      function (box) {
+        box.querySelectorAll("[data-detail-tab]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            detailSheet(el.getAttribute("data-detail-tab"));
+          });
+        });
+        box.querySelectorAll("[data-entry-edit]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            closeSheet(false);
+            state.version = "redesign"; state.sub = "recordEdit"; state.page = "record";
+            render();
+          });
+        });
+        box.querySelectorAll("[data-entry-del]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            var row = el.closest(".sheet-entry");
+            var amt = parseInt(row.getAttribute("data-amt"), 10) || 0;
+            var kind = el.getAttribute("data-kind");
+            if (kind === "feed") { state.feedTotal -= amt; state.feedCount -= 1; }
+            if (kind === "diaper") { state.diaperCount -= 1; }
+            row.remove();
+            var totalEl = box.querySelector("[data-sheet-total]");
+            if (totalEl && kind === "feed") totalEl.textContent = state.feedTotal + " ml";
+            if (totalEl && kind === "diaper") totalEl.textContent = state.diaperCount + " 次";
+            syncSummaryBehind();
+            showToast("已删除这条，汇总跟着变了");
+          });
+        });
+      });
+  }
+
+  /* ③ +补录：多类型 */
+  function backfillSheet() {
+    var types = [["feed", "喂奶", "奶粉 / 母乳 / 混合"], ["diaper", "尿布", "尿湿 / 便便 / 混合"],
+      ["sleep", "睡眠", "补一段睡着的时间"], ["body", "身高体重", "量一次记下来"],
+      ["diary", "日记", "写一句今天的事"]];
+    openSheet("补录",
+      '<div class="opt-grid">' + types.map(function (t, i) {
+        return '<button type="button" class="opt-tile" data-bf-type="' + t[0] +
+          '" aria-pressed="' + (i === 0) + '"><div class="ot">' + t[1] +
+          '</div><div class="os">' + t[2] + "</div></button>";
+      }).join("") + '</div><div data-bf-form></div>',
+      function (box) {
+        var formBox = box.querySelector("[data-bf-form]");
+        function showForm(type) {
+          var html = "";
+          if (type === "feed") {
+            html = fieldHTML("时间", "bfTime", "2026-12-29 19:55") +
+              fieldHTML("奶量 ml", "bfAmount", "140", "number") + segHTML("bfKind", ["奶粉", "母乳", "混合"], "奶粉");
+          } else if (type === "diaper") {
+            html = fieldHTML("时间", "bfTime", "2026-12-29 19:40") + segHTML("bfKind", ["尿湿", "便便", "混合"], "尿湿");
+          } else if (type === "sleep") {
+            html = fieldHTML("睡着时间", "bfStart", "2026-12-29 13:10") +
+              fieldHTML("醒来时间", "bfEnd", "2026-12-29 15:44");
+          } else if (type === "body") {
+            html = fieldHTML("身高 cm", "bfHeight", "62.5", "number") +
+              fieldHTML("体重 kg", "bfWeight", "6.5", "number");
+          } else {
+            html = '<div class="field"><label for="bfDiary">日记</label>' +
+              '<textarea id="bfDiary" placeholder="今天陶陶……"></textarea></div>';
+          }
+          formBox.innerHTML = html +
+            '<button type="button" class="primary-btn" data-bf-save>保存补录</button>';
+          formBox.querySelectorAll("[data-seg]").forEach(function (el) {
+            el.addEventListener("click", function () {
+              formBox.querySelectorAll('[data-seg="' + el.getAttribute("data-seg") + '"]')
+                .forEach(function (c) {
+                  c.setAttribute("aria-pressed", c === el ? "true" : "false");
+                });
+            });
+          });
+          formBox.querySelector("[data-bf-save]").addEventListener("click", function () {
+            var msg = "已补录", main = "", revert = null;
+            if (type === "feed") {
+              var amt = parseInt(document.getElementById("bfAmount").value, 10) || 0;
+              var kind = segVal("bfKind") || "奶粉";
+              state.feedTotal += amt; state.feedCount += 1;
+              main = "喂奶 · " + kind + " " + amt + " ml";
+              msg = "已补录喂奶 " + amt + " ml";
+              revert = function () { state.feedTotal -= amt; state.feedCount -= 1; };
+            } else if (type === "diaper") {
+              state.diaperCount += 1; msg = "已补录尿布";
+              main = "尿布 · " + (segVal("bfKind") || "尿湿");
+              revert = function () { state.diaperCount -= 1; };
+            } else if (type === "sleep") { msg = "已补录睡眠"; main = "睡眠 · 补录一段"; }
+            else if (type === "body") {
+              msg = "已记身高体重";
+              main = "身高体重 · " + (document.getElementById("bfHeight").value || "") +
+                "cm / " + (document.getElementById("bfWeight").value || "") + "kg";
+            } else {
+              msg = "日记已保存";
+              main = "日记 · " + ((document.getElementById("bfDiary").value || "").trim() || "今天的事");
+            }
+            var remove = addToday("23:34", main);
+            closeSheet(false);
+            render();
+            showUndo(msg, function () {
+              remove();
+              if (revert) revert();
+              render();
+            });
+          });
+        }
+        box.querySelectorAll("[data-bf-type]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            box.querySelectorAll("[data-bf-type]").forEach(function (c) {
+              c.setAttribute("aria-pressed", c === el ? "true" : "false");
+            });
+            showForm(el.getAttribute("data-bf-type"));
+          });
+        });
+        showForm("feed");
+      });
+  }
+
+  /* ④ 加提醒 */
+  function reminderSheet() {
+    openSheet("加提醒",
+      fieldHTML("提醒什么", "remTitle", "维生素 D") +
+      fieldHTML("几点提醒", "remTime", "09:00", "time") +
+      segHTML("remRepeat", ["每天", "只提醒一次"], "每天") +
+      '<button type="button" class="primary-btn" data-rem-save>加上</button>',
+      function (box) {
+        box.querySelector("[data-rem-save]").addEventListener("click", function () {
+          var t = document.getElementById("remTitle").value.trim() || "提醒";
+          var time = document.getElementById("remTime").value || "09:00";
+          state.todos.push({ t: t, s: segVal("remRepeat") + " " + time + " 提醒", done: false });
+          closeSheet(false);
+          render();
+          showToast("已加提醒：" + t);
+        });
+      });
+  }
+
+  /* ⑤ 喂奶确认 + 改预设 + 近7天参考 */
+  function feedConfirmSheet(amount) {
+    openSheet("记喂奶",
+      '<div class="big-amount">' + amount + ' <small>ml</small></div>' +
+      segHTML("feedKind", ["奶粉", "母乳", "混合"], "奶粉") +
+      fieldHTML("时间", "feedTime", "现在 · 23:34") +
+      '<div class="ref-line"><span>近7天参考：平均每天 644 ml，每次约 135 ml</span>' +
+      '<button type="button" data-open-preset>改预设</button></div>' +
+      '<button type="button" class="primary-btn" data-feed-confirm>确认记下</button>',
+      function (box) {
+        box.querySelector("[data-open-preset]").addEventListener("click", presetSheet);
+        box.querySelector("[data-feed-confirm]").addEventListener("click", function () {
+          var kind = segVal("feedKind") || "奶粉";
+          state.feedTotal += amount; state.feedCount += 1;
+          var remove = addToday("23:34", "喂奶 · " + kind + " " + amount + " ml");
+          TODAY_FEED.push(["23:34", amount, kind]);
+          if (state.sharedMode === "family") state.pending += 1;
+          closeSheet(false);
+          render();
+          showUndo("已记喂奶 " + amount + " ml", function () {
+            remove();
+            state.feedTotal -= amount; state.feedCount -= 1; render();
+          });
+        });
+      });
+  }
+  function presetSheet() {
+    openSheet("改预设奶量",
+      '<p class="sheet-note">记录页五个快捷奶量，改成陶陶常喝的数。</p>' +
+      '<div class="preset-grid">' + state.presets.map(function (p, i) {
+        return '<input type="number" inputmode="numeric" data-preset="' + i +
+          '" value="' + p + '" aria-label="预设奶量 ' + (i + 1) + '">';
+      }).join("") + "</div>" +
+      '<button type="button" class="primary-btn" data-preset-save>保存预设</button>',
+      function (box) {
+        box.querySelector("[data-preset-save]").addEventListener("click", function () {
+          box.querySelectorAll("[data-preset]").forEach(function (input) {
+            var v = parseInt(input.value, 10);
+            if (v > 0) state.presets[parseInt(input.getAttribute("data-preset"), 10)] = v;
+          });
+          closeSheet(false);
+          render();
+          showToast("预设已改，快捷按钮跟着变了");
+        });
+      });
+  }
+
+  /* ⑥ 尿布确认 */
+  function diaperConfirmSheet(label) {
+    openSheet("记尿布",
+      '<div class="big-amount" style="font-size:36px">' + label + "</div>" +
+      segHTML("diaperKind", ["尿湿", "便便", "混合"], label) +
+      fieldHTML("时间", "diaperTime", "现在 · 23:34") +
+      '<button type="button" class="primary-btn" data-diaper-confirm>确认记下</button>',
+      function (box) {
+        box.querySelector("[data-diaper-confirm]").addEventListener("click", function () {
+          var kind = segVal("diaperKind") || label;
+          state.diaperCount += 1;
+          var remove = addToday("23:34", "尿布 · " + kind);
+          TODAY_DIAPER.push(["23:34", kind]);
+          if (state.sharedMode === "family") state.pending += 1;
+          closeSheet(false);
+          render();
+          showUndo("已记尿布 · " + kind, function () {
+            remove();
+            state.diaperCount -= 1; render();
+          });
+        });
+      });
+  }
+
+  /* ⑧ 吸奶 / 入口管理 */
+  function pumpingSheet() {
+    openSheet("记吸奶",
+      '<p class="sheet-note">吸奶只自己看，不算进陶陶的奶量。</p>' +
+      fieldHTML("吸了多少 ml", "pumpAmount", "120", "number") +
+      segHTML("pumpSide", ["双边", "左边", "右边"], "双边") +
+      fieldHTML("时间", "pumpTime", "现在 · 23:34") +
+      '<button type="button" class="primary-btn" data-pump-save>保存</button>',
+      function (box) {
+        box.querySelector("[data-pump-save]").addEventListener("click", function () {
+          var amt = document.getElementById("pumpAmount").value || "0";
+          closeSheet(false);
+          showUndo("已记吸奶 " + amt + " ml（只自己看）", function () { showToast("已撤销"); });
+        });
+      });
+  }
+  function entryManageSheet() {
+    var secs = [["sleep", "睡眠", "开始 / 结束睡眠"], ["feed", "喂奶", "快捷奶量"],
+      ["diaper", "尿布", "快捷尿布"], ["todo", "今日待办", "维生素 D 这些"],
+      ["detail", "当天明细", "今天所有记录"], ["trend", "近7天趋势", "奶量 / 睡眠小图"]];
+    openSheet("入口管理",
+      '<p class="sheet-note">记录页显示哪些区块，关掉的随时能开回来。</p>' +
+      '<div class="cell-list">' + secs.map(function (s) {
+        return '<div class="cell-row"><span class="cell-main">' + s[1] +
+          '<span class="cell-sub">' + s[2] + '</span></span>' +
+          '<button type="button" class="toggle" data-sec-toggle="' + s[0] +
+          '" aria-pressed="' + state.showSec[s[0]] + '" aria-label="显示' + s[1] + '"></button></div>';
+      }).join("") + "</div>",
+      function (box) {
+        box.querySelectorAll("[data-sec-toggle]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            var key = el.getAttribute("data-sec-toggle");
+            state.showSec[key] = !state.showSec[key];
+            el.setAttribute("aria-pressed", state.showSec[key] ? "true" : "false");
+          });
+        });
+      },
+      function () { render(); showToast("记录页入口已更新"); });
+  }
+
+  /* 时光：加照片 / 记成长 / 按日期 */
+  function photoSheet() {
+    var thumb = function (bg, hill, sun) {
+      return '<svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+        '<rect width="200" height="150" fill="' + bg + '"/><circle cx="152" cy="38" r="20" fill="' + sun + '"/>' +
+        '<path d="M0 112c40-26 84-30 124-14 30 11 56 8 76-4v56H0Z" fill="' + hill + '"/></svg>';
+    };
+    openSheet("加照片",
+      segHTML("photoSrc", ["选照片", "从文件导入"], "选照片") +
+      '<div class="thumb-grid">' +
+        '<button type="button" class="thumb" data-thumb aria-pressed="true">' + thumb("#f3e7d8", "#e4cdb2", "#f2a183") + "</button>" +
+        '<button type="button" class="thumb" data-thumb aria-pressed="false">' + thumb("#e8efe4", "#c9d8bd", "#f6c3a5") + "</button>" +
+        '<button type="button" class="thumb" data-thumb aria-pressed="false">' + thumb("#eef0f6", "#ccd2e4", "#f2a183") + "</button>" +
+      "</div>" +
+      fieldHTML("照片是哪天拍的", "photoDate", "2026-12-29", "date") +
+      '<p class="sheet-note">从文件导入能带上拍摄日子；确认日期后，照片会收到那一天下面。</p>' +
+      '<button type="button" class="primary-btn" data-photo-save>加到这一天</button>',
+      function (box) {
+        box.querySelectorAll("[data-thumb]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            box.querySelectorAll("[data-thumb]").forEach(function (c) {
+              c.setAttribute("aria-pressed", c === el ? "true" : "false");
+            });
+          });
+        });
+        box.querySelector("[data-photo-save]").addEventListener("click", function () {
+          var d = document.getElementById("photoDate").value || "2026-12-29";
+          var remove = addToday("23:34", "照片 · 加到 " + d);
+          closeSheet(false);
+          render();
+          showUndo("照片已加到 " + d, function () { remove(); render(); });
+        });
+      });
+  }
+  function growthSheet() {
+    var types = [["body", "身高体重", "量一次记下来"], ["mile", "里程碑", "会抬头、会翻身"],
+      ["diary", "日记", "写一句今天的事"], ["photo", "照片", "收到时光里"]];
+    openSheet("记成长",
+      '<div class="opt-grid">' + types.map(function (t, i) {
+        return '<button type="button" class="opt-tile" data-gr-type="' + t[0] +
+          '" aria-pressed="' + (i === 0) + '"><div class="ot">' + t[1] +
+          '</div><div class="os">' + t[2] + "</div></button>";
+      }).join("") + '</div><div data-gr-form></div>',
+      function (box) {
+        var formBox = box.querySelector("[data-gr-form]");
+        function showForm(type) {
+          if (type === "photo") { photoSheet(); return; }
+          var html = "";
+          if (type === "body") {
+            html = fieldHTML("身高 cm", "grHeight", "62.5", "number") +
+              fieldHTML("体重 kg", "grWeight", "6.5", "number") +
+              fieldHTML("头围 cm", "grHead", "41.0", "number");
+          } else if (type === "mile") {
+            html = fieldHTML("里程碑", "grMile", "会翻身了") +
+              fieldHTML("哪一天", "grDate", "2026-12-29", "date");
+          } else {
+            html = '<div class="field"><label for="grDiary">日记</label>' +
+              '<textarea id="grDiary" placeholder="今天陶陶……"></textarea></div>';
+          }
+          formBox.innerHTML = html +
+            '<button type="button" class="primary-btn" data-gr-save>保存</button>';
+          formBox.querySelector("[data-gr-save]").addEventListener("click", function () {
+            var main = type === "body" ? "身高体重 · 已记录"
+              : type === "mile" ? "里程碑 · " + (document.getElementById("grMile").value || "新本事")
+              : "日记 · " + ((document.getElementById("grDiary").value || "").trim() || "今天的事");
+            var remove = addToday("23:34", main);
+            closeSheet(false);
+            render();
+            showUndo("已记到时光里", function () { remove(); render(); });
+          });
+        }
+        box.querySelectorAll("[data-gr-type]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            box.querySelectorAll("[data-gr-type]").forEach(function (c) {
+              c.setAttribute("aria-pressed", c === el ? "true" : "false");
+            });
+            showForm(el.getAttribute("data-gr-type"));
+          });
+        });
+        showForm("body");
+      });
+  }
+  function pickDateSheet() {
+    var dows = ["一", "二", "三", "四", "五", "六", "日"].map(function (d) {
+      return '<span class="dow">' + d + "</span>";
+    }).join("");
+    var days = '<span class="day dim">30</span>';
+    for (var d = 1; d <= 31; d++) {
+      days += '<button type="button" class="day cal-day-btn' +
+        (d === state.recDay ? " sel" : "") + (d === 29 ? " today-ring" : "") +
+        '" data-cal-day="' + d + '">' + d + "</button>";
+    }
+    openSheet("按日期查看",
+      '<div class="cal" style="margin-top:14px"><div class="cal-head">' +
+      '<span class="cal-m">2026 年 12 月</span><span class="cal-n">圈住的是今天</span></div>' +
+      '<div class="cal-grid">' + dows + days + "</div></div>" +
+      '<button type="button" class="primary-btn" data-date-view>查看这一天</button>' +
+      '<button type="button" class="soft-btn" data-date-backfill>补录这一天</button>',
+      function (box) {
+        var picked = state.recDay;
+        box.querySelectorAll("[data-cal-day]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            picked = parseInt(el.getAttribute("data-cal-day"), 10);
+            box.querySelectorAll("[data-cal-day]").forEach(function (c) {
+              c.classList.toggle("sel", c === el);
+            });
+          });
+        });
+        box.querySelector("[data-date-view]").addEventListener("click", function () {
+          state.recDay = picked;
+          closeSheet(false);
+          state.version = "redesign"; state.page = "record"; state.sub = null;
+          render();
+          showToast(picked === 29 ? "回到今天" : "正在看 12月" + picked + "日");
+        });
+        box.querySelector("[data-date-backfill]").addEventListener("click", function () {
+          state.recDay = picked;
+          backfillSheet();
+        });
+      });
+  }
+
+  /* 我的：宝宝与家庭 / 编辑资料 / 账号安全 */
+  function familySheet() {
+    function member(name, role, bg, fg, pill) {
+      return '<div class="cell-row"><span class="member-main">' +
+        '<span class="avatar" style="background:' + bg + ";color:" + fg + '">' + name.charAt(0) + "</span>" +
+        '<span class="cell-main">' + name + '<span class="cell-sub">' + role + "</span></span></span>" +
+        '<span class="pill pill-done">' + pill + "</span></div>";
+    }
+    openSheet("宝宝与家庭",
+      '<p class="sheet-note">陶陶的家庭 · 2 位家人一起记</p>' +
+      '<div class="cell-list">' +
+        member("陶陶", "宝宝 · 出生第 90 天", "#f7ede4", "#a44230", "小主角") +
+        member("陶陶妈", "主要带陶陶", "#f7ede4", "#a44230", "一起记") +
+        member("爸爸", "我", "#edf3ee", "#2e6b57", "一起记") +
+      "</div>" +
+      '<button type="button" class="primary-btn" data-invite>邀请家人一起记</button>' +
+      '<button type="button" class="soft-btn" data-create-family>创建家庭</button>' +
+      '<div class="cell-list">' +
+        cellGoto("历史共享", "以前记的，要不要给家人看", "history") +
+        cellGoto("加密备份", "设个密码再备份，更安心", "vault") +
+      "</div>",
+      function (box) {
+        box.querySelectorAll("[data-goto]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            var target = el.getAttribute("data-goto");
+            closeSheet(false);
+            state.version = "redesign"; state.sub = target; state.page = PARENT[target];
+            render();
+          });
+        });
+        box.querySelector("[data-invite]").addEventListener("click", inviteCodeSheet);
+        box.querySelector("[data-create-family]").addEventListener("click", createFamilySheet);
+      });
+  }
+  function profileSheet() {
+    openSheet("编辑资料",
+      fieldHTML("宝宝昵称", "pfName", state.babyName) +
+      fieldHTML("出生日期", "pfBirth", state.birth, "date") +
+      '<div class="field"><label>我是</label></div>' +
+      segHTML("pfRole", ["爸爸", "妈妈", "爷爷奶奶", "其他家人"], state.role) +
+      '<button type="button" class="primary-btn" data-pf-save>保存资料</button>',
+      function (box) {
+        box.querySelector("[data-pf-save]").addEventListener("click", function () {
+          state.babyName = document.getElementById("pfName").value.trim() || state.babyName;
+          state.birth = document.getElementById("pfBirth").value || state.birth;
+          state.role = segVal("pfRole") || state.role;
+          closeSheet(false);
+          render();
+          showToast("资料已保存，各页跟着变了");
+        });
+      });
+  }
+  function securitySheet() {
+    openSheet("账号安全",
+      '<div class="cell-list">' +
+        cellPill("微信登录", "用这个微信打开就是你的记录", "已绑定", "pill-done") +
+        cellPill("手机号", "没绑也能用，换手机靠备份恢复", "未绑定", "pill-plain") +
+      "</div>" +
+      '<div class="cell-list">' +
+        cellGoto("备份与恢复", "换手机前先备份", "backup") +
+        cellGoto("加密备份", "设个密码再备份", "vault") +
+      "</div>" +
+      '<button type="button" class="danger-btn" data-delete-account>删除账号和全部记录</button>',
+      function (box) {
+        box.querySelectorAll("[data-goto]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            var target = el.getAttribute("data-goto");
+            closeSheet(false);
+            state.version = "redesign"; state.sub = target; state.page = PARENT[target];
+            render();
+          });
+        });
+        box.querySelector("[data-delete-account]").addEventListener("click", function () {
+          openSheet("真的要删吗",
+            '<p class="sheet-note">删掉后，陶陶的记录和照片都找不回来。先备份一次再决定。</p>' +
+            '<button type="button" class="soft-btn" data-del-cancel>先不删了</button>' +
+            '<button type="button" class="danger-btn" data-del-confirm>确认删除</button>',
+            function (b2) {
+              b2.querySelector("[data-del-cancel]").addEventListener("click", securitySheet);
+              b2.querySelector("[data-del-confirm]").addEventListener("click", function () {
+                closeSheet(false);
+                showToast("预览页不会真的删除");
+              });
+            });
+        });
+      });
+  }
+
+  /* ===== 高优先补齐：跨页联动 helpers ===== */
+  function addToday(time, main) {
+    var entry = [time, main];
+    TODAY_ALL.unshift(entry);
+    return function () {
+      var i = TODAY_ALL.indexOf(entry);
+      if (i !== -1) TODAY_ALL.splice(i, 1);
+    };
+  }
+  function copyText(text, okMsg) {
+    function done() { showToast(okMsg); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, done);
+    } else done();
+  }
+
+  /* 亲喂左右计时：开始/暂停/继续/换边/结束保存/放弃 */
+  function breastSheet() {
+    var side = "左边", running = false, leftSec = 0, rightSec = 0, timer = null;
+    function fmt(sec) {
+      var m = Math.floor(sec / 60), ss = sec % 60;
+      return (m < 10 ? "0" : "") + m + ":" + (ss < 10 ? "0" : "") + ss;
+    }
+    openSheet("亲喂计时",
+      '<p class="sheet-note">喂哪边点哪边，换边自动接着计；结束保存后记进今天明细。</p>' +
+      segHTML("bfSide", ["左边", "右边"], "左边") +
+      '<div class="timer-big" data-bf-clock>00:00</div>' +
+      '<div class="timer-sub" data-bf-sub>左边 00:00 · 右边 00:00</div>' +
+      '<div class="timer-btns">' +
+        '<button type="button" class="primary-btn" data-bf-toggle>开始</button>' +
+        '<button type="button" class="soft-btn" data-bf-switch>换边</button>' +
+      "</div>" +
+      '<button type="button" class="primary-btn" data-bf-finish>结束，保存这次</button>' +
+      '<button type="button" class="danger-btn" data-bf-abandon>放弃这次计时</button>',
+      function (box) {
+        var clock = box.querySelector("[data-bf-clock]");
+        var sub = box.querySelector("[data-bf-sub]");
+        var toggle = box.querySelector("[data-bf-toggle]");
+        function paint() {
+          clock.textContent = fmt(leftSec + rightSec);
+          sub.textContent = "左边 " + fmt(leftSec) + " · 右边 " + fmt(rightSec) +
+            (running ? " · 正在喂" + side : "");
+        }
+        function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+        box.querySelectorAll('[data-seg="bfSide"]').forEach(function (el) {
+          el.addEventListener("click", function () { side = el.getAttribute("data-val"); paint(); });
+        });
+        toggle.addEventListener("click", function () {
+          running = !running;
+          toggle.textContent = running ? "暂停" : (leftSec + rightSec > 0 ? "继续" : "开始");
+          stopTimer();
+          if (running) timer = setInterval(function () {
+            if (side === "左边") leftSec += 1; else rightSec += 1;
+            paint();
+          }, 1000);
+          paint();
+        });
+        box.querySelector("[data-bf-switch]").addEventListener("click", function () {
+          side = side === "左边" ? "右边" : "左边";
+          box.querySelectorAll('[data-seg="bfSide"]').forEach(function (c) {
+            c.setAttribute("aria-pressed", c.getAttribute("data-val") === side ? "true" : "false");
+          });
+          showToast("换到" + side + "了");
+          paint();
+        });
+        box.querySelector("[data-bf-finish]").addEventListener("click", function () {
+          stopTimer();
+          var totalMin = Math.max(1, Math.round((leftSec + rightSec) / 60));
+          var main = "喂奶 · 亲喂 " + totalMin + " 分钟（左" + fmt(leftSec) + " 右" + fmt(rightSec) + "）";
+          var remove = addToday("23:34", main);
+          state.feedCount += 1;
+          closeSheet(false);
+          state.page = "record"; state.sub = null; state.version = "redesign";
+          render();
+          showUndo("已记亲喂 " + totalMin + " 分钟", function () {
+            remove(); state.feedCount -= 1; render();
+          });
+        });
+        box.querySelector("[data-bf-abandon]").addEventListener("click", function () {
+          stopTimer();
+          closeSheet(false);
+          showToast("这次计时没保存");
+        });
+        paint();
+      },
+      function () { if (timer) clearInterval(timer); });
+  }
+
+  /* 喂养方式引导：母乳/奶粉/混合三选一，可跳过 */
+  function feedGuideSheet() {
+    var opts = [["母乳", "亲喂计时、吸奶入口会更顺手"], ["奶粉", "快捷奶量按钮为主"],
+      ["混合", "亲喂和奶粉都记"]];
+    openSheet("陶陶怎么吃奶",
+      '<p class="sheet-note">选一个，记录页会按这个排；以后随时能改。</p>' +
+      '<div class="opt-grid">' + opts.map(function (o) {
+        return '<button type="button" class="opt-tile" data-feed-mode="' + o[0] +
+          '" aria-pressed="' + (state.feedMode === o[0]) + '"><div class="ot">' + o[0] +
+          '</div><div class="os">' + o[1] + "</div></button>";
+      }).join("") + "</div>" +
+      '<button type="button" class="soft-btn" data-feed-skip>先跳过，以后再选</button>',
+      function (box) {
+        box.querySelectorAll("[data-feed-mode]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            state.feedMode = el.getAttribute("data-feed-mode");
+            closeSheet(false);
+            render();
+            showToast("喂养方式记下了：" + state.feedMode +
+              (state.feedMode === "奶粉" ? "" : "，亲喂计时在喂奶区"));
+          });
+        });
+        box.querySelector("[data-feed-skip]").addEventListener("click", function () {
+          closeSheet(false);
+          showToast("没关系，记录页「喂养方式」随时能选");
+        });
+      });
+  }
+
+  /* 手动批量补录喂奶：多行时间+奶量，预览核对后确认导入 */
+  function batchSheet() {
+    var rows = [];
+    openSheet("批量补录喂奶",
+      '<p class="sheet-note">一行一条：时间 奶量。也可以把家人群里的时间粘进来改一改。</p>' +
+      '<div class="field"><label for="batchText">要补的喂奶</label>' +
+      '<textarea id="batchText">06:30 120\n09:45 140\n13:10 135</textarea></div>' +
+      '<button type="button" class="soft-btn" data-batch-preview>预览核对</button>' +
+      '<div data-batch-list></div>',
+      function (box) {
+        var listBox = box.querySelector("[data-batch-list]");
+        function paintList() {
+          if (!rows.length) { listBox.innerHTML = ""; return; }
+          var total = rows.reduce(function (a, r) { return a + r[1]; }, 0);
+          listBox.innerHTML = '<div class="count-big">共 ' + rows.length + " 条 · " + total + ' ml</div>' +
+            rows.map(function (r, i) {
+              return '<div class="batch-row"><span class="b-main">' + r[0] + " 奶粉 " + r[1] +
+                ' ml</span><button type="button" class="e-btn del" data-batch-del="' + i + '">删掉</button></div>';
+            }).join("") +
+            '<button type="button" class="primary-btn" data-batch-import>确认导入这 ' + rows.length + " 条</button>";
+          listBox.querySelectorAll("[data-batch-del]").forEach(function (el) {
+            el.addEventListener("click", function () {
+              rows.splice(parseInt(el.getAttribute("data-batch-del"), 10), 1);
+              paintList();
+            });
+          });
+          listBox.querySelector("[data-batch-import]").addEventListener("click", function () {
+            var removes = [], total2 = 0;
+            rows.forEach(function (r) {
+              removes.push(addToday(r[0], "喂奶 · 奶粉 " + r[1] + " ml"));
+              TODAY_FEED.push([r[0], r[1], "奶粉"]);
+              total2 += r[1];
+            });
+            state.feedTotal += total2;
+            state.feedCount += rows.length;
+            var n = rows.length;
+            closeSheet(false);
+            render();
+            showUndo("已导入 " + n + " 条喂奶，共 " + total2 + " ml", function () {
+              removes.forEach(function (fn) { fn(); });
+              state.feedTotal -= total2; state.feedCount -= n; render();
+            });
+          });
+        }
+        box.querySelector("[data-batch-preview]").addEventListener("click", function () {
+          var text = document.getElementById("batchText").value;
+          rows = [];
+          text.split(/\n|，|,/).forEach(function (line) {
+            var m = line.match(/(\d{1,2}:\d{2})\D*(\d{2,3})/);
+            if (m) rows.push([m[1], parseInt(m[2], 10)]);
+          });
+          if (!rows.length) { showToast("没认出来，按「06:30 120」这样一行一条"); return; }
+          paintList();
+        });
+      });
+  }
+
+  /* 首开选阶段 + 生日弹窗 */
+  function firstStageSheet() {
+    var opts = [["备孕", "记经期、排卵推算"], ["孕期", "孕周、产检、数胎动"],
+      ["已出生", "喂奶、尿布、睡眠、时光"]];
+    openSheet("现在到哪一步了",
+      '<p class="sheet-note">第一次打开先选大阶段，选完才能继续用；以后在设置里能改。</p>' +
+      '<div class="opt-grid">' + opts.map(function (o) {
+        return '<button type="button" class="opt-tile" data-first-stage="' + o[0] +
+          '" aria-pressed="' + (state.stage === o[0]) + '"><div class="ot">' + o[0] +
+          '</div><div class="os">' + o[1] + "</div></button>";
+      }).join("") + "</div>",
+      function (box) {
+        box.querySelectorAll("[data-first-stage]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            var st = el.getAttribute("data-first-stage");
+            state.stage = st;
+            if (st === "已出生") birthdaySheet();
+            else {
+              closeSheet(false);
+              state.page = "time"; state.sub = null; state.version = "redesign";
+              render();
+              showToast("已切到" + st + "阶段，设置里能改");
+            }
+          });
+        });
+      });
+  }
+  function birthdaySheet() {
+    openSheet("宝宝生日",
+      fieldHTML("宝宝昵称", "bdName", state.babyName) +
+      fieldHTML("出生日期", "bdBirth", state.birth, "date") +
+      '<div class="field"><label>我是</label></div>' +
+      segHTML("bdRole", ["爸爸", "妈妈", "爷爷奶奶", "其他家人"], state.role) +
+      '<button type="button" class="primary-btn" data-bd-save>保存，开始记录</button>',
+      function (box) {
+        box.querySelector("[data-bd-save]").addEventListener("click", function () {
+          state.babyName = document.getElementById("bdName").value.trim() || state.babyName;
+          state.birth = document.getElementById("bdBirth").value || state.birth;
+          state.role = segVal("bdRole") || state.role;
+          closeSheet(false);
+          state.page = "time"; state.sub = null; state.version = "redesign";
+          render();
+          showToast(state.babyName + "的时光开始了");
+        });
+      });
+  }
+
+  /* 反馈弹窗：写一句，复制带页面和版本 */
+  function feedbackSheet() {
+    var pageName = NAV[state.sub || state.page] || "记录";
+    openSheet("向开发者反馈",
+      '<p class="sheet-note">写下哪里不好用，复制后发给开发者就行。</p>' +
+      '<div class="field"><label for="fbText">想说的话</label>' +
+      '<textarea id="fbText" placeholder="比如：半夜喂奶时按钮太小……"></textarea></div>' +
+      '<p class="sheet-note">复制时会带上：当前页面「' + pageName + '」· 预览版 · 虚构数据</p>' +
+      '<button type="button" class="primary-btn" data-fb-copy>复制反馈</button>',
+      function (box) {
+        box.querySelector("[data-fb-copy]").addEventListener("click", function () {
+          var t = document.getElementById("fbText").value.trim() || "（没写内容）";
+          copyText("【小陶罐反馈】" + t + "\n页面：" + pageName + " · 预览版", "反馈已复制，发给开发者就行");
+          closeSheet(false);
+        });
+      });
+  }
+
+  /* 接种登记弹窗 + 分省方案 */
+  function vaccineRegisterSheet(idx) {
+    var v = state.vaccines[idx];
+    openSheet("登记接种",
+      '<div class="count-big">' + v.name + "</div>" +
+      fieldHTML("计划日", "vacPlan", v.plan, "date") +
+      fieldHTML("已打日", "vacDone", v.doneDate || "2026-12-29", "date") +
+      fieldHTML("地点", "vacPlace", v.place || "社区卫生服务中心") +
+      '<div class="field"><label for="vacNote">备注</label>' +
+      '<textarea id="vacNote" placeholder="比如：打完观察了半小时，没发烧"></textarea></div>' +
+      '<button type="button" class="primary-btn" data-vac-save>保存登记</button>' +
+      (v.done ? '<button type="button" class="danger-btn" data-vac-undo>取消已打标记</button>' : ""),
+      function (box) {
+        box.querySelector("[data-vac-save]").addEventListener("click", function () {
+          var wasDone = v.done;
+          v.plan = document.getElementById("vacPlan").value || v.plan;
+          v.doneDate = document.getElementById("vacDone").value || v.doneDate;
+          v.place = document.getElementById("vacPlace").value.trim();
+          v.done = true;
+          var remove = wasDone ? null : addToday("23:34", "疫苗 · " + v.name + " 已打");
+          closeSheet(false);
+          render();
+          showUndo("已登记：" + v.name, function () {
+            if (remove) remove();
+            v.done = wasDone; render();
+          });
+        });
+        var undoBtn = box.querySelector("[data-vac-undo]");
+        if (undoBtn) undoBtn.addEventListener("click", function () {
+          v.done = false; v.doneDate = "";
+          closeSheet(false);
+          render();
+          showToast("已取消标记，回到待记录");
+        });
+      });
+  }
+  function vaccinePlanSheet() {
+    var plans = [["国家程序", "全国统一的免费疫苗程序"], ["陕西省", "按陕西省接种方案排"],
+      ["西安市", "按西安门诊常用排法"]];
+    openSheet("选接种方案",
+      '<p class="sheet-note">方案只帮家里排日子，打哪针以接种证和医生说的为准。</p>' +
+      '<div class="opt-grid">' + plans.map(function (pl) {
+        return '<button type="button" class="opt-tile" data-vac-plan="' + pl[0] +
+          '" aria-pressed="' + (state.vaccinePlan === pl[0]) + '"><div class="ot">' + pl[0] +
+          '</div><div class="os">' + pl[1] + "</div></button>";
+      }).join("") + "</div>",
+      function (box) {
+        box.querySelectorAll("[data-vac-plan]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            state.vaccinePlan = el.getAttribute("data-vac-plan");
+            closeSheet(false);
+            render();
+            showToast("接种方案换成" + state.vaccinePlan + "了");
+          });
+        });
+      });
+  }
+
+  /* 设置：清缓存 / 清全部双确认 */
+  function clearCacheSheet() {
+    openSheet("清理缓存",
+      '<p class="sheet-note">只清临时文件，不动记录和照片。</p>' +
+      '<button type="button" class="primary-btn" data-cc-confirm>确认清理</button>' +
+      '<button type="button" class="soft-btn" data-sheet-close>先不清理</button>',
+      function (box) {
+        box.querySelector("[data-cc-confirm]").addEventListener("click", function () {
+          closeSheet(false);
+          showToast("缓存已清理，记录和照片都在");
+        });
+      });
+  }
+  function clearAllSheet(step) {
+    if (step === 2) {
+      openSheet("再确认一次",
+        '<p class="sheet-note">这是第二次确认。清掉后' + state.babyName +
+        '的记录和照片都找不回来，备份也救不回没备过的部分。</p>' +
+        '<button type="button" class="soft-btn" data-ca-cancel>先不删了</button>' +
+        '<button type="button" class="danger-btn" data-ca-final>确认清除全部</button>',
+        function (box) {
+          box.querySelector("[data-ca-cancel]").addEventListener("click", function () {
+            closeSheet(false); showToast("好，什么都没删");
+          });
+          box.querySelector("[data-ca-final]").addEventListener("click", function () {
+            closeSheet(false);
+            showToast("预览页不会真的删除数据");
+          });
+        });
+      return;
+    }
+    openSheet("清除全部数据",
+      '<p class="sheet-note">记录、照片、家庭共享都会清掉。建议先去备份一次。</p>' +
+      '<button type="button" class="soft-btn" data-ca-backup>先去备份</button>' +
+      '<button type="button" class="danger-btn" data-ca-next>我知道，继续</button>',
+      function (box) {
+        box.querySelector("[data-ca-backup]").addEventListener("click", function () {
+          closeSheet(false);
+          state.version = "redesign"; state.sub = "backup"; state.page = "mine";
+          render();
+        });
+        box.querySelector("[data-ca-next]").addEventListener("click", function () {
+          clearAllSheet(2);
+        });
+      });
+  }
+
+  /* 家庭：创建 / 邀请码 / 成员批准 */
+  function createFamilySheet() {
+    openSheet("创建家庭",
+      fieldHTML("你的称呼", "cfName", state.role) +
+      fieldHTML("宝宝昵称", "cfBaby", state.babyName) +
+      '<div class="field"><label>你是谁</label></div>' +
+      segHTML("cfRole", ["爸爸", "妈妈", "爷爷奶奶", "其他家人"], state.role) +
+      '<button type="button" class="primary-btn" data-cf-save>创建，邀请家人一起记</button>',
+      function (box) {
+        box.querySelector("[data-cf-save]").addEventListener("click", function () {
+          state.babyName = document.getElementById("cfBaby").value.trim() || state.babyName;
+          state.role = segVal("cfRole") || state.role;
+          closeSheet(false);
+          state.version = "redesign"; state.sub = "family"; state.page = "mine";
+          render();
+          showToast(state.babyName + "的家庭建好了");
+        });
+      });
+  }
+  function inviteCodeSheet() {
+    if (!state.inviteCode) {
+      state.inviteCode = "TAOTAO " + Math.floor(1000 + Math.random() * 9000);
+      state.inviteLeft = 15;
+    }
+    openSheet("邀请家人",
+      '<p class="sheet-note">把邀请码发给家人，在小程序里输入、等你批准就能一起记。邀请码 ' +
+        state.inviteLeft + ' 分钟内有效。</p>' +
+      '<div class="invite-code">' + state.inviteCode + "</div>" +
+      '<button type="button" class="primary-btn" data-inv-copy>复制邀请码</button>' +
+      '<button type="button" class="soft-btn" data-inv-new>作废，换一个新码</button>' +
+      (state.pendingMember
+        ? '<div class="cell-list"><div class="cell-row"><span class="cell-main">' +
+          state.pendingMember + '<span class="cell-sub">已输入邀请码，申请加入</span></span>' +
+          '<span class="approve-btns"><button type="button" class="e-btn" data-inv-approve>批准</button>' +
+          '<button type="button" class="e-btn del" data-inv-reject>拒绝</button></span></div></div>' : ""),
+      function (box) {
+        box.querySelector("[data-inv-copy]").addEventListener("click", function () {
+          copyText(state.inviteCode, "邀请码已复制");
+        });
+        box.querySelector("[data-inv-new]").addEventListener("click", function () {
+          state.inviteCode = "";
+          inviteCodeSheet();
+          showToast("旧码已作废，新码生成了");
+        });
+        var ap = box.querySelector("[data-inv-approve]");
+        if (ap) ap.addEventListener("click", function () {
+          state.members.push(state.pendingMember);
+          var name = state.pendingMember;
+          state.pendingMember = "";
+          closeSheet(false);
+          render();
+          showToast(name + "加入了，一起记");
+        });
+        var rj = box.querySelector("[data-inv-reject]");
+        if (rj) rj.addEventListener("click", function () {
+          state.pendingMember = "";
+          closeSheet(false);
+          render();
+          showToast("已拒绝这次申请");
+        });
+      });
+  }
+
+  /* 备份生成 / 恢复预览：条数、冲突、确认 */
+  function backupNowSheet() {
+    openSheet("备份到手机",
+      '<p class="sheet-note">这次备份包含：</p>' +
+      '<div class="cell-list">' +
+        cellPill("喂奶记录", "312 条", "含", "pill-done") +
+        cellPill("尿布 / 睡眠", "268 条 / 190 段", "含", "pill-done") +
+        cellPill("照片", "86 张，完整备份才有", "含", "pill-done") +
+      "</div>" +
+      '<button type="button" class="primary-btn" data-bk-do>生成备份文件</button>',
+      function (box) {
+        box.querySelector("[data-bk-do]").addEventListener("click", function () {
+          closeSheet(false);
+          showToast("备份已生成，保存到手机了（预览）");
+        });
+      });
+  }
+  function restoreSheet() {
+    openSheet("从备份恢复",
+      '<p class="sheet-note">选中的备份：2026-12-28 · 文字和照片都备了。先看看会恢复什么，确认了才动。</p>' +
+      '<div class="cell-list">' +
+        cellPill("喂奶记录", "312 条", "恢复", "pill-done") +
+        cellPill("尿布 / 睡眠", "268 条 / 190 段", "恢复", "pill-done") +
+        cellPill("照片", "86 张", "恢复", "pill-done") +
+        cellPill("和本机冲突", "3 条同一时间记了两遍", "要选", "pill-todo") +
+      "</div>" +
+      '<div class="field"><label>冲突的 3 条怎么办</label></div>' +
+      segHTML("restoreConflict", ["保留本机的", "用备份的"], "保留本机的") +
+      '<button type="button" class="primary-btn" data-rs-confirm>确认恢复</button>' +
+      '<button type="button" class="soft-btn" data-sheet-close>先不恢复</button>',
+      function (box) {
+        box.querySelector("[data-rs-confirm]").addEventListener("click", function () {
+          var how = segVal("restoreConflict");
+          closeSheet(false);
+          render();
+          showToast("恢复完成，冲突的 3 条" + how + "（预览）");
+        });
+      });
+  }
+
+  function openSheetByName(name, el) {
+    if (name === "detail") detailSheet(el.getAttribute("data-tab") || "feed");
+    else if (name === "backfill") backfillSheet();
+    else if (name === "reminder") reminderSheet();
+    else if (name === "preset") presetSheet();
+    else if (name === "pumping") pumpingSheet();
+    else if (name === "entries") entryManageSheet();
+    else if (name === "photo") photoSheet();
+    else if (name === "growthSheet") growthSheet();
+    else if (name === "pickDate") pickDateSheet();
+    else if (name === "familySheet") familySheet();
+    else if (name === "profile") profileSheet();
+    else if (name === "security") securitySheet();
+    else if (name === "breast") breastSheet();
+    else if (name === "feedGuide") feedGuideSheet();
+    else if (name === "batch") batchSheet();
+    else if (name === "firstStage") firstStageSheet();
+    else if (name === "feedback") feedbackSheet();
+    else if (name === "vaccinePlan") vaccinePlanSheet();
+    else if (name === "clearCache") clearCacheSheet();
+    else if (name === "clearAll") clearAllSheet(1);
+    else if (name === "createFamily") createFamilySheet();
+    else if (name === "inviteCode") inviteCodeSheet();
+    else if (name === "backupNow") backupNowSheet();
+    else if (name === "restore") restoreSheet();
+  }
+
+  function render() {
+    closeSheet(false);
+    navTitle.textContent = NAV[state.sub || state.page];
+    hideUndo();
+    clearInterval(sleepTimer);
+    sleepTimer = null;
+    /* 改版预览三页统一近白暖纸；时光横轴竖轴结构不动 */
+    phone.classList.toggle("redesign", state.version === "redesign");
+    phone.classList.toggle("night", state.night && state.version === "redesign");
+    document.getElementById("footnote").textContent = state.night && state.version === "redesign"
+      ? "夜间模式：暖黑底 · 关键数字放大 · 不刺眼（虚构数据）"
+      : state.version === "redesign"
+        ? "改版预览：点今日汇总看当天详情 · 补录/待办/趋势都在记录页 · 右上角夜间模式（虚构数据）"
+        : "现行版对比（虚构数据）";
+    if (state.version === "redesign" && state.sub) {
+      screen.innerHTML = SUB_HTML[state.sub]();
+    } else if (state.version === "redesign") {
+      screen.innerHTML = state.page === "time" ? rTimeHTML()
+        : state.page === "record" ? rRecordHTML() : rMineHTML();
+    } else if (state.page === "time") {
+      screen.innerHTML = timeHTML();
+    } else if (state.page === "record") {
+      screen.innerHTML = recordHTML();
+    } else {
+      screen.innerHTML = mineHTML();
+    }
+    scrollBox.scrollTop = 0;
+
+    var activeMain = state.sub ? PARENT[state.sub] : state.page;
+    document.querySelectorAll("[data-page]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-page") === activeMain ? "true" : "false");
+    });
+    document.getElementById("pageDir").value = state.sub || state.page;
+    document.querySelectorAll("[data-version]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-version") === state.version ? "true" : "false");
+    });
+    document.querySelectorAll("[data-mode]").forEach(function (b) {
+      var active = (b.getAttribute("data-mode") === "night") === state.night;
+      b.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    screen.querySelectorAll("[data-open-sheet]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        openSheetByName(el.getAttribute("data-open-sheet"), el);
+      });
+    });
+    screen.querySelectorAll("[data-trend]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.trend = el.getAttribute("data-trend");
+        screen.querySelectorAll("[data-trend]").forEach(function (c) {
+          c.setAttribute("aria-pressed", c === el ? "true" : "false");
+        });
+        var bars = screen.querySelector("[data-trend-bars]");
+        if (bars) bars.innerHTML = trendBarsHTML();
+        var note = screen.querySelector("[data-trend-note]");
+        if (note) note.textContent = state.trend === "feed"
+          ? "单位 ml · 今天到现在 " + state.feedTotal + " ml" : "单位 小时 · 每天睡多久";
+      });
+    });
+    screen.querySelectorAll("[data-todo]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var item = state.todos[parseInt(el.getAttribute("data-todo"), 10)];
+        item.done = !item.done;
+        el.classList.toggle("done", item.done);
+        el.setAttribute("aria-pressed", item.done ? "true" : "false");
+        el.querySelector(".todo-check").textContent = item.done ? "✓" : "";
+        var pill = el.querySelector(".pill");
+        pill.textContent = item.done ? "已完成" : "还没做";
+        pill.className = "pill " + (item.done ? "pill-done" : "pill-todo");
+        showToast(item.done ? "已完成：" + item.t : "又放回待办了");
+      });
+    });
+    screen.querySelectorAll("[data-go-record]").forEach(function (el) {
+      el.addEventListener("click", function () { state.page = "record"; state.sub = null; render(); });
+    });
+    screen.querySelectorAll("[data-goto]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var target = el.getAttribute("data-goto");
+        state.version = "redesign";
+        if (PARENT[target]) { state.sub = target; state.page = PARENT[target]; }
+        else { state.page = target; state.sub = null; }
+        render();
+      });
+    });
+    screen.querySelectorAll("[data-back]").forEach(function (el) {
+      el.addEventListener("click", function () { state.sub = null; render(); });
+    });
+    screen.querySelectorAll("[data-toggle]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var on = el.getAttribute("aria-pressed") !== "true";
+        el.setAttribute("aria-pressed", on ? "true" : "false");
+        showToast(on ? "已打开" : "已关掉");
+      });
+    });
+    screen.querySelectorAll("[data-night-pill]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.night = !state.night;
+        render();
+        showToast(state.night ? "夜间模式已打开" : "夜间模式已关掉");
+      });
+    });
+    screen.querySelectorAll("[data-night-auto-toggle]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.nightAuto = !state.nightAuto;
+        if (!state.nightAuto) state.night = false;
+        render();
+        showToast(state.nightAuto ? "夜间模式晚上自动打开" : "夜间模式已关掉");
+      });
+    });
+    screen.querySelectorAll("[data-care-tab]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.careTab = el.getAttribute("data-care-tab");
+        render();
+      });
+    });
+    screen.querySelectorAll("[data-shared-mode]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.sharedMode = el.getAttribute("data-shared-mode");
+        render();
+        showToast(state.sharedMode === "family"
+          ? "家庭记录：新记的家人能看到" : "个人记录：只自己看，家人看不到");
+      });
+    });
+    var retryBtn = screen.querySelector("[data-pending-retry]");
+    if (retryBtn) retryBtn.addEventListener("click", function () {
+      state.pending = 0;
+      render();
+      showToast("都传给家人了");
+    });
+    screen.querySelectorAll("[data-family-preview]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.familyPreview = !state.familyPreview;
+        render();
+        showToast(state.familyPreview ? "家人预览中，私人备注不显示" : "已退出家人预览");
+      });
+    });
+    screen.querySelectorAll("[data-vaccine]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        vaccineRegisterSheet(parseInt(el.getAttribute("data-vaccine"), 10));
+      });
+    });
+    screen.querySelectorAll("[data-set-stage]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.stage = el.getAttribute("data-set-stage");
+        render();
+      });
+    });
+    var saveStageBtn = screen.querySelector("[data-save-stage]");
+    if (saveStageBtn) saveStageBtn.addEventListener("click", function () {
+      var birthEl = document.getElementById("setBirth");
+      if (birthEl && birthEl.value) state.birth = birthEl.value;
+      render();
+      showToast("阶段已保存：" + state.stage);
+    });
+    screen.querySelectorAll("[data-share-range]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.shareRange = el.getAttribute("data-share-range");
+        render();
+        showToast("共享范围：" + state.shareRange);
+      });
+    });
+    var approveBtn = screen.querySelector("[data-approve]");
+    if (approveBtn) approveBtn.addEventListener("click", function () {
+      state.members.push(state.pendingMember);
+      var name = state.pendingMember;
+      state.pendingMember = "";
+      render();
+      showToast(name + "加入了，一起记");
+    });
+    var rejectBtn = screen.querySelector("[data-reject]");
+    if (rejectBtn) rejectBtn.addEventListener("click", function () {
+      state.pendingMember = "";
+      render();
+      showToast("已拒绝这次申请");
+    });
+    var vaultBtn = screen.querySelector("[data-vault-export]");
+    if (vaultBtn) vaultBtn.addEventListener("click", function () {
+      var p1 = document.getElementById("vaultPwd").value;
+      var p2 = document.getElementById("vaultPwd2").value;
+      if (p1.length < 10) { showToast("密码至少 10 位"); return; }
+      if (p1 !== p2) { showToast("两次密码不一样"); return; }
+      showToast("加密备份已生成（预览）");
+    });
+    var editType = "喂奶";
+    screen.querySelectorAll("[data-edit-type]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        editType = el.getAttribute("data-edit-type");
+        screen.querySelectorAll("[data-edit-type]").forEach(function (c) {
+          c.setAttribute("aria-pressed", c === el ? "true" : "false");
+        });
+        var form = screen.querySelector("[data-edit-form]");
+        if (form) form.innerHTML = editFormHTML(editType);
+      });
+    });
+    var saveBtn = screen.querySelector("[data-save-record]");
+    if (saveBtn) {
+      saveBtn.addEventListener("click", function () {
+        function val(id) {
+          var e = document.getElementById(id);
+          return e ? e.value.trim() : "";
+        }
+        var main = editType, revert = null;
+        if (editType === "喂奶") {
+          var amt = parseInt(val("editAmount"), 10) || 0;
+          main = "喂奶 · " + (val("editKind") || "奶粉") + " " + amt + " ml";
+          state.feedTotal += amt; state.feedCount += 1;
+          revert = function () { state.feedTotal -= amt; state.feedCount -= 1; };
+        } else if (editType === "尿布") {
+          main = "尿布 · " + (val("editKind") || "尿湿");
+          state.diaperCount += 1;
+          revert = function () { state.diaperCount -= 1; };
+        } else if (editType === "睡眠") main = "睡眠 · 醒于 " + (val("editEnd") || "").slice(-5);
+        else if (editType === "身高体重") main = "身高体重 · " + val("editHeight") + "cm / " + val("editWeight") + "kg";
+        else if (editType === "日记") main = "日记 · " + (val("editDiary") || "今天的事");
+        else if (editType === "辅食") main = "辅食 · " + val("editFood") + " " + val("editFoodAmt");
+        else main = "胎动 · " + val("editKicks") + " 次 / " + val("editKickMin") + " 分钟";
+        var remove = addToday("23:34", main);
+        state.page = "record";
+        state.sub = null;
+        render();
+        showUndo("已保存：" + main, function () {
+          remove();
+          if (revert) revert();
+          render();
+        });
+      });
+    }
+
+    var ACTION_SHEETS = { "邀请家人": "inviteCode", "改昵称": "profile",
+      "改出生日期": "profile", "改家里身份": "profile", "加照片": "photo",
+      "量一次": "growthSheet", "补记喂奶": "backfill", "选择日期": "pickDate",
+      "向开发者反馈": "feedback" };
+    screen.querySelectorAll("[data-action]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var action = el.getAttribute("data-action");
+        var sheetName = ACTION_SHEETS[action];
+        if (sheetName) { openSheetByName(sheetName, el); return; }
+        if (action === "删除这条记录") {
+          openSheet("删掉这条记录",
+            '<p class="sheet-note">删掉后汇总和当天明细都会跟着变，删错了能撤销。</p>' +
+            '<button type="button" class="soft-btn" data-sheet-close>先不删了</button>' +
+            '<button type="button" class="danger-btn" data-del-rec>确认删除</button>',
+            function (box) {
+              box.querySelector("[data-del-rec]").addEventListener("click", function () {
+                closeSheet(false);
+                state.page = "record"; state.sub = null;
+                render();
+                showUndo("已删除这条记录", function () { render(); });
+              });
+            });
+          return;
+        }
+        if (action === "写一句交接") {
+          openSheet("写一句交接",
+            '<div class="field"><label for="handoverText">给下一个带娃的人</label>' +
+            '<textarea id="handoverText" placeholder="比如：刚喝完奶，23 点左右再喂"></textarea></div>' +
+            '<button type="button" class="primary-btn" data-ho-save>留给家人看</button>',
+            function (box) {
+              box.querySelector("[data-ho-save]").addEventListener("click", function () {
+                closeSheet(false);
+                showToast("交接已留下，家人打开就能看到");
+              });
+            });
+          return;
+        }
+        if (action === "看大图") {
+          openSheet("照片", PHOTO_PLACEHOLDER +
+            '<p class="sheet-note">占位图示意，落地换真实照片；家人预览里也能看到。</p>');
+          return;
+        }
+        showToast("「" + action + "」预览页未连接小程序功能");
+      });
+    });
+    screen.querySelectorAll("[data-stage]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        screen.querySelectorAll("[data-stage]").forEach(function (s) {
+          s.setAttribute("aria-pressed", s === el ? "true" : "false");
+        });
+        showToast("已切到「" + el.textContent.replace(/[^一-鿿]/g, "") + "」");
+      });
+    });
+    screen.querySelectorAll("[data-day]").forEach(function (head) {
+      head.addEventListener("click", function () {
+        var body = head.parentElement.querySelector("[data-day-body]");
+        var word = head.querySelector("[data-toggle-word]");
+        var open = head.getAttribute("aria-expanded") === "true";
+        head.setAttribute("aria-expanded", open ? "false" : "true");
+        body.hidden = open;
+        if (word) {
+          var n = body.querySelectorAll(".day-row").length;
+          word.textContent = open ? "展开 " + n + " 条" : "收起";
+        }
+      });
+    });
+    function updateRecordUI() {
+      var sumFeed = screen.querySelector("[data-sum-feed]");
+      var countFeed = screen.querySelector("[data-count-feed]");
+      var sumDiaper = screen.querySelector("[data-sum-diaper]");
+      var countDiaper = screen.querySelector("[data-count-diaper]");
+      if (sumFeed) sumFeed.textContent = String(state.feedTotal);
+      if (countFeed) countFeed.textContent = "今天 " + state.feedCount + " 次";
+      if (sumDiaper) sumDiaper.textContent = String(state.diaperCount);
+      if (countDiaper) countDiaper.textContent = "今天 " + state.diaperCount + " 次";
+    }
+    function recordFeed(amount, el) {
+      state.feedTotal += amount;
+      state.feedCount += 1;
+      var removeFeed = addToday("23:34", "喂奶 · 奶粉 " + amount + " ml");
+      TODAY_FEED.push(["23:34", amount, "奶粉"]);
+      if (el) {
+        screen.querySelectorAll('[data-chip="feed"]').forEach(function (c) {
+          c.setAttribute("aria-pressed", c === el ? "true" : "false");
+        });
+      }
+      render();
+      showUndo("已记喂奶 " + amount + " ml", function () {
+        removeFeed();
+        state.feedTotal -= amount;
+        state.feedCount -= 1;
+        if (el) el.setAttribute("aria-pressed", "false");
+        render();
+      });
+    }
+    function recordDiaper(label, el) {
+      state.diaperCount += 1;
+      var removeDiaper = addToday("23:34", "尿布 · " + label);
+      TODAY_DIAPER.push(["23:34", label]);
+      if (el) {
+        screen.querySelectorAll('[data-chip="diaper"]').forEach(function (c) {
+          c.setAttribute("aria-pressed", c === el ? "true" : "false");
+        });
+      }
+      render();
+      showUndo("已记尿布 · " + label, function () {
+        removeDiaper();
+        state.diaperCount -= 1;
+        if (el) el.setAttribute("aria-pressed", "false");
+        render();
+      });
+    }
+    screen.querySelectorAll("[data-chip]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var group = el.getAttribute("data-chip");
+        if (state.version !== "redesign") {
+          var wasSelected = el.getAttribute("aria-pressed") === "true";
+          screen.querySelectorAll('[data-chip="' + group + '"]').forEach(function (c) {
+            c.setAttribute("aria-pressed", c === el && !wasSelected ? "true" : "false");
+          });
+          showToast(wasSelected ? "已取消刚才那条"
+            : group === "feed" ? "已记喂奶 " + el.textContent.trim() + " ml"
+            : "已记尿布 · " + el.textContent.trim());
+          return;
+        }
+        if (group === "feed") feedConfirmSheet(parseInt(el.getAttribute("data-value"), 10) || 0);
+        else diaperConfirmSheet(el.getAttribute("data-value"));
+      });
+    });
+    screen.querySelectorAll("[data-repeat]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        if (el.getAttribute("data-repeat") === "feed") recordFeed(140, null);
+        else recordDiaper("尿湿", null);
+      });
+    });
+    screen.querySelectorAll("[data-entry]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        screen.querySelectorAll("[data-entry]").forEach(function (c) {
+          c.setAttribute("aria-pressed", c === el ? "true" : "false");
+        });
+        showToast("「" + el.getAttribute("data-entry") + "」预览页未连接小程序功能");
+      });
+    });
+    var sleepBtn = screen.querySelector("[data-sleep]");
+    if (sleepBtn) {
+      var sleepHint = screen.querySelector("[data-sleep-hint]");
+      var sleepWord = sleepBtn.querySelector("[data-sleep-word]");
+      function sleepUI() {
+        sleepBtn.setAttribute("aria-pressed", state.sleeping ? "true" : "false");
+        if (state.version === "redesign") {
+          sleepWord.textContent = state.sleeping ? "结束睡眠 · 已睡 3小时38分" : "开始睡眠";
+          if (sleepHint) sleepHint.textContent = state.sleeping ? "已睡 3小时38分" : "还没开始睡";
+        } else {
+          sleepWord.textContent = state.sleeping ? "结束睡眠" : "开始睡眠";
+          if (sleepHint) sleepHint.textContent = state.sleeping ? "已睡 3小时38分" : "已结束 · 3小时38分";
+        }
+      }
+      sleepBtn.addEventListener("click", function () {
+        clearInterval(sleepTimer);
+        sleepTimer = null;
+        if (state.sleeping) {
+          state.sleeping = false;
+          sleepUI();
+          if (state.version === "redesign") {
+            showUndo("已记睡眠结束 · 这次睡了 3小时38分", function () {
+              state.sleeping = true;
+              sleepUI();
+            });
+          } else {
+            showToast("睡眠已结束");
+          }
+        } else {
+          state.sleeping = true;
+          sleepUI();
+          var seconds = 0;
+          function tick() {
+            if (!sleepHint) return;
+            var m = Math.floor(seconds / 60), sec = seconds % 60;
+            sleepHint.textContent = "已睡 " + (m < 10 ? "0" : "") + m + ":" + (sec < 10 ? "0" : "") + sec;
+          }
+          tick();
+          sleepTimer = setInterval(function () { seconds += 1; tick(); }, 1000);
+          if (state.version === "redesign") {
+            showUndo("已记开始睡眠", function () {
+              clearInterval(sleepTimer);
+              sleepTimer = null;
+              state.sleeping = false;
+              sleepUI();
+            });
+          } else {
+            showToast("开始计时睡眠");
+          }
+        }
+      });
+    }
+  }
+
+  document.querySelectorAll("[data-page]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.page = b.getAttribute("data-page");
+      state.sub = null;
+      render();
+    });
+  });
+  document.getElementById("pageDir").addEventListener("change", function () {
+    var target = this.value;
+    state.version = "redesign";
+    if (target.indexOf("sheet:") === 0) {
+      render();
+      openSheetByName(target.slice(6), this);
+      this.value = state.sub || state.page;
+      return;
+    }
+    if (PARENT[target]) { state.sub = target; state.page = PARENT[target]; }
+    else { state.page = target; state.sub = null; }
+    render();
+  });
+  document.querySelectorAll("[data-version]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.version = b.getAttribute("data-version");
+      if (state.version !== "redesign") { state.night = false; state.sub = null; }
+      render();
+    });
+  });
+  document.querySelectorAll("[data-mode]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.night = b.getAttribute("data-mode") === "night";
+      if (state.night) state.version = "redesign";
+      render();
+    });
+  });
+  document.querySelectorAll("[data-device]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.device = b.getAttribute("data-device");
+      document.querySelectorAll("[data-device]").forEach(function (c) {
+        c.setAttribute("aria-pressed", c === b ? "true" : "false");
+      });
+      fitPhone();
+    });
+  });
+  window.addEventListener("resize", fitPhone);
+  render();
+  fitPhone();
+})();
+</script>
+</body>
+</html>
