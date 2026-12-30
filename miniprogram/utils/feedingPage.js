@@ -11,7 +11,10 @@ function apply(db,id,e) {
     const event={...e,ts:e.ts??Date.now()}
     F.commit(db,id,event)
     return db.records.find(r=>r.id===event.id)
-  } else F.tick(db,id,e.action,e.side)
+  } else {
+    const back=e.action==='start'&&[5,10].includes(e.back)?e.back:0
+    F.tick(db,id,e.action,e.side,Date.now()-back*60000)
+  }
 }
 function familySelected(){
   return !!(require('./accountMode').enabled && require('./session').selected())

@@ -24,6 +24,14 @@ async function check(){
  page.station(tap({i:3}))
  assert(page.data.birthday)
  page.birthChange({detail:{value:'2025-10-12'}});page.confirmBirth()
+ assert.equal(page.data.stop,-1)
+ for(const [field,value] of Object.entries({name:'样本',relation:'爸爸',mode:'formula'})){
+   page.setupField(tap({field,value}))
+ }
+ page.confirmBirth()
+ assert.equal(data.baby.name,'样本')
+ assert.equal(data.caregiver,'爸爸')
+ assert.equal(require('../miniprogram/utils/feeding').view(data,'local').mode,'formula')
  assert.equal(data.stop,3)
  assert.equal(page.data.actions.length,6)
  page.station(tap({i:2}));assert.equal(data.stop,3) // R-028 回看不改当前阶段

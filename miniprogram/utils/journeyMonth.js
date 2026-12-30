@@ -1,0 +1,18 @@
+// Receives only dates and groups already visible in the current stage.
+function calendar(month,dates,groups,filter,selected){
+  const first=new Date(month+'-01T00:00:00')
+  const last=new Date(first.getFullYear(),first.getMonth()+1,0).getDate()
+  const available=new Set(dates), cells=[], matches=[]
+  for(let i=0;i<first.getDay();i++)cells.push({date:'pad'+i})
+  for(let i=1;i<=last;i++){
+    const date=month+'-'+String(i).padStart(2,'0')
+    const g=available.has(date)&&groups[date]
+    const flags=g?{todo:!!g.tasks?.length,photo:!!(g.pics.length||g.entries.some(e=>e.photos?.length)),
+      record:!!(g.entries.length||g.logs.length||g.milestones.length),plan:!!g.plans.length}:{}
+    const show=g&&(!filter||flags[filter])
+    cells.push({date,num:i,marked:!!show,selected:date===selected,...(show?flags:{})})
+    if(show&&(!selected||date===selected))matches.unshift(date)
+  }
+  return {cells,matches}
+}
+module.exports=calendar

@@ -5,7 +5,7 @@ const valid=(p,s)=>!!s&&p.albumState===s&&s.token===auth.token()
 const day=t=>new Date(t+28800000).toISOString().slice(0,10)
 const empty={growthList:[],growthDays:[],cards:[],selDetail:null,actions:[],growthSheet:null,jarPanel:'',hasDraft:false,
   albumWrite:false,albumError:'',albumMore:false,albumOlder:false,albumRange:'',albumBusy:false,empty:false,selectedDay:'',openDays:{},family:false,
-  drafts:[],reports:[],pendingCleanups:[],feedback:false,birthday:false,birth:'',first:false,limit:30}
+  drafts:[],reports:[],pendingCleanups:[],feedback:false,birthday:false,birth:'',first:false,limit:14,cells:[],month:"",calendarDate:"",legend:"",calendar:false,setup:null,task:null}
 function hide(p){
   clearInterval(p.albumTimer)
   p.albumState=null

@@ -138,3 +138,23 @@
 .loadingCards{padding-top:52rpx;pointer-events:none}.loadingSummary{height:240rpx}.loadingQuick{height:178rpx}.loadingCards .card{background:linear-gradient(100deg,#fff,#fffaf4,#fff)}
 
 .scopeLabel{margin-left:14rpx;font-size:23rpx;color:#795e56;font-weight:400;vertical-align:middle}
+
+.paper{min-height:100vh;background:#fdfbf7;color:#342620;box-sizing:border-box}
+.paper .card:not(.sheet),.paper .metrics,.paper .metrics>view{background:transparent;box-shadow:none;border:0;border-radius:0}
+.paper .overview,.paper .fast{border-bottom:1rpx solid #ebdfd5;padding:32rpx 0;margin:0}
+.paper .headbtns,.periods,.plot,.track,.repeatMilk{display:flex;align-items:center}
+.nightPill,.repeatMilk{font-weight:600;padding:16rpx 20rpx;border-radius:40rpx;font-size:24rpx;background:#eeedf9;color:#514b99}
+.repeatMilk{background:#f5decc;color:#9f402d;justify-content:space-between;font-size:30rpx;border-radius:20rpx;margin:16rpx 0}
+.repeatMilk text{font-size:24rpx;font-weight:400}
+.periods{margin:20rpx 0;background:#f4ede5;border-radius:36rpx;padding:6rpx}
+.periods>view{flex:1;text-align:center;padding:14rpx 0;font-size:26rpx;border-radius:32rpx}
+.periods .picked{background:#a44230;color:#fff}
+.plot{font-size:23rpx;gap:14rpx;margin:10rpx 0}
+.track{flex:1;height:12rpx;background:#eee5dc;border-radius:8rpx;overflow:hidden}
+.track>view{height:100%;background:#518472}
+.track>view+view{background:#d48d52}
+.paper.night,.night .sheet,.night .card,.night .today,.night .fast,.night .overview{background:#1e1713!important;color:#f4e1d2!important;border-color:#48362b!important}
+.night .brand,.night .section-name,.night .today-num,.night .duration,.night .item-title,.night .week-total,.night .card-title{color:#f4e1d2!important}
+.night .hint,.night .item-note,.night .today-lbl,.night .unit,.night .recap{color:#cbb6a6!important}
+.night .link{color:#ffad8c!important}
+.night .seg-btn,.night .field,.night .periods,.night .nightPill,.night .repeatMilk,.night .moon,.night .lateBtn,.night .fold,.night .detail{background:#392b24!important;color:#f3cbae!important}

@@ -2,6 +2,7 @@ const S = require("../../utils/store.js");
 const M = require("../../utils/remind.js");
 const C = require("../../utils/cleanup.js");
 const I = require("../../utils/insights.js");
+const Period=require('../../utils/detailPeriod')
 const X = require("../../utils/r045.js");
 
 // 与睡眠共用七个自然日。母乳按时间记录，不将辅食或隐藏的旧奶量计入。
@@ -53,7 +54,7 @@ Page(shared.bind({
       wx.pageScrollTo({ selector: "#week-summary", duration: 200 });
     });
   },
-  data: { movingQuick:'', quickStyle:Quick.layout(Quick.defaults), panel: "", trendTab: "milk", showCustom: false, groups: [], todos: [], selectedDay: "", isToday: true, summary: null,
+  data: { periodKeys:['day','week','month','custom'], movingQuick:'', quickStyle:Quick.layout(Quick.defaults), panel: "", trendTab: "milk", showCustom: false, groups: [], todos: [], selectedDay: "", isToday: true, summary: null,
     undo: null, lastFeedMl: null, lastWake: "", detail: null, late: null, batch: null,
     feedPresets: I.DEFAULT_FEED_PRESETS, pendingFeed: 0, customFeed: "", editingPresets: false,
     presetText: "", pendingDiaper: "", pendingFeedDay: "", pendingDiaperDay: "", sleepDN: null, sleepTrend: [], quick: [
@@ -90,10 +91,26 @@ Page(shared.bind({
   },
   toggleCustom() { this.setData({ showCustom: !this.data.showCustom }); },
   onShow(){
+    if(this.data.night)this.paintNight(true)
     return require('../../utils/resumeFamily')(this,()=>this.showRecords())
   },
   retryResume(){this.onShow()},
+  joinFamily(){
+    const auth=require('../../utils/session')
+    if(!auth.token())return wx.switchTab({url:'/pages/me/me'})
+    wx.navigateTo({url:'/pages/family/family'})
+  },
   showRecords(){
+    if(require('../../utils/accountMode').familyOnly){
+      const auth=require('../../utils/session')
+      if(!auth.token()||!auth.selected()){
+        shared.hide(this)
+        this.clearSleepTimer()
+        this.setData({needsFamily:true})
+        return
+      }
+      this.setData({needsFamily:false})
+    }
     if(require('../../utils/accountMode').gate){
       const auth=require('../../utils/session')
       if(!auth.token())return wx.switchTab({url:'/pages/me/me'})
@@ -160,7 +177,7 @@ Page(shared.bind({
     }, 60000);
   },
   clearSleepTimer() { if (this.sleepTimer) { clearInterval(this.sleepTimer); this.sleepTimer = null; } },
-  onHide(){this.stageContext=null;this.setData({stageTools:null});this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
+  onHide(){if(this.data.night)this.paintNight(false);this.stageContext=null;this.setData({stageTools:null});this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
   onUnload(){this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
   toggleSleep(e) {
     if (this.data.selectedDay && this.data.selectedDay !== S.todayStr()) {
@@ -314,10 +331,51 @@ Page(shared.bind({
   },
 
   // R-045 分类详情：汇总三列点开，自定义跨天起止，只统计交集。
+  toggleNight(){
+    const night=!this.data.night
+    this.setData({night})
+    this.paintNight(night)
+  },
+  paintNight(night){
+    const backgroundColor=night?'#1E1713':'#FDFBF7'
+    wx.setNavigationBarColor?.({frontColor:night?'#ffffff':'#000000',backgroundColor})
+    wx.setTabBarStyle?.({backgroundColor,color:night?'#DFD2C6':'#795E56',selectedColor:night?'#FFAB89':'#A44230'})
+  },
+  quickMilk(e){this.saveShortcut('Feed',e)},
+  quickChange(e){this.saveShortcut('Diaper',e)},
+  saveShortcut(kind,e){
+    if(this.data.needsFamily||this.data.familyLoading||this.data.sharedMode&&!this.data.house?.write)return
+    if(!this.data.isToday)return this['choose'+kind](e)
+    const now=Date.now()
+    const key=kind+':'+(e.currentTarget.dataset.ml||e.currentTarget.dataset.kind)
+    if(this.lastQuickKey===key&&this.lastQuickAt&&now-this.lastQuickAt<700)return
+    this.lastQuickKey=key
+    this.lastQuickAt=now
+    this['choose'+kind](e)
+    this['confirm'+kind]()
+  },
+  changePeriod(e){
+    const period=e.currentTarget.dataset.period
+    const detail=this.data.detail
+    if(!detail)return
+    const patch=period==='custom'?{period}:Period.range(this.data.selectedDay||S.todayStr(),period)
+    this.setData({detail:{...detail,...patch}})
+    this.refreshDetail()
+  },
+  expandRows(){this.setData({detail:{...this.data.detail,expanded:true}});this.refreshDetail()},
+  copyRows(){
+    const d=this.data.detail
+    if(!d||d.error||!d.rows.length)return
+    const data=[d.title,d.fromDate+' '+d.fromTime+' — '+d.toDate+' '+d.toTime,...d.rows.map(r=>[r.dayText,r.timeText,r.title,r.sub].filter(Boolean).join(' '))].join('\n')
+    const ticket=this.resumeTicket
+    wx.showModal({title:'复制记录',content:'将所选范围的时间和记录复制到剪贴板，不包含备注和家人姓名。',confirmText:'复制',success:r=>{
+      if(r.confirm&&this.data.detail===d&&this.resumeTicket===ticket)wx.setClipboardData({data})
+    }})
+  },
   openDetail(e) {
     const type = e.currentTarget.dataset.type;
     const day = this.data.selectedDay || S.todayStr();
-    const detail = { type, title: type === "feed" ? "喂奶详情" : type === "diaper" ? "尿布详情" : "睡眠详情",
+    const detail = { period:'day', type, title: type === "feed" ? "喂奶详情" : type === "diaper" ? "尿布详情" : "睡眠详情",
       fromDate: day, fromTime: "00:00", toDate: day, toTime: "23:59", rows: [], stats: null, error: "" };
     this.setData({ detail }); this.refreshDetail();
   },
@@ -329,7 +387,7 @@ Page(shared.bind({
     const from = X.parseDateTime(d.fromDate, d.fromTime);
     let to = X.parseDateTime(d.toDate, d.toTime);
     if (!isFinite(from) || !isFinite(to) || to < from) {
-      this.setData({ detail: { ...d, rows: [], stats: null, error: "起止时间不对，结束要晚于开始" } }); return;
+      this.setData({ detail: { ...d, rows: [], visibleRows:[], trend:[], stats: null, error: "起止时间不对，结束要晚于开始" } }); return;
     }
     to += 6e4; // 结束分钟含整分钟
     const out = X.categoryDetail(this.careData().records, d.type, from, to);
@@ -342,7 +400,7 @@ Page(shared.bind({
           (r.clippedMin !== r.durationMin ? "（本段 " + S.fmtDuration(r.clippedMin) + "）" : ""),
       sub: d.type === "feed" && r.intervalMin !== null ? "距上次 " + S.fmtDuration(r.intervalMin)
         : d.type === "sleep" && r.awakeBeforeMin !== null ? "睡前清醒 " + S.fmtDuration(r.awakeBeforeMin) : "" }));
-    this.setData({ detail: { ...d, rows, stats: out.stats, error: "" } });
+    this.setData({ detail: { ...d, rows, visibleRows:d.expanded?rows:rows.slice(0,10),trend:d.period==='day'?[]:Period.trend(this.careData().records,d.type,from,to),stats: out.stats, error: "" } });
   },
   editDetail(e) { const { id } = e.currentTarget.dataset;
     if(this.data.sharedMode)return shared.changeDetail(this,id,"edit");

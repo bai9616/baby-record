@@ -1,5 +1,4 @@
 <block wx:if="{{accountMode}}">
-  <view class="card" wx:if="{{dualFamily}}"><navigator url="/pages/family/legacy">原家庭空间 · 继续使用 1.0.4 ›</navigator><view class="hint">切换前可继续使用原家庭。登录不会自动迁移。</view></view>
   <view class="hero-big" wx:if="{{profile}}">我的</view>
   <view class="card">
     <view wx:if="{{checking}}">
@@ -50,10 +49,11 @@
     </block>
     <view wx:if="{{error}}" class="notice">{{error}}</view>
   </view>
-  <view class="hint">账号可单独使用。登录不会上传本机日记、照片和记录。换机请使用原设备的完整备份恢复。</view>
+  <view class="hint">登录不会上传本机日记、照片和记录。换机请使用原设备的完整备份恢复。</view>
   <view class="card">
-    <navigator url="/pages/settings/settings">本机档案与设置 ›</navigator>
+    <navigator url="/pages/settings/settings">设置 ›</navigator>
     <navigator url="/pages/vaccine/vaccine">接种计划 ›</navigator>
-    <navigator url="/pages/vault/vault">备份到手机与恢复 ›</navigator>
+    <navigator url="/pages/vault/vault">备份与恢复 ›</navigator>
+    <button open-type="feedback">向开发者反馈</button>
   </view>
 </block>

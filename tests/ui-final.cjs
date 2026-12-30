@@ -1,0 +1,57 @@
+global.wx={getFileSystemManager:()=>({}),env:{USER_DATA_PATH:'/fixture'}}
+const assert=require('node:assert/strict')
+const month=require('../miniprogram/utils/journeyMonth')
+const {range,trend}=require('../miniprogram/utils/detailPeriod')
+const {apply}=require('../miniprogram/utils/feedingPage')
+const F=require('../miniprogram/utils/feeding')
+const M=require('../miniprogram/utils/remind')
+const date='2024-02-29',other='2024-02-27'
+const item={entries:[],logs:[],milestones:[],pics:[{}],plans:[],tasks:[{}]}
+const groups={[date]:item,[other]:item}
+const grid=month('2024-02',[date],groups,'todo','')
+assert.equal(grid.cells.filter(c=>c.num).length,29)
+assert.deepEqual(grid.matches,[date])
+assert.equal(grid.cells.find(c=>c.date===other).marked,false)
+assert.deepEqual(month('2024-02',[date],groups,'record','').matches,[])
+assert.deepEqual(month('2024-02',[date],groups,'photo',other).matches,[])
+assert.equal(range(date,'month').toDate,date)
+assert.equal(range('2025-01-01','week').fromDate,'2024-12-30')
+const start=+new Date(date+'T00:00:00')
+const bars=trend([{type:'diaper',kind:'混合',ts:start}], 'diaper',start,start+86400000)
+assert.deepEqual([bars[0].a,bars[0].b],[1,1])
+const db={baby:{},records:[],reminders:[{id:'t',title:'test',onceDate:date}],suggestionOff:{},reminderDone:{},vaccines:{},checkupsDone:{}}
+for(const day of [other,date,'2024-03-01'])assert.equal(M.todayTodos(db,day).some(x=>x.id==='t'),day===date)
+for(const back of [0,5,10,20]){
+ const copy=structuredClone(db),before=Date.now()
+ apply(copy,'local',{action:'start',side:'L',back})
+ const actual=F.view(copy,'local').timer.start+([5,10].includes(back)?back*60000:0)
+ assert(actual>=before&&actual<=Date.now())
+}
+console.log('PASS calendar scope, leap dates, mixed diapers, one-day tasks, timer backfill')
+let p
+global.Page=page=>p=page
+require('../miniprogram/pages/timeline/timeline')
+const mode=require('../miniprogram/utils/accountMode')
+mode.enabled=mode.familyOnly=true
+p.setData=patch=>Object.assign(p.data,patch)
+p.showRecords()
+assert.equal(p.data.needsFamily,true)
+let calls=[]
+for(const k of ['Feed','Diaper']){
+ p['choose'+k]=()=>calls.push(k)
+ p['confirm'+k]=()=>calls.push('save')
+}
+const milk={currentTarget:{dataset:{ml:120}}},wet={currentTarget:{dataset:{kind:'尿'}}}
+p.quickMilk(milk)
+Object.assign(p.data,{needsFamily:false,isToday:true,sharedMode:true,house:{write:false}})
+p.quickMilk(milk)
+assert.equal(calls.length,0)
+p.data.house.write=true
+p.quickMilk(milk)
+p.quickMilk(milk)
+p.quickChange(wet)
+assert.deepEqual(calls,['Feed','save','Diaper','save'])
+p.data.isToday=false
+p.quickMilk(milk)
+assert.deepEqual(calls,['Feed','save','Diaper','save','Feed'])
+console.log('PASS login gate, readonly, double tap, distinct actions and historical day')

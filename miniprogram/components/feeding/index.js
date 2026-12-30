@@ -128,7 +128,8 @@ Component({
 
     },
     // 计时
-    startSide(e) { this.emit({ action: 'start', side: e.currentTarget.dataset.side }); },
+    setBack(e){this.setData({back:+e.currentTarget.dataset.minutes})},
+    startSide(e) { this.emit({ action: 'start', side: e.currentTarget.dataset.side, back:this.data.back||0 }); this.setData({back:0}); },
     pauseTimer() { this.emit({ action: 'pause' }); },
     resumeTimer() { this.emit({ action: 'resume' }); },
     switchSide() {
@@ -151,12 +152,13 @@ Component({
       const f = this.properties.feeding || {};
       if(f.timer?.phase!=='finished')return
       const total=f.timer.leftMs+f.timer.rightMs
-      this.setData({ panel: 'direct', useTimer: true, correctTime:!total||total>43200000,leftMin:'',rightMin:'',
+      this.setData({ panel: 'direct', useTimer: true, correctTime:!total||total>7200000,leftMin:'',rightMin:'',
         formId: 'feed-' + Date.now() + '-' + Math.floor(Math.random() * 1e6),
         formTs: (f.timer && f.timer.start) || Date.now(),
         supplementMl: '', ml: '' });
     },
     cancelPanel() {
+      this.setData({back:0})
       if(this.data.useTimer)this._dismissed=this.properties.feeding?.timer?.start;
       this.setData({ panel: '', formId: '', useTimer:false });
       this.emit({ action: 'cancel' });

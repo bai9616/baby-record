@@ -4,7 +4,7 @@
   <!-- 记录页：按 entries 顺序展示已启用入口，原快捷卡不动 -->
   <block wx:if="{{variant === 'record'}}">
     <block wx:for="{{tools.entries}}" wx:key="id">
-      <view wx:if="{{item.id === 'pump' && item.enabled !== false}}" class="tj-card">
+      <view wx:if="{{!formula && item.id === 'pump' && item.enabled !== false}}" class="tj-card">
         <view class="tj-row"><text class="tj-title">吸奶</text><text class="tj-hint">仅个人可见 · 不计宝宝奶量</text></view>
         <view wx:if="{{tools.pump.count}}" class="tj-hint">{{tools.day}} · {{tools.pump.count}} 次 · 合计 {{tools.pump.totalMl}} ml（左 {{tools.pump.leftMl}} · 右 {{tools.pump.rightMl}}）<text class="tj-duration" wx:if="{{tools.pump.minutes}}"> · {{tools.pump.minutes}} 分钟</text></view>
         <view wx:else class="tj-hint">{{tools.day}} 还没记吸奶</view>

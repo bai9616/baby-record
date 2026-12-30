@@ -47,12 +47,21 @@ const agents=['A','B'].map((id,i)=>{
  }
  const buttons=box.querySelectorAll('button')
  async function write(body){
-   try{q('output').textContent='';await api('record',{...body,opId:crypto.randomUUID()});await sync()}
+   try{
+     q('output').textContent=''
+     // Align new events with the mock service clock, keeping explicit edit times.
+     if(body.kind==='add'||body.kind==='finish'){
+       const {serverTime}=await api('status')
+       if(!Number.isSafeInteger(serverTime))throw Error('无法核对家庭时间')
+       if(body.kind==='add')body.row.ts=serverTime
+       else body.end=serverTime
+     }
+     await api('record',{...body,opId:crypto.randomUUID()});await sync()}
    catch(err){q('output').textContent=err.message}
  }
- buttons[0].onclick=()=>write({kind:'add',row:{type:'milk',ts:Date.now(),value:Number(q('input').value)}})
- buttons[1].onclick=()=>write({kind:'add',row:{type:'diaper',ts:Date.now(),value:'混合'}})
- buttons[2].onclick=()=>write(timer?{kind:'finish',target:timer.id,version:timer.version,end:Date.now()}:{kind:'add',row:{type:'sleep',ts:Date.now(),end:null}})
+ buttons[0].onclick=()=>write({kind:'add',row:{type:'milk',value:Number(q('input').value)}})
+ buttons[1].onclick=()=>write({kind:'add',row:{type:'diaper',value:'混合'}})
+ buttons[2].onclick=()=>write(timer?{kind:'finish',target:timer.id,version:timer.version}:{kind:'add',row:{type:'sleep',end:null}})
  buttons[3].onclick=sync
  return {login,api,sync}
 })

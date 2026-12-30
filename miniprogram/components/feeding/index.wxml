@@ -90,9 +90,11 @@
       </view>
     </block>
     <block wx:if="{{panel === 'direct' && !useTimer}}">
+      <view class="tj-hint" wx:if="{{feeding.lastSide}}">上次结束在{{feeding.lastSide==='L'?'左':'右'}}侧，这次可从{{feeding.lastSide==='L'?'右':'左'}}侧开始</view>
+      <view class="tj-actions"><view wx:for="{{[0,5,10]}}" wx:key="*this" data-minutes="{{item}}" bindtap="setBack" class="tj-btn {{(back||0)===item?'primary':''}}">{{item?'已喂'+item+'分钟':'现在开始'}}</view></view>
       <view class="tj-actions">
-        <view class="tj-btn" bindtap="startSide" data-side="L">现在开始左侧</view>
-        <view class="tj-btn" bindtap="startSide" data-side="R">现在开始右侧</view>
+        <view class="tj-btn" bindtap="startSide" data-side="L">左侧开始</view>
+        <view class="tj-btn" bindtap="startSide" data-side="R">右侧开始</view>
       </view>
       <view class="tj-hint">或手动补录时长（分钟）</view>
       <view class="tj-fields">

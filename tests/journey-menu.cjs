@@ -25,5 +25,13 @@ assert(page.data.growthDays[1].open)
 assert.deepEqual(page.data.growthDays.flatMap(g=>g.items),rows)
 console.log('journey menu and date grouping OK')
 
-assert.doesNotMatch(xml,/goTodos|todoCount|待办/)
+// R-052: allow calendar creation, keep the daily checklist on the record tab.
+assert.doesNotMatch(xml,/goTodos|todoCount|今日待办/)
+assert.match(xml,/bindtap="startTask">＋ 待办/)
+assert.match(xml,/bindtap="saveTask"/)
+page.data.calendarDate='2026-12-12'
+page.startTask()
+assert.equal(page.data.task.date,'2026-12-12')
+page.cancelTask()
+assert.equal(page.data.task,null)
 assert.match(fs.readFileSync(path.join(__dirname,'../miniprogram/pages/timeline/timeline.wxml'),'utf8'),/今日待办/)
