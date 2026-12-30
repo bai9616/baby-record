@@ -2,6 +2,8 @@ function detailSheet(tab, range) {
   tab = tab || "feed";
   range = range || { fromD: recDateStr(), fromT: "00:00", toD: recDateStr(), toT: "23:59" };
   detailState = { tab: tab, range: range };
+  activePanel = "detail";
+  syncPreviewAddress();
   var titles = { feed: "喂奶详情", diaper: "尿布详情", sleep: "睡眠详情" };
   var tabs = [["feed", "喂奶"], ["diaper", "尿布"], ["sleep", "睡眠"]].map(function (t) {
     return '<button type="button" data-detail-tab="' + t[0] + '" aria-pressed="' +

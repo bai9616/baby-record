@@ -17,6 +17,9 @@ function syncPreviewAddress() {
   if (state.device === "17") params.set("device", "17");
   if (state.version === "current") params.set("version", "current");
   if (state.night) params.set("night", "1");
+  if (activePanel === "detail" && ["diaper","sleep"].includes(detailState?.tab)) {
+    params.set("tab", detailState.tab);
+  }
   const hash = "#" + route + (params.size ? "?" + params : "");
   if (location.hash !== hash) history.replaceState(null, "", hash);
   directory.value = route;
@@ -24,7 +27,7 @@ function syncPreviewAddress() {
   document.getElementById("copyRoute").textContent = "复制编号 " + hash;
 }
 
-function showPreview(target) {
+function showPreview(target, detailTab) {
   const panel = target.startsWith("sheet:") ? target.slice(6) : "";
   const page = Object.hasOwn(sheetParents, panel) ? sheetParents[panel] : target;
   state.editingId = null;
@@ -32,7 +35,8 @@ function showPreview(target) {
   state.page = state.sub ? PARENT[page] : (["time","record","mine"].includes(page) ? page : "record");
   if (state.sub || panel) state.version = "redesign";
   render();
-  if (Object.hasOwn(sheetParents, panel)) openSheetByName(panel, directory);
+  if (panel === "detail" && ["diaper","sleep"].includes(detailTab)) detailSheet(detailTab);
+  else if (Object.hasOwn(sheetParents, panel)) openSheetByName(panel, directory);
   fitPhone();
 }
 
@@ -45,7 +49,7 @@ function readAddress() {
   document.querySelectorAll("[data-device]").forEach(b => {
     b.setAttribute("aria-pressed", String(b.dataset.device === state.device));
   });
-  showPreview(target);
+  showPreview(target, options.get("tab"));
 }
 
 directory.addEventListener("change", () => {

@@ -25,7 +25,7 @@
 | 加密备份 | #vault | [vault.js](pages/vault.js) | vault |
 | 备份与恢复 | #backup | [backup.js](pages/backup.js) | backup |
 
-[弹窗目录](sheets/)中，`#sheet:batch` 是批量补录，`#sheet:breast` 是亲喂计时，`#sheet:pumping` 是吸奶。`entries`、`growthSheet`、`familySheet` 分别对应 entryManage.js、growth.js、family.js。24 个入口可直达，另外 6 个弹窗依赖上一步的选项或数据。旧版家庭页 legacy 仍在小程序候选版，预览沿用原有 14 页面范围。
+[弹窗目录](sheets/)中，`#sheet:batch` 是批量补录，`#sheet:breast` 是亲喂计时，`#sheet:pumping` 是吸奶。`entries`、`growthSheet`、`familySheet` 分别对应 entryManage.js、growth.js、family.js。详情支持 `#sheet:detail?tab=diaper` 和 `#sheet:detail?tab=sleep`。24 个入口可直达，另外 6 个弹窗依赖上一步的选项或数据。旧版家庭页 legacy 仍在小程序候选版，预览沿用原有 14 页面范围。
 
 ## 本地检查与截图
 
