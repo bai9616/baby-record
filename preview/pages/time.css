@@ -1,0 +1,71 @@
+/* ===== 时光 ===== */
+.time-head{display:flex;align-items:center;justify-content:space-between;padding:14px 2px 0}
+.time-head .link{font-size:16px}
+.rail{position:relative;display:flex;align-items:flex-start;margin:24px -18px 0;padding:0 18px}
+.rail::before{content:"";position:absolute;left:0;right:24px;top:33px;height:2px;background:#eed9c8;border-radius:2px}
+.station{position:relative;z-index:1;border:0;background:transparent;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;
+  font-size:14px;line-height:1.3;color:#8a7468;flex:none}
+.station .circle-wrap{height:66px;display:flex;align-items:center;justify-content:center}
+.station .circle{width:52px;height:52px;border-radius:50%;background:#fff;border:2.5px solid #ecd5c6;
+  display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1;
+  transition:width .18s ease,height .18s ease,background .18s ease,border-color .18s ease}
+.station + .station{margin-left:18px}
+.station[aria-pressed="true"]{color:#a44230;font-weight:600}
+.station[aria-pressed="true"] .circle{width:66px;height:66px;background:#f2a183;border:3.5px solid #8a4a38;font-size:31px;
+  box-shadow:0 6px 18px rgba(242,161,131,.45)}
+.time-actions{display:flex;gap:12px;margin-top:22px}
+.time-actions button{flex:1;border:0;border-radius:999px;min-height:50px;font-size:16px;font-weight:600;line-height:1}
+.time-actions .add-photo{background:#fbe3d8;color:#a44230}
+.time-actions .add-growth{background:#a44230;color:#fff}
+.time-actions button:active{transform:scale(.99)}
+.by-date{display:inline-flex;align-items:center;gap:3px;margin:20px 2px 4px;border:0;background:transparent;padding:6px 0;
+  color:#a44230;font-size:16px;font-weight:600;line-height:1}
+.tl{position:relative;margin-top:8px;padding-left:26px}
+.tl::before{content:"";position:absolute;left:2px;top:26px;bottom:26px;width:2.5px;border-radius:3px;background:#eda27e}
+.daycard{position:relative;background:#fff;border-radius:24px;padding:20px 18px;margin-top:16px}
+.daycard::before{content:"";position:absolute;left:-29px;top:26px;width:13px;height:13px;border-radius:50%;
+  background:#f2a183;border:2.5px solid #a44230;box-sizing:border-box}
+.daycard.small-dot::before{width:11px;height:11px;left:-28px;top:27px;background:#fdf6ec;border-color:#eda27e}
+.day-head{display:block;width:100%;border:0;background:transparent;padding:0;text-align:left;color:#4a302b}
+.day-date{font-size:18px;font-weight:700;letter-spacing:.01em;line-height:1.3;white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
+.day-age{color:#a44230;font-size:14px;font-weight:600;line-height:1.4;white-space:nowrap}
+.day-head.stack .day-age{display:block;margin-top:6px}
+.day-head.inline{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.day-head.inline .day-age{font-size:13.5px;white-space:nowrap;text-align:right}
+.milestone{margin-top:14px;background:#efecfa;border-radius:12px;padding:10px 14px;
+  color:#5b4fa3;font-size:15px;font-weight:500;line-height:1.3;display:flex;align-items:center;gap:9px}
+.day-rows{margin-top:6px}
+.day-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f6ece2;font-size:14.5px;line-height:1.45;color:#4a302b;font-variant-numeric:tabular-nums}
+.day-row .row-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-ico{flex:none;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
+.row-ico svg{width:17px;height:17px;display:block}
+.row-ico-feed{background:#fde9de}
+.row-ico-diaper{background:#e2f0e9}
+.row-ico-sleep{background:#e9e7fa}
+.day-rows .day-row:first-child{border-top:1px solid #f6ece2;margin-top:8px}
+.day-card-hidden{display:none}
+
+/* 时光改版：横轴阶段圆圈 + 竖轴按天卡结构不动，只换底色/线条/图标，照片通栏 */
+.phone.redesign .big-title{color:#33241d}
+.phone.redesign .rail::before{background:#e8dccf}
+.phone.redesign .station{color:#8a7a6e}
+.phone.redesign .station .circle{border-color:#e3d5c6}
+.phone.redesign .station[aria-pressed="true"]{color:#a44230}
+.phone.redesign .station[aria-pressed="true"] .circle{background:#f6c3a5;border-color:#a44230;box-shadow:none}
+.phone.redesign .time-actions .add-photo{background:#f7ede4;color:#a44230}
+.phone.redesign .time-actions .add-growth{background:#a44230}
+.phone.redesign .by-date{color:#a44230}
+.phone.redesign .tl::before{background:#e3bda6;width:2px}
+.phone.redesign .daycard{border:1px solid #f0e6da;border-radius:20px}
+.phone.redesign .daycard::before{background:#fff;border-color:#a44230}
+.phone.redesign .daycard.small-dot::before{background:#fdfbf7;border-color:#d9a583}
+.phone.redesign .day-head{color:#33241d}
+.phone.redesign .milestone{background:#f7f3ec;color:#33241d;border-radius:10px}
+.phone.redesign .day-row{border-top-color:#f0e6da;color:#33241d}
+.phone.redesign .day-rows .day-row:first-child{border-top-color:#f0e6da}
+.phone.redesign .row-ico{background:transparent;width:24px;height:24px}
+.phone.redesign .row-ico svg{width:20px;height:20px}
+.day-photo{position:relative;margin:16px -18px 2px}
+.day-photo svg{display:block;width:100%;height:auto}
+.day-photo .photo-date{position:absolute;left:14px;bottom:12px;background:rgba(51,36,29,.55);color:#fff;
+  font-size:12.5px;line-height:1;padding:6px 11px;border-radius:999px;font-variant-numeric:tabular-nums}

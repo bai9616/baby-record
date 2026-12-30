@@ -1,0 +1,75 @@
+/* ===== 改版预览 v3：近白暖纸 + 纯文字汇总 + 线条图标 + WeUI 列表 ===== */
+.phone.redesign{background:#fdfbf7;color:#33241d}
+.phone.redesign .tabbar{background:#fdfbf7;border-top:1px solid #ede4da}
+.phone.redesign .tabbar button{color:#8a7a6e}
+.phone.redesign .tabbar button[aria-pressed="true"]{color:#a44230}
+.island,.capsule{pointer-events:none}
+
+/* 记错撤销浮条 */
+.undo-bar{position:absolute;left:16px;right:16px;bottom:92px;z-index:30;min-height:56px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:#33241d;color:#fdfbf7;border-radius:16px;padding:8px 8px 8px 16px;
+  font-size:14px;line-height:1.4;box-shadow:0 12px 32px rgba(43,33,27,.28);
+  opacity:0;visibility:hidden;transform:translateY(8px);pointer-events:none;
+  transition:opacity .22s ease,transform .22s ease}
+.undo-bar.show{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto}
+.undo-bar[hidden]{display:none}
+.undo-bar button{flex:none;border:0;border-radius:12px;min-height:40px;padding:0 16px;
+  background:rgba(255,255,255,.14);color:#f6c3a5;font-size:14px;font-weight:600;line-height:1}
+
+/* 夜间模式：暖黑整页，关键数字 34，默认日间无白闪 */
+.phone.redesign.night{background:#1e1713;color:#f3e9df}
+.phone.night .screen-scroll{background:#1e1713}
+.phone.night .statusbar{color:#f3e9df}
+.phone.night .statusbar .indicators svg{fill:#f3e9df}
+.phone.night .navbar-title{color:#f3e9df}
+.phone.night .capsule{background:rgba(255,255,255,.08);border-color:rgba(243,233,223,.22);color:#f3e9df}
+.phone.night .capsule .dots i{background:#f3e9df}
+.phone.night .capsule .divider{background:rgba(243,233,223,.22)}
+.phone.night .capsule .target{border-color:#f3e9df}
+.phone.night .capsule .target::after{background:#f3e9df}
+.phone.redesign.night .tabbar{background:#1e1713;border-top:1px solid #3a2d26}
+.phone.redesign.night .tabbar button{color:#b8a08d}
+.phone.redesign.night .tabbar button[aria-pressed="true"]{color:#f0b48f}
+.phone.night .tabbar::after{background:rgba(243,233,223,.4)}
+.phone.night .link{color:#f0b48f}
+.phone.night .r-page,.phone.night .mine-v3{color:#f3e9df}
+.phone.night .r-title,.phone.night .mine-v3-title,.phone.night .family-name,.phone.night .mine-v3-row{color:#f3e9df}
+.phone.night .r-sub,.phone.night .r-sub .r-date,.phone.night .r-hint,.phone.night .r-last,
+.phone.night .r-sum-item .lbl,.phone.night .r-sum-item .val small,
+.phone.night .family-sub,.phone.night .mine-v3-feedback{color:#c9b4a3}
+.phone.night .r-add{background:#3a2a22;color:#f0b48f}
+.phone.night .r-sum{grid-template-columns:.9fr .8fr 1.3fr;border-top-color:#3a2d26;border-bottom-color:#3a2d26}
+.phone.night .r-sum-item{padding-left:12px;border-left-color:#3a2d26}
+.phone.night .r-sum-item:first-child{padding-left:0}
+.phone.night .r-sum-item .val{font-size:34px;color:#fff6ec}
+.phone.night .r-sum-item .val.sleep{font-size:34px;padding-top:0}
+.phone.night .r-sleep-btn{background:#2c2a3d;color:#c9c4f2}
+.phone.night .r-repeat-feed{background:#3a2a22;color:#f0b48f}
+.phone.night .r-repeat-diaper{background:#24332b;color:#a8d5bc}
+.phone.night .r-chip-feed{background:#33261f;color:#f0b48f}
+.phone.night .r-chip-diaper{background:#22302a;color:#a8d5bc}
+.phone.night .big-title{color:#f3e9df}
+.phone.night .rail::before{background:#3a2d26}
+.phone.night .station{color:#b8a08d}
+.phone.night .station .circle{background:#2a201b;border-color:#4a382c}
+.phone.night .station[aria-pressed="true"]{color:#f0b48f}
+.phone.night .station[aria-pressed="true"] .circle{background:#6b3a2a;border-color:#f0b48f}
+.phone.night .time-actions .add-photo{background:#3a2a22;color:#f0b48f}
+.phone.night .by-date{color:#f0b48f}
+.phone.night .tl::before{background:#6b4a38}
+.phone.night .daycard{background:#2a201b;border-color:#3a2d26}
+.phone.night .daycard::before{background:#1e1713;border-color:#f0b48f}
+.phone.night .daycard.small-dot::before{background:#1e1713;border-color:#a97a5c}
+.phone.night .day-head{color:#f3e9df}
+.phone.night .day-age{color:#f0b48f}
+.phone.night .milestone{background:#33291f;color:#f3e9df}
+.phone.night .day-row{border-top-color:#3a2d26;color:#f3e9df}
+.phone.night .day-rows .day-row:first-child{border-top-color:#3a2d26}
+.phone.night .day-photo svg{filter:brightness(.82) saturate(.9)}
+.phone.night .empty-day p{color:#c9b4a3}
+.phone.night .empty-go{background:#3a2a22;color:#f0b48f}
+.phone.night .family-card,.phone.night .mine-v3-entries{background:#2a201b;border-color:#3a2d26}
+.phone.night .mine-v3-row + .mine-v3-row::before{background:#3a2d26}
+.phone.night .undo-bar{background:#f3e9df;color:#33241d}
+.phone.night .undo-bar button{background:#ead9c8;color:#a44230}

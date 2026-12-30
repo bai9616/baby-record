@@ -1,0 +1,6 @@
+.photo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.photo-tile{position:relative;border:0;padding:0;border-radius:16px;overflow:hidden;background:var(--soft);text-align:left}
+.photo-tile svg{display:block;width:100%;height:auto}
+.photo-tile .photo-cap{position:absolute;left:10px;bottom:10px;background:rgba(51,36,29,.55);color:#fff;
+  font-size:12px;line-height:1;padding:6px 10px;border-radius:999px;font-variant-numeric:tabular-nums}
+.phone.night .photo-tile svg{filter:brightness(.82) saturate(.9)}

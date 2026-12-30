@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>小陶罐 UI 预览</title>
+<link rel="stylesheet" href="shared/base.css">
+<link rel="stylesheet" href="pages/time.css">
+<link rel="stylesheet" href="pages/record.css">
+<link rel="stylesheet" href="pages/mine.css">
+<link rel="stylesheet" href="shared/theme.css">
+<link rel="stylesheet" href="shared/components.css">
+<link rel="stylesheet" href="pages/home.css">
+<link rel="stylesheet" href="pages/growth.css">
+<link rel="stylesheet" href="pages/moments.css">
+<link rel="stylesheet" href="pages/family.css">
+<link rel="stylesheet" href="shared/sheets.css">
+<link rel="stylesheet" href="shared/frame.css">
+</head>
+<body>
+<main class="stage">
+  <div class="controls">
+    <div class="controls-head">
+      <span class="controls-title">小陶罐成长记 · UI 预览</span>
+      <span class="controls-note" id="deviceSpec">iPhone 17 Pro Max · 440×956pt · 虚构数据</span>
+    </div>
+    <div class="control-row">
+      <div class="segmented" role="group" aria-label="页面切换">
+        <button type="button" data-page="time" aria-pressed="false">时光</button>
+        <button type="button" data-page="record" aria-pressed="true">记录</button>
+        <button type="button" data-page="mine" aria-pressed="false">我的</button>
+      </div>
+      <div class="segmented version" role="group" aria-label="版本切换">
+        <button type="button" data-version="current" aria-pressed="false">现行版</button>
+        <button type="button" data-version="redesign" aria-pressed="true">改版预览</button>
+      </div>
+      <div class="segmented version" role="group" aria-label="日夜切换">
+        <button type="button" data-mode="day" aria-pressed="true">日间</button>
+        <button type="button" data-mode="night" aria-pressed="false">夜间模式</button>
+      </div>
+      <div class="segmented version" role="group" aria-label="机型切换">
+        <button type="button" data-device="pm" aria-pressed="true">17 Pro Max</button>
+        <button type="button" data-device="17" aria-pressed="false">17</button>
+      </div>
+      <select class="dir-select" id="pageDir" aria-label="页面目录，直达任一页">
+        <optgroup label="主页面">
+          <option value="time">时光 journey</option>
+          <option value="record" selected>记录 timeline</option>
+          <option value="mine">我的 me</option>
+        </optgroup>
+        <optgroup label="子页面">
+          <option value="home">首页 home</option>
+          <option value="growth">成长 growth</option>
+          <option value="vaccine">接种 vaccine</option>
+          <option value="settings">档案与设置 settings</option>
+          <option value="recordEdit">记录编辑 record</option>
+          <option value="moments">成长时光 moments</option>
+          <option value="care">交接提醒报告 care</option>
+          <option value="family">家庭空间 family</option>
+          <option value="history">历史共享 history</option>
+          <option value="vault">加密备份 vault</option>
+          <option value="backup">备份与恢复 backup</option>
+        </optgroup>
+        <optgroup label="弹窗流程">
+          <option value="sheet:firstStage">首开选阶段/生日</option>
+          <option value="sheet:feedGuide">喂养方式引导</option>
+          <option value="sheet:breast">亲喂左右计时</option>
+          <option value="sheet:batch">批量补录</option>
+          <option value="sheet:feedback">反馈弹窗</option>
+          <option value="sheet:createFamily">创建家庭</option>
+          <option value="sheet:restore">备份恢复预览</option>
+          <option value="sheet:photo">加照片多图</option>
+          <option value="sheet:pumping">吸奶左右</option>
+          <option value="sheet:entries">入口管理拖排</option>
+          <option value="sheet:detail">喂奶详情</option>
+          <option value="sheet:backfill">补录</option>
+          <option value="sheet:reminder">加提醒</option>
+          <option value="sheet:preset">奶量预设</option>
+          <option value="sheet:growthSheet">记成长</option>
+          <option value="sheet:pickDate">选日期</option>
+          <option value="sheet:familySheet">宝宝与家庭</option>
+          <option value="sheet:profile">编辑资料</option>
+          <option value="sheet:security">账号安全</option>
+          <option value="sheet:vaccinePlan">接种方案</option>
+          <option value="sheet:inviteCode">邀请码</option>
+          <option value="sheet:backupNow">生成备份</option>
+          <option value="sheet:clearCache">清理缓存</option>
+          <option value="sheet:clearAll">清空确认</option>
+        </optgroup>
+      </select>
+      <button type="button" class="dir-select copy-route" id="copyRoute">复制页面编号</button>
+    </div>
+  </div>
+
+  <div class="phone-shell" id="phoneShell">
+  <div class="phone" id="phone" aria-label="小程序手机预览框">
+    <div class="screen-scroll" id="screenScroll">
+      <div class="statusbar" aria-hidden="true">
+        <span>23:34</span>
+        <span class="island"></span>
+        <span class="indicators">
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="#1c1714"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          5G
+          <span class="battery">77</span>
+        </span>
+      </div>
+      <div class="navbar">
+        <span class="navbar-title" id="navTitle">记录</span>
+        <span class="capsule" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="divider"></span><span class="target"></span></span>
+      </div>
+      <div id="screen"></div>
+    </div>
+
+    <nav class="tabbar" aria-label="小程序底栏">
+      <button type="button" data-page="time" aria-pressed="false">
+        <svg class="ico-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 8.2c0-2.2 1.6-3.8 3.8-4-.2 2.2-1.6 3.8-3.8 4Z"/><path d="M12 8.2c0-2.2-1.6-3.8-3.8-4 .2 2.2 1.6 3.8 3.8 4Z"/>
+          <path d="M12 8.2v2.3"/><path d="M7.5 10.5h9l.7 5.2c.3 2.4-1.6 4.3-4 4.3h-2.4c-2.4 0-4.3-1.9-4-4.3l.7-5.2Z"/>
+          <path d="M12 17.6c-.9-.7-1.6-1.3-1.6-2.1 0-.6.4-1 1-1 .3 0 .5.1.6.3.1-.2.3-.3.6-.3.6 0 1 .4 1 1 0 .8-.7 1.4-1.6 2.1Z"/>
+        </svg>
+        <svg class="ico-on" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 8.2c0-2.4 1.8-4.1 4.2-4.3-.2 2.4-1.8 4.1-4.2 4.3Z"/><path d="M12 8.2c0-2.4-1.8-4.1-4.2-4.3.2 2.4 1.8 4.1 4.2 4.3Z"/>
+          <path d="M7.2 10.3h9.6l.8 5.4c.3 2.6-1.7 4.6-4.3 4.6h-2.6c-2.6 0-4.6-2-4.3-4.6l.8-5.4Z"/>
+          <path d="M12 17.8c-1-.8-1.8-1.5-1.8-2.3 0-.7.5-1.1 1.1-1.1.3 0 .6.1.7.4.1-.3.4-.4.7-.4.6 0 1.1.4 1.1 1.1 0 .8-.8 1.5-1.8 2.3Z" fill="#fdf6ec"/>
+        </svg>
+        时光
+      </button>
+      <button type="button" data-page="record" aria-pressed="true">
+        <svg class="ico-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="4" width="13" height="16" rx="2"/><path d="M8.5 9h6M8.5 12.5h6M8.5 16h3.5"/>
+          <path d="m15.5 17.5 3.8-3.8 1.7 1.7-3.8 3.8-2.2.5.5-2.2Z"/>
+        </svg>
+        <svg class="ico-on" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="4.5" y="3.5" width="14" height="17" rx="2.5"/>
+          <path d="M8 8.5h7M8 12h7M8 15.5h4" stroke="#fdf6ec" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+          <path d="m15.8 18.2 4-4 1.9 1.9-4 4-2.4.5.5-2.4Z"/>
+        </svg>
+        记录
+      </button>
+      <button type="button" data-page="mine" aria-pressed="false">
+        <svg class="ico-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.6"/><path d="M5 20c.9-3.4 3.7-5.1 7-5.1s6.1 1.7 7 5.1"/>
+        </svg>
+        <svg class="ico-on" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.8"/>
+          <path d="M4.5 20c.8-3.6 3.8-5.4 7.5-5.4s6.7 1.8 7.5 5.4c.1.6-.3 1-1 1h-13c-.7 0-1.1-.4-1-1Z"/>
+        </svg>
+        我的
+      </button>
+    </nav>
+    <div class="sheet-backdrop" id="sheetBackdrop" hidden><div class="sheet" id="sheetBox" role="dialog" aria-modal="true" aria-label="底部弹层"></div></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="undo-bar" id="undoBar" hidden role="status" aria-live="polite"><span id="undoText"></span><button type="button" id="undoBtn" disabled>撤销</button></div>
+  </div>
+  </div>
+
+  <p class="footnote" id="footnote">改版预览：近白暖纸 · 上方目录可直达任一页 · 记录页右上角「夜间模式」一键切换（虚构数据）</p>
+</main>
+
+<script src="shared/dispatch.js"></script>
+<script src="shared/fixtures.js"></script>
+<script src="shared/data.js"></script>
+<script src="shared/access.js"></script>
+<script src="shared/backup.js"></script>
+<script src="shared/widgets.js"></script>
+<script src="shared/validation.js"></script>
+<script src="pages/time.js"></script>
+<script src="pages/record.js"></script>
+<script src="pages/mine.js"></script>
+<script src="pages/home.js"></script>
+<script src="pages/growth.js"></script>
+<script src="pages/vaccine.js"></script>
+<script src="pages/settings.js"></script>
+<script src="pages/recordEdit.js"></script>
+<script src="pages/moments.js"></script>
+<script src="pages/care.js"></script>
+<script src="pages/family.js"></script>
+<script src="pages/history.js"></script>
+<script src="pages/vault.js"></script>
+<script src="pages/backup.js"></script>
+<script src="sheets/backfill.js"></script>
+<script src="sheets/backupNow.js"></script>
+<script src="sheets/batch.js"></script>
+<script src="sheets/birthday.js"></script>
+<script src="sheets/breast.js"></script>
+<script src="sheets/breastSave.js"></script>
+<script src="sheets/clearAll.js"></script>
+<script src="sheets/clearCache.js"></script>
+<script src="sheets/createFamily.js"></script>
+<script src="sheets/detail.js"></script>
+<script src="sheets/diaperConfirm.js"></script>
+<script src="sheets/entryManage.js"></script>
+<script src="sheets/family.js"></script>
+<script src="sheets/feedConfirm.js"></script>
+<script src="sheets/feedGuide.js"></script>
+<script src="sheets/feedback.js"></script>
+<script src="sheets/firstStage.js"></script>
+<script src="sheets/growth.js"></script>
+<script src="sheets/inviteCode.js"></script>
+<script src="sheets/photo.js"></script>
+<script src="sheets/pickDate.js"></script>
+<script src="sheets/preset.js"></script>
+<script src="sheets/profile.js"></script>
+<script src="sheets/pumping.js"></script>
+<script src="sheets/pumpingList.js"></script>
+<script src="sheets/reminder.js"></script>
+<script src="sheets/restore.js"></script>
+<script src="sheets/security.js"></script>
+<script src="sheets/vaccinePlan.js"></script>
+<script src="sheets/vaccineRegister.js"></script>
+<script src="shared/render.js"></script>
+<script src="shared/navigation.js"></script>
+<script src="shared/events.js"></script>
+<script src="routes.js"></script>
+<script src="start.js"></script>
+</body>
+</html>

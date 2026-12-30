@@ -1,0 +1,65 @@
+* { box-sizing: border-box; }
+:root {
+  color-scheme: light dark;
+  --outer-bg:#ece7e0; --outer-ink:#2b211b; --outer-muted:#7a6a5f;
+  --control-bg:rgba(255,255,255,.72); --control-border:rgba(43,33,27,.14);
+  --control-active-bg:#2b211b; --control-active-ink:#fbf9f5; --frame:#1c1714;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --outer-bg:#171310; --outer-ink:#f2ebe4; --outer-muted:#b3a294;
+    --control-bg:rgba(255,255,255,.07); --control-border:rgba(242,235,228,.18);
+    --control-active-bg:#f2ebe4; --control-active-ink:#2b211b; --frame:#000; }
+}
+html,body{height:100%}
+body{margin:0;background:var(--outer-bg);color:var(--outer-ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #a44230;outline-offset:2px}
+.stage{min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:20px 16px 24px;gap:16px}
+
+/* controls above phone */
+.controls{width:min(680px,100%);display:flex;flex-direction:column;gap:10px}
+.controls-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.controls-title{font-size:15px;font-weight:600}
+.controls-note{font-size:12px;color:var(--outer-muted)}
+.control-row{display:flex;gap:10px;flex-wrap:wrap}
+.segmented{display:inline-flex;padding:3px;gap:2px;background:var(--control-bg);border:1px solid var(--control-border);border-radius:999px}
+.segmented button{border:0;background:transparent;color:var(--outer-muted);min-height:36px;padding:0 18px;border-radius:999px;font-size:14px}
+.segmented button[aria-pressed="true"]{background:var(--control-active-bg);color:var(--control-active-ink);font-weight:600}
+.segmented.version button{padding:0 14px;font-size:13px}
+
+/* phone: frame is exactly the device logical size in pt (17 Pro Max 440x956 / 17 402x874),
+   scaled down proportionally by JS when it exceeds the viewport */
+.phone-shell{position:relative;flex:none}
+.phone{position:absolute;left:0;top:0;width:440px;height:956px;transform-origin:0 0;box-sizing:content-box;
+  background:#fdf6ec;border:10px solid var(--frame);border-radius:54px;overflow:hidden;
+  box-shadow:0 24px 60px rgba(43,33,27,.28),0 4px 14px rgba(43,33,27,.16);
+  display:flex;flex-direction:column;color:#4a302b}
+.screen-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.screen-scroll::-webkit-scrollbar{display:none}
+
+.statusbar{position:relative;display:flex;align-items:center;justify-content:space-between;padding:14px 28px 0;font-size:15px;font-weight:600;color:#1c1714;font-variant-numeric:tabular-nums}
+.island{position:absolute;left:50%;top:9px;transform:translateX(-50%);width:112px;height:29px;background:#000;border-radius:999px}
+.statusbar .indicators{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500;line-height:1}
+.statusbar .indicators svg{display:block}
+.battery{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:16px;padding:0 5px;border-radius:5px;background:#63c96b;color:#fff;font-size:10.5px;font-weight:700;line-height:1}
+.navbar{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px}
+.navbar-title{font-size:16px;font-weight:600;color:#1c1714;line-height:1}
+.capsule{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;height:32px;padding:0 10px;
+  border:1px solid rgba(28,23,20,.12);border-radius:999px;background:rgba(255,255,255,.55);color:#1c1714}
+.capsule .dots{display:inline-flex;align-items:center;gap:3.5px}
+.capsule .dots i{width:4.5px;height:4.5px;border-radius:50%;background:#1c1714}
+.capsule .divider{width:1px;height:18px;background:rgba(28,23,20,.14);margin:0 8px}
+.capsule .target{width:17px;height:17px;border:2px solid #1c1714;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+.capsule .target::after{content:"";width:5px;height:5px;border-radius:50%;background:#1c1714}
+
+/* shared mini-program */
+.mpage{padding:8px 18px 30px}
+.big-title{font-size:32px;font-weight:700;line-height:1.2;color:#4a302b;margin:0}
+.terra{color:#a44230}
+.link{display:inline-flex;align-items:center;gap:2px;border:0;background:transparent;padding:6px 0;color:#a44230;font-size:16px;font-weight:500;line-height:1}
+.chev-ico{width:16px;height:16px;flex:none;display:block}
+.chev-ico-sm{width:14px;height:14px}
+.wcard{background:#fff;border-radius:24px;padding:20px 18px}
