@@ -1,3 +1,5 @@
+本轮以 [R4 与 R11 确认记录](../acceptance/r4-r11.md) 为准。业务 11e6f5e，历史待定口径已更新。
+
 # Muse 第二轮复测
 
 分支 codex/r052-muse-r11，业务 4a2490679b37e4bae398a86a478314beeb99fed0。工作树 D:/baby/baby-record/.tj-r11，隔离包 D:/baby/baby-record/.tj-dual-rc-O4YcAb。重新生成和运行步骤见 r11.md，优先本轮。实际 enabled、dual、familyOnly 均为 true，gate 未设置。仅虚构环境。

@@ -1,3 +1,5 @@
+本轮以 [R4 与 R11 确认记录](../acceptance/r4-r11.md) 为准。业务 11e6f5e，历史待定口径已更新。
+
 最新复测见 .ai/acceptance/r11-round2.md，业务 4a24906，五项待复测，R11 移除成员口径和 R4 待定。
 
 最新复测见 r11.md 和 r11-suites.txt。
