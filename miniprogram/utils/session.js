@@ -18,7 +18,7 @@ const memoryKey='tinyjar-session-v2'
 function stored(){
   try{
     const saved=wx.getStorageSync?.(memoryKey)
-    if(saved&&!pending().includes(saved.token)&&/^[a-f0-9]{32}$/.test(saved.token))return saved
+    if(saved&&!volatile.has(saved.token)&&!diskQueue().includes(saved.token)&&/^[a-f0-9]{32}$/.test(saved.token))return saved
   }catch(_){}
   return null
 }
@@ -73,26 +73,48 @@ function babySuggestion(family){
 }
 // Keep failed logout tokens isolated from credentials eligible for restore.
 const queueKey='tinyjar-revoke-outbox-v1'
-function pending(){
+const volatile=new Set()
+function diskQueue(){
   const ids=wx.getStorageSync?.(queueKey)
   // Malformed entries must not disable logout or discard valid pending requests.
   const values=Array.isArray(ids)?ids:[ids]
   return [...new Set(values.filter(id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id)))]
 }
-function queueLogout(token){
-  if(token)wx.setStorageSync(queueKey,[...new Set([...pending(),token])])
+function pending(){
+  let disk=[]
+  try{disk=diskQueue()}catch(_){}
+  return [...new Set([...volatile,...disk])]
 }
-let flushing
+function queueLogout(token){
+  if(!token)return true
+  volatile.add(token)
+  try{
+    wx.setStorageSync(queueKey,[...new Set([...diskQueue(),token])])
+    return diskQueue().includes(token)
+  }catch(_){return false}
+}
+function clearSaved(){
+  try{remember(null);return true}catch(_){}
+  try{wx.setStorageSync(memoryKey,'');return true}catch(_){return false}
+}
+let flushing,again=false
 function flush(){
-  if(flushing)return flushing
-  flushing=(async()=>{
-    for(const token of pending()){
-      try{
-        const result=await call('logout',token)
-        if(result.loggedOut)wx.setStorageSync(queueKey,pending().filter(t=>t!==token))
-      }catch(_){ /* Retry after reconnect. A different WeChat user cannot revoke this token. */ }
-    }
-  })().catch(()=>{}).finally(()=>{flushing=null})
+  if(flushing){again=true;return flushing}
+  flushing=Promise.resolve().then(async()=>{
+    do{
+      again=false
+      for(const token of pending()){
+        try{
+          const result=await call('logout',token)
+          if(!result.loggedOut)continue
+          if(wx.getStorageSync?.(memoryKey)?.token===token&&!clearSaved())continue
+          volatile.delete(token)
+          const disk=diskQueue()
+          if(disk.includes(token))wx.setStorageSync(queueKey,disk.filter(t=>t!==token))
+        }catch(_){ /* Retry on foreground or network recovery. */ }
+      }
+    }while(again)
+  }).finally(()=>{flushing=null})
   return flushing
 }
-module.exports={invalidate,queueLogout,flush,pending,babySuggestion,set,call,request,stored,remember,token:()=>current,selected:()=>selected,select}
+module.exports={invalidate,clearSaved,queueLogout,flush,pending,babySuggestion,set,call,request,stored,remember,token:()=>current,selected:()=>selected,select}

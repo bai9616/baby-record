@@ -20,7 +20,7 @@ module.exports=calendar
 // Only dates already allowed by the stage and date selection enter this list.
 module.exports.agenda=function agenda(dates,groups,filter){
   const result=[]
-  for(const [kind,title,key] of [['todo','待办','tasks'],['plan','疫苗','plans'],['watch','打完观察','watch']]){
+  for(const [kind,title,key] of [['todo','待办','tasks'],['plan','疫苗','plans'],['watch','接种当天观察','watch']]){
     if(filter&&filter!==kind)continue
     const rows=[]
     for(const date of dates.slice().sort()){

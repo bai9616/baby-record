@@ -8,8 +8,8 @@ function apply(db,id,e) {
     if(e.action==='configure' && !e.mode)throw Error('请选择喂养方式')
     F.configure(db,id,'born',e.action==='skip'?null:e.mode)
   } else if(e.action==='save') {
-    if(!e.edit&&e.items?.some(i=>i.method==='formula')&&F.view(db,id).mode==='breast')
-      throw Error('纯母乳模式不能补录奶粉，请先切换喂养方式')
+    const original=e.edit&&db.records?.find(r=>r.id===e.id&&r.type==='feed')
+    F.checkItems(F.view(db,id).mode,e.items,original?.items)
     const event={...e,ts:e.ts??Date.now()}
     F.commit(db,id,event)
     return db.records.find(r=>r.id===event.id)

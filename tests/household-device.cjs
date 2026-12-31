@@ -64,10 +64,20 @@ async function run(){
   await again.run('login')
   assert.equal(again.data.profile.number,number)
   assert.equal(ledger.open('sample').read().items.length,1)
+  again.currentScope='rejoined'
+  again.refreshPendingCount()
+  assert.equal(again.data.pendingCount,1)
   again.security()
+  assert.match(again.data.pending[0].text,/旧授权/)
+  confirm=false
+  again.discardPending({currentTarget:{dataset:{index:0}}})
+  assert.equal(ledger.open('sample').read().items.length,1)
+  confirm=true
   assert.equal(again.data.pending.length,1)
   again.discardPending({currentTarget:{dataset:{index:0}}})
   assert.equal(again.data.pending.length,0)
+  assert.equal(ledger.open('sample').read().items.length,0)
+  assert.equal(again.data.pendingCount,0)
   console.log('Device session, logout, isolated pending records and lost closure receipt OK')
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

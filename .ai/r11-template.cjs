@@ -9,6 +9,9 @@ for(const mode of [null,'breast','formula','mixed']){
  assert.ok(body.includes('今日待办')&&!body.includes('今日待办（个人）'))
  assert.equal(body.includes('上次奶粉'),['formula','mixed'].includes(mode))
  assert.ok(body.includes('喝水'))
+ assert.equal(body.includes('水奶'),['formula','mixed'].includes(mode))
+ const sheet=text(render('timeline',{feeding:{mode},summary:{},quickStyle:{},late:{tab:'feed',feedKind:'母乳'}}))
+ assert.equal(sheet.includes('水奶'),['formula','mixed'].includes(mode))
  assert.equal(body.includes('批量补录喂奶'),['formula','mixed'].includes(mode))
 }
 const todo=text(render('timeline',{feeding:{},summary:{},quickStyle:{},panel:'todo',todos:[{title:'复测',overdue:true,date:'2024-02-29'}]}))
@@ -25,3 +28,8 @@ assert.ok(!text(render('vaccine',{watchHint:hint,savedWatch:[]})).includes(hint)
 const calendar=text(render('journey',{watchHint:hint,calendar:true,agenda:[{kind:'watch',rows:[{date:'2026-12-29',text:'样例'}]}]}))
 assert.ok(calendar.includes(hint))
 console.log('PASS R4 vaccine and calendar use the same generic reminder')
+
+const legend=text(render('journey',{calendar:true,agenda:[]}))
+assert.ok(legend.includes('接种当天')&&!legend.includes('打完观察期'))
+assert.ok(text(render('me',{accountMode:true,profile:{},pendingCount:1})).includes('处理本人待传'))
+console.log('PASS same-day legend, pending action and ready milk modes')

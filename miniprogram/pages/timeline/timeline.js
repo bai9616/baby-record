@@ -447,7 +447,7 @@ Page(shared.bind({
   openLate(e) {
     const draft=this.lateDraft
     this.lateDraft=null
-    if(draft&&draft.scope===this.ledger?.scope&&draft.token===require('../../utils/session').token()&&draft.owner===require('../../utils/localScope').current()&&(!this.data.sharedMode||this.data.house?.write)&&draft.form.date===this.data.selectedDay&&(!e?.currentTarget?.dataset?.tab||e.currentTarget.dataset.tab===draft.form.tab)&&!(this.data.feeding?.mode==='breast'&&draft.form.feedKind==='奶粉')&&!(this.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(draft.form.feedKind))){
+    if(draft&&draft.scope===this.ledger?.scope&&draft.token===require('../../utils/session').token()&&draft.owner===require('../../utils/localScope').current()&&(!this.data.sharedMode||this.data.house?.write)&&draft.form.date===this.data.selectedDay&&(!e?.currentTarget?.dataset?.tab||e.currentTarget.dataset.tab===draft.form.tab)&&require('../../utils/feeding').allowFormula(this.data.feeding?.mode,null,draft.form.feedKind)&&!(this.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(draft.form.feedKind))){
       this.setData({late:draft.form})
       return
     }
@@ -457,7 +457,7 @@ Page(shared.bind({
     const lastMl = X.lastValidMl(db.records, db);
     const options = X.milkOptions(db, I.feedPresets(db));
     this.setData({ late: { tab, date: day, time: day === S.todayStr() ? S.fmtTime(now.getTime()) : "12:00",
-      feedKind: this.data.feeding?.mode==="breast"?"母乳":"奶粉", ml: lastMl || 120, mlOptions: options, mlIndex: Math.max(0, options.indexOf(lastMl || 120)),
+      feedKind: ['formula','mixed'].includes(this.data.feeding?.mode)?"奶粉":"母乳", ml: lastMl || 120, mlOptions: options, mlIndex: Math.max(0, options.indexOf(lastMl || 120)),
       customMl: "", mlMissing: false, minutes: "", food: "", diaperKind: X.normalizeDiaperKind(db.records.filter(r=>r.type==="diaper").sort((a,b)=>b.ts-a.ts)[0]?.kind||"尿"),
       startDate: day, startTime: "12:00", endDate: day, endTime: "13:00", note: "", error: "", savedMsg: "" } });
   },
@@ -477,7 +477,7 @@ Page(shared.bind({
   lateInput(e) { this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.detail.value, error: "" } }); },
   lateSeg(e) { const {k,v}=e.currentTarget.dataset;
     if(!this.data.late)return
-    if(k==='feedKind'&&this.data.feeding?.mode==='breast'&&v==='奶粉'&&!this.data.late.editId)return
+    if(k==='feedKind'&&!require('../../utils/feeding').allowFormula(this.data.feeding?.mode,this.data.late.originalKind,v))return
     if(k==='feedKind'&&this.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(v)&&this.data.late.feedKind!==v)return
      if(k==="feedKind"&&v!==this.data.late.feedKind){this.setData({late:{...this.data.late,feedKind:v,customMl:"",mlMissing:false,error:""}});return} this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.currentTarget.dataset.v, error: "" } }); },
   lateMlPick(e) { const i = +e.detail.value, late = this.data.late;
@@ -495,8 +495,8 @@ Page(shared.bind({
     else input = { type: "feed", ts: X.parseDateTime(late.date, late.time), kind: late.feedKind,
       ml: late.customMl ? Number(late.customMl) : require("../../utils/drinks").typeOf(late.feedKind)?0:late.ml, mlMissing: late.mlMissing,
       minutes: Number(late.minutes), food: late.food, note: late.note };
-    if(input.type==='feed'&&input.kind==='奶粉'&&this.data.feeding?.mode==='breast'){
-      this.setData({late:{...late,error:'纯母乳模式不能补录奶粉，请先切换喂养方式'}});return
+    if(input.type==='feed'&&!late.editId&&!require('../../utils/feeding').allowFormula(this.data.feeding?.mode,null,input.kind)){
+      this.setData({late:{...late,error:'请先设置或切换喂养方式'}});return
     }
     let firstDb;
     try { firstDb=this.careData(true); }
@@ -509,7 +509,7 @@ Page(shared.bind({
     try {
       let err = "";
       S.commitLatest(db => {
-        if(rec.type==='feed'&&rec.kind==='奶粉'&&require('../../utils/feeding').view(db,'local').mode==='breast'){
+        if(rec.type==='feed'&&!require('../../utils/feeding').allowFormula(require('../../utils/feeding').view(db,'local').mode,null,rec.kind)){
           err='喂养方式已变化，请重新打开补录';return false
         }
         const again = X.validateCareEntry(input, db.records, Date.now(), undefined, { sleepingStart: db.sleepingStart }); // 最新库复验重复/重叠（含进行中睡眠）
@@ -535,7 +535,7 @@ Page(shared.bind({
   },
   // R-045 手动批量补录（非截图识别）：预览勾选、跨日追加、逐行错误、去重、防重复导入。
   openBatch() {
-    if(this.data.feeding?.mode==='breast')return
+    if(!require('../../utils/feeding').allowFormula(this.data.feeding?.mode))return
     this.setData({ batch: { date: this.data.selectedDay || S.todayStr(), times: "", mls: "",
       applyMls: "", rows: [], error: "", msg: "" } });
   },
@@ -562,7 +562,7 @@ Page(shared.bind({
       error: out.ok ? "" : out.error } });
   },
   confirmBatch() {
-    if (this.batchSaving || !this.data.batch || this.data.feeding?.mode==='breast') return;
+    if (this.batchSaving || !this.data.batch || !require('../../utils/feeding').allowFormula(this.data.feeding?.mode)) return;
     const b = this.data.batch;
     let rows = X.validateBatchRows(b.rows, this.careData(true).records, Date.now());
     const todo = rows.filter(r => r.status === "待导入");
@@ -576,7 +576,7 @@ Page(shared.bind({
           minutes: 0, food: "", note: "手动批量补录", batchKey: X.batchKey(row) };
         let skipped = false;
         S.commitLatest(db => {
-          if(require('../../utils/feeding').view(db,'local').mode==='breast')throw Error('喂养方式已变化')
+          if(!require('../../utils/feeding').allowFormula(require('../../utils/feeding').view(db,'local').mode))throw Error('喂养方式已变化')
           if (db.records.some(r => r.batchKey === rec.batchKey)) { skipped = true; return false; }
           const again = X.validateBatchRows([row], db.records, Date.now())[0];
           if (again.status !== "待导入") { skipped = true; return false; }

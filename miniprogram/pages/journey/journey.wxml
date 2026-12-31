@@ -149,7 +149,7 @@
         <text data-value="record" class="keyRecord {{legend==='record'?'picked':''}}" bindtap="filterMonth">有记录</text>
         <text data-value="photo" class="keyPhoto {{legend==='photo'?'picked':''}}" bindtap="filterMonth">有照片</text>
         <text data-value="todo" class="keyTodo {{legend==='todo'?'picked':''}}" bindtap="filterMonth">待办</text>
-        <text data-value="watch" class="keyWatch {{legend==='watch'?'picked':''}}" bindtap="filterMonth">打完观察期</text>
+        <text data-value="watch" class="keyWatch {{legend==='watch'?'picked':''}}" bindtap="filterMonth">接种当天</text>
       </view>
     </view>
     <view wx:if="{{selDetail}}" class="card daydetail">

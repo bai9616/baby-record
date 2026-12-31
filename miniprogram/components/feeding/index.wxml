@@ -119,7 +119,7 @@
       <view wx:if="{{feeding.amounts.bottle}}" class="tj-hint">上次 {{feeding.amounts.bottle}} ml，已带入</view>
     </block>
 
-    <block wx:if="{{panel === 'formula' || panel === 'edit'}}">
+    <block wx:if="{{panel === 'formula' || panel === 'edit'&&(originalFormula||feeding.mode==='mixed'||feeding.mode==='formula')}}">
       <view class="tj-seg">
         <view wx:for="{{[60,90,120,150]}}" wx:key="*this" class="tj-seg-btn {{ml == item ? 'on' : ''}}" bindtap="pickMl" data-ml="{{item}}">{{item}}</view>
       </view>
@@ -130,7 +130,7 @@
     <block wx:if="{{panel === 'direct'}}">
       <view class="tj-hint">同次补奶（可选，填了算同一次喂养）</view>
       <view class="tj-fields">
-        <input wx:if="{{feeding.mode!=='breast'}}" cursor-spacing="96" class="tj-field" type="number" placeholder="补奶粉 ml" value="{{ml}}" data-k="ml" bindinput="onInput" />
+        <input wx:if="{{feeding.mode==='mixed'||feeding.mode==='formula'}}" cursor-spacing="96" class="tj-field" type="number" placeholder="补奶粉 ml" value="{{ml}}" data-k="ml" bindinput="onInput" />
         <input cursor-spacing="96" class="tj-field" type="number" placeholder="补母乳瓶喂 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
       </view>
     </block>

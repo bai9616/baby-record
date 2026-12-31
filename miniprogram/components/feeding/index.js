@@ -43,6 +43,7 @@ Component({
         } else if (i.method === 'formula') d.ml = String(i.ml || '');
         else if (i.method === 'bottle') d.supplementMl = String(i.ml || '');
       });
+      d.originalFormula=!!totals.formula
       this.setData(d);
     },
     'feeding.mode': function(mode){

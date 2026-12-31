@@ -67,19 +67,27 @@ return out;
 // 改期(snoozeUntil)后的自定义提醒日期为改期日，今天不再出现。
 function reminderItems(db, today) {
 const done = db.reminderDone || {};
-const completed = new Set(Object.keys(done).filter(k=>done[k] && k.slice(0,10)<today).map(k=>k.slice(11)))
-const custom = (db.reminders || []).filter(r=>!r.onceDate||!completed.has('custom-'+r.id)).map(r => ({ key: "custom-" + r.id, id: r.id, title: r.title, time: r.time || "", custom: true,
-  date: r.snoozeUntil > (r.onceDate || today) ? r.snoozeUntil : (r.onceDate || today) }));
-const vaccines = require('./vaccinePlan').events(db).filter(e=>!e.done &&
-  e.date>=addDays(today,-7) && e.date<=addDays(today,7) &&
-  (db.vaccinePlan || e.kind==='custom' || ageDays(db.baby.birth,today)<366))
+const completed=new Map()
+for(const key of Object.keys(done)){
+  if(!done[key]||key.slice(0,10)>=today)continue
+  const id=key.slice(11),day=key.slice(0,10)
+  if(day>(completed.get(id)||''))completed.set(id,day)
+}
+const custom=(db.reminders||[]).map(r=>({
+  key:'custom-'+r.id,id:r.id,title:r.title,time:r.time||'',custom:true,once:!!r.onceDate,
+  date:r.snoozeUntil>(r.onceDate||today)?r.snoozeUntil:(r.onceDate||today)
+})).filter(t=>!t.once||!completed.has(t.key)||completed.get(t.key)<t.date)
+const V=require('./vaccinePlan')
+const vaccines = (db.immunization?V.calendarEvents(db):V.events(db)).filter(e=>!e.done &&
+  e.date && e.date<=addDays(today,7) &&
+  (db.immunization || db.vaccinePlan || e.kind==='custom' || ageDays(db.baby.birth,today)<366))
   .map(e=>({key:'vaccine-'+e.id+'-'+e.date,vaccine:true,date:e.date,
     title:(e.date<today?'待核对':e.date===today?'今日计划':'临近')+' · '+e.name+' '+e.date}))
   .filter(e=>!db.suggestionOff[e.key] && !db.suggestionOff[e.key.slice(0,-11)])
 return vaccines.concat(custom,suggestions(db, today).map(t => Object.assign({ date: today }, t)))
 .map(t => {
   const checked=!!done[today+'|'+t.key]
-  return {...t,done:checked,overdue:!!(t.custom&&!checked&&t.date<today)}
+  return {...t,done:checked,overdue:!!((t.custom||t.vaccine)&&!checked&&t.date<today)}
 })
 .sort((a, b) => Number(b.overdue)-Number(a.overdue) || (a.overdue?a.date.localeCompare(b.date):0) || (a.time || "99:99").localeCompare(b.time || "99:99"));
 }

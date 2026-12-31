@@ -1,3 +1,11 @@
+function allowFormula(mode,original,kind='奶粉'){
+  if(!['奶粉','水奶'].includes(kind))return true
+  return mode==='formula'||mode==='mixed'||original===kind
+}
+function checkItems(mode,items,original){
+  if(items?.some(x=>x.method==='formula')&&!allowFormula(mode,original?.some(x=>x.method==='formula')?'奶粉':null))
+    throw Error(mode==='breast'?'纯母乳模式不能补录奶粉，请先切换喂养方式':'请先设置喂养方式')
+}
 const modes = ['formula','breast','mixed']
 const sides = ['L','R']
 function check(ok) {
@@ -19,7 +27,7 @@ function state(db,id,stage,write=false) {
 function view(db,id,stage='born') {
   const s=state(db,id,stage)
   const old=(db.records||[]).filter(r=>r.type==='feed' && (r.babyId||'local')===id && !['辅食','喝水'].includes(r.kind))
-  const formula=old.some(r=>!r.kind || r.kind==='奶粉' || r.kind==='水奶' || r.items?.some(i=>i.method==='formula'))
+  const formula=old.some(r=>(!r.kind || r.kind==='奶粉') && !r.items || r.items?.some(i=>i.method==='formula'))
   const breast=old.some(r=>['母乳','母乳瓶喂'].includes(r.kind) || r.items?.some(i=>i.method!=='formula'))
   const remembered=old.filter(r=>!r.kind||r.kind==='奶粉').filter(r=>!r.mlMissing&&+r.ml>0).sort((a,b)=>b.ts-a.ts)[0]
   const mode=s.mode || (breast ? formula?'mixed':'breast' : formula || id==='local' && db.lastFeedMl>0?'formula':null)
@@ -143,4 +151,4 @@ function validate(db) {
   }
   for(const r of db.records||[])if(r.type==='feed' && r.items!==undefined)clean(r.items)
 }
-module.exports={discardTimer,validate,view,configure,tick,summary,record,commit,clean}
+module.exports={allowFormula,checkItems,discardTimer,validate,view,configure,tick,summary,record,commit,clean}

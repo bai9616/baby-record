@@ -85,6 +85,25 @@ async function run(){
      assert.equal(redirect,logged?'/pages/journey/journey':'/pages/me/me')
    }
  }
+ const previousLogouts=calls.filter(x=>x==='logout').length
+ const disk={getStorageSync:wx.getStorageSync,setStorageSync:wx.setStorageSync,removeStorageSync:wx.removeStorageSync}
+ auth.set(token,profile.number)
+ auth.remember(token,false,true)
+ mine.session=token
+ offline=true
+ for(const k of Object.keys(disk))wx[k]=()=>{throw Error('storage unavailable')}
+ await mine.logout()
+ assert.equal(auth.token(),null)
+ assert.equal(auth.stored(),null)
+ assert.ok(auth.pending().includes(token))
+ Object.assign(wx,disk)
+ assert.equal(auth.stored(),null)
+ offline=false
+ await auth.flush()
+ assert.equal(auth.pending().length,0)
+ assert.equal(auth.stored(),null)
+ assert.equal(calls.filter(x=>x==='logout').length,previousLogouts+2)
+ auth.set('d'.repeat(32),profile.number)
  const db={stage:'born',baby:{birth:'2024-01-01'},records:[]}
  const F=require(root+'/utils/feeding')
  F.configure(db,'local','born','breast')
@@ -103,6 +122,19 @@ async function run(){
  assert.equal(record.saveFeed(),false)
  assert.match(tip,/纯母乳/)
  assert.equal(db.records.length,0)
+ const feedPage=require(root+'/utils/feedingPage')
+ const item={method:'formula',ml:100}
+ const old={id:'edit',type:'feed',ts:Date.now()-60000,kind:'母乳',items:[{method:'direct',leftMs:60000,rightMs:0}]}
+ db.records=[old]
+ const edit={action:'save',id:old.id,ts:old.ts,items:[item],edit:true}
+ assert.throws(()=>feedPage.apply(db,'local',edit),/纯母乳/)
+ assert.equal(db.records[0].items[0].method,'direct')
+ db.records=[{...old,kind:'奶粉',items:[{method:'formula',ml:80}]}]
+ feedPage.apply(db,'local',edit)
+ assert.equal(db.records[0].items[0].ml,100)
+ assert.throws(()=>feedPage.apply({records:[]},'local',{...edit,edit:false}),/设置/)
+ assert.equal(F.view({records:[{type:'feed',kind:'水奶',ml:90}]},'local').mode,null)
+ console.log('PASS storage throws, retry, unset formula, breast edit rejection, historical formula edit')
  S.load=initial
  console.log('PASS damaged logout queue, direct settings and growth, formula backfill guard')
  console.log('PASS concurrent cold start, onboarding, expired token, offline logout and retry')

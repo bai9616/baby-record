@@ -104,6 +104,7 @@ async function main(){
  ]
  for(const [type,data,recType] of syncCases){
    p=recordPage(type,data)
+   if(type==='feed')require('../miniprogram/utils/feeding').configure(store,'local','born','formula')
    await Promise.all([p.submit(),p.submit(),p.submit()])
    assert.equal(store.records.filter(r=>r.type===recType).length,1,type+' 连点只写一条')
    assert.equal(navBack,1,type+' 只返回一次')

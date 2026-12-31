@@ -68,8 +68,11 @@ console.log('PASS login gate, readonly, double tap, distinct actions and histori
  copy.reminderDone['2024-03-01|custom-t']=true
  assert.ok(M.todayTodos(copy,'2024-03-01').find(x=>x.id==='t')?.done)
  assert.ok(!M.todayTodos(copy,'2024-03-02').some(x=>x.id==='t'))
- copy.reminderDone={}
  copy.reminders[0].snoozeUntil='2024-03-04'
  assert.ok(!M.todayTodos(copy,'2024-03-02').some(x=>x.id==='t'))
- assert.ok(M.todayTodos(copy,'2024-03-04').some(x=>x.id==='t'))
+ assert.ok(M.todayTodos(copy,'2024-03-04').some(x=>x.id==='t'&&!x.done))
+ copy.immunization={plans:[{id:'due',displayName:'复测',manualDate:'2024-01-01'}]}
+ assert.ok(M.todayTodos(copy,'2024-03-04').some(x=>x.vaccine&&x.overdue&&x.date==='2024-01-01'))
+ copy.immunization.links=[{planId:'due',state:'active'}]
+ assert.ok(!M.todayTodos(copy,'2024-03-04').some(x=>x.vaccine))
 }

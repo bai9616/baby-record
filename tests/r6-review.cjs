@@ -185,7 +185,11 @@ async function main(){
  await p.submit()
  assert.equal(store.records.length,0,'编辑对象已删不复活')
  assert.ok(toasts.some(t=>/已被删除/.test(t)),'提示已被删除')
- p.data.editId='';await p.submit()
+ p.data.editId=''
+ await p.submit()
+ assert.equal(store.records.length,0,'未设置时不能新建奶粉')
+ require('../miniprogram/utils/feeding').configure(store,'local','born','formula')
+ await p.submit()
  assert.equal(store.records.length,1,'失败释放后可重新保存')
  // 5 文件复制超时迟到回调、9 照片批量部分成功：已有证据
  // tests/r5-review.cjs（15s超时纯文字一次+迟到副本清理）、

@@ -25,7 +25,7 @@
       </view>
       <view wx:elif="{{security}}">
         <view>本人待传 · {{pending.length}} 笔</view>
-        <view class="hint">包含旧授权下隔离的请求。未确认的操作请先核对，重新加入家庭不会自动补发。</view>
+        <view class="hint">被移除后仍可逐笔放弃本机待传。重新加入家庭不会补发旧授权下的记录，也不需要先删除它们。</view>
         <view wx:for="{{pending}}" wx:key="index">{{item.text}}
           <button bindtap="discardPending" data-index="{{item.index}}">放弃本机待传</button>
         </view>
@@ -49,7 +49,7 @@
         <view class="seal">🌱</view>
         <view class="headline">{{invited?'收到一份家庭邀请':'欢迎来到小陶罐'}}</view>
         <view class="note">{{invited?'登录后查看家人给你的权限':'和家人一起，记下宝宝的每一天'}}</view>
-        <view wx:if="{{logoutPending}}" class="hint">本机已退出，联网后将重试撤销原会话。</view>
+        <view wx:if="{{logoutPending}}" class="hint">本机已锁定，退出尚未同步。请保持小程序打开并联网。<button bindtap="retryLogout">重试退出</button></view>
         <view class="row">记住登录，最长 90 天<switch checked="{{rememberLogin}}" disabled="{{busy}}" bindchange="chooseRemember"/></view>
         <view class="hint">默认仅本次使用。开启后可在当前账号中退出所有设备。</view>
         <button class="primary" disabled="{{busy}}" bindtap="startLogin">{{busy?'正在核对账号…':invited?'微信登录并查看邀请':'微信登录'}}</button>
@@ -61,6 +61,7 @@
   </view>
   <view wx:if="{{!profile||details}}" class="hint">登录不会上传本机日记、照片和记录。换机请使用原设备的完整备份恢复。</view>
   <view class="card mineList">
+    <view wx:if="{{profile&&pendingCount&&!checking}}" bindtap="security">{{pendingCount>0?'处理本人待传 · '+pendingCount+' 笔':'检查本人待传'}}<text>›</text></view>
     <navigator url="/pages/growth/growth">成长记录<text>›</text></navigator>
     <navigator url="/pages/vaccine/vaccine">接种计划<text>›</text></navigator>
     <navigator url="/pages/care/care">交接提醒报告<text>›</text></navigator>

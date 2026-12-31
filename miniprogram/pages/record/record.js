@@ -47,7 +47,7 @@ Page({
     if(this.data.type==='feed'){
       const db=S.load()
       const feeding=require('../../utils/feeding').view(db,'local')
-      this.setData({feeding,...(feeding.mode==='breast'&&this.data.feedKind==='奶粉'&&!this.data.editId?{feedKind:'母乳'}:{})})
+      this.setData({feeding,...(!require('../../utils/feeding').allowFormula(feeding.mode,this.data.originalKind,this.data.feedKind)?{feedKind:'母乳',customMl:'',mlMissing:false}:{})})
     }
   },
   onLoad(q) {if(require('../../utils/onboarding').secondary())return;
@@ -120,7 +120,7 @@ Page({
       if(!r){ wx.showToast({title:'记录不存在',icon:'none'}); return; }
       const dt=new Date(r.ts);
       this.captureBase(r);
-      this.setData({editId:r.id,customMl:require('../../utils/drinks').typeOf(r.kind)?String(r.ml):'',feedKind:r.kind||"奶粉",minutes:r.minutes,ml:r.ml,mlMissing:!!r.mlMissing,food:r.food,note:r.note,
+      this.setData({editId:r.id,originalKind:r.kind||'奶粉',customMl:require('../../utils/drinks').typeOf(r.kind)?String(r.ml):'',feedKind:r.kind||"奶粉",minutes:r.minutes,ml:r.ml,mlMissing:!!r.mlMissing,food:r.food,note:r.note,
         date:dt.getFullYear()+'-'+S.pad(dt.getMonth()+1)+'-'+S.pad(dt.getDate()),time:S.fmtTime(r.ts)});
     }
   },
@@ -138,7 +138,7 @@ Page({
   },
   setSeg(e) {
     const {k,v}=e.currentTarget.dataset
-    if(k==='feedKind'&&v==='奶粉'&&this.data.feeding?.mode==='breast')return
+    if(k==='feedKind'&&!require('../../utils/feeding').allowFormula(this.data.feeding?.mode,this.data.originalKind,v))return
     this.setData({[k]:v,...(k==='feedKind'&&v!==this.data.feedKind?{customMl:'',mlMissing:false}:{})})
   },
   mlPick(e){const i=+e.detail.value;this.setData({mlIndex:i,ml:this.data.mlOptions[i],customMl:'',mlMissing:false});},
@@ -176,12 +176,14 @@ Page({
         mlMissing:!!d.mlMissing,food:d.food||'',note:d.note||''};
       let err='';
       S.commitLatest(db=>{
-        if(input.kind==='奶粉'&&(d.feeding?.mode==='breast'||require('../../utils/feeding').view(db,'local').mode==='breast')){
-          err='纯母乳模式不能补录奶粉，请先切换喂养方式';return false
-        }
-        const old=d.editId&&db.records.find(r=>r.id===d.editId && r.type==='feed');
-        if(old?.items){err='请从喂养详情编辑本次明细';return false;}
+        const old=d.editId&&db.records.find(r=>r.id===d.editId&&r.type==='feed')
         if(d.editId&&!old){err='记录已被删除';return false;}
+        const F=require('../../utils/feeding'),mode=F.view(db,'local').mode
+        const original=old&&!old.items?(old.kind||'奶粉'):null
+        if(!F.allowFormula(mode,original,input.kind)){
+          err=mode==='breast'?'纯母乳模式不能补录奶粉，请先切换喂养方式':'请先设置喂养方式';return false
+        }
+        if(old?.items){err='请从喂养详情编辑本次明细';return false;}
         if(old&&this.baseConflict(old)){err='记录已被修改（冲突），请重新打开再编辑';return false;}
         const v=X.validateCareEntry(input,db.records,Date.now(),d.editId||undefined);
         if(!v.ok){err=v.error;return false;}

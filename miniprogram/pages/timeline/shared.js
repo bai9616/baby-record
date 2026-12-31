@@ -158,12 +158,12 @@ async function refresh(p,status){
       if(wx.nextTick)wx.nextTick(restore);else restore()
     }
     if(same&&s.me.write&&!p.data.late&&!p.data.batch&&p.data.sharedDay===back.sharedDay){
-      const blocked=(p.data.feeding?.mode==='breast'&&!back.late?.editId&&back.late?.feedKind==='奶粉')||p.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(back.late?.feedKind)
+      const blocked=(!back.late?.editId&&!require('../../utils/feeding').allowFormula(p.data.feeding?.mode,null,back.late?.feedKind))||p.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(back.late?.feedKind)
       const id=back.late?.editId
       const row=id&&s.rows.get(id)
       const safe=!id||!!(row&&row.version!=null&&row.version===back.late.version&&detailInfo(p,id).canChange)
       if(!safe)wx.showToast({title:'记录或权限已变化，请重新打开',icon:'none'})
-      if(!blocked&&safe)p.setData({late:back.late,batch:p.data.feeding?.mode==='breast'?null:back.batch})
+      if(!blocked&&safe)p.setData({late:back.late,batch:require('../../utils/feeding').allowFormula(p.data.feeding?.mode)?back.batch:null})
     }
     p.setData({sharedError:s.problem||''})
     const ticket=s.editTicket
@@ -478,7 +478,7 @@ function beginEdit(p,r){
   p.closeDetail()
   if(r.type==='feeding')return p.setData({feedingEdit:{id:r.id,ts:r.ts,items:r.items,version:r.version}})
   p.openLate({currentTarget:{dataset:{tab:rec.type}}})
-  const late={...p.data.late,editId:r.id,version:r.version,date:L.day(r.ts),time:S.fmtTime(r.ts),note:rec.note}
+  const late={...p.data.late,originalKind:rec.kind||'',editId:r.id,version:r.version,date:L.day(r.ts),time:S.fmtTime(r.ts),note:rec.note}
   if(rec.type==='feed')Object.assign(late,{feedKind:rec.kind,food:rec.food,minutes:rec.minutes||'',mlMissing:rec.mlMissing,customMl:rec.ml?String(rec.ml):''})
   if(rec.type==='diaper')late.diaperKind=rec.kind
   if(rec.type==='sleep')Object.assign(late,{startDate:L.day(r.ts),startTime:S.fmtTime(r.ts),endDate:L.day(r.end),endTime:S.fmtTime(r.end)})
@@ -491,7 +491,8 @@ function breastOnly(p){
 function saveCare(p,record,keep){
   const {late,house}=p.data
   const fail=error=>p.setData({late:{...late,error,savedMsg:''}})
-  if(record.kind==='奶粉'&&breastOnly(p))return fail('纯母乳模式不能补录奶粉')
+  if(record.type==='feed'&&!late.editId&&['奶粉','水奶'].includes(record.kind)&&
+    (breastOnly(p)||!require('../../utils/feeding').allowFormula(p.data.feeding?.mode,null,record.kind)))return fail('请先核对喂养方式')
   const row=asRow(record)
   if(!valid(p,p.ledger))return fail('请重新核对账号和家庭权限')
   if(!house?.write||row.ts<house.from||row.ts>clock(p)||row.end>clock(p))return fail('时间超出家庭可记录范围')
@@ -517,7 +518,7 @@ function saveCare(p,record,keep){
 function saveBatch(p,rows){
   const fail=error=>p.setData({batch:{...p.data.batch,error}})
   if(!valid(p,p.ledger))return fail('请重新核对账号和家庭权限')
-  if(breastOnly(p))return fail('纯母乳模式不能补录奶粉')
+  if(breastOnly(p)||!require('../../utils/feeding').allowFormula(p.data.feeding?.mode))return fail('请先核对喂养方式')
   if(!p.data.house?.write||rows.some(r=>r.ts<p.data.house.from||r.ts>clock(p)))return fail('含家庭可记录范围外的时间，请核对')
   if(!enqueue(p,rows.map(r=>({kind:'add',row:{type:'milk',value:r.ml,ts:r.ts}}))))return fail('请核对权限和待传记录')
   p.setData({batch:null})
@@ -536,6 +537,7 @@ function feedingChange(p,fn){
       const old=s.rows.get(row.id)
       if(!old || old.type!=='feeding'||!detailInfo(p,row.id).canChange||old.version!==row.version)
         throw Error('记录已变化，请重新核对')
+      require('../../utils/feeding').checkItems(p.data.feeding?.mode,row.items,old.items)
       if(old.author!==s.me.member)throw Error('请由原记录人更正喂养明细')
       return {kind:'edit',row:payload,target:old.id,version:old.version,previous:L.describe(old)}
     }

@@ -16,7 +16,7 @@ let page;global.Page=p=>{page=p;p.data=copy(p.data);p.setData=function(o){Object
 const S=require('../miniprogram/utils/store'),R=require('../miniprogram/utils/route')
 const ts=(d,t)=>new Date(d+'T'+t+':00').getTime()
 const fresh=p=>{if(page&&page.clearSleepTimer)page.clearSleepTimer();delete require.cache[require.resolve(p)];require(p);return page}
-const base=()=>({baby:{name:'虚构',birth:'2026-10-12'},stage:'born',stop:3,records:[]})
+const base=()=>({feedingV1:{[JSON.stringify(['local','born'])]:{status:'done',mode:'formula',amounts:{}}},baby:{name:'虚构',birth:'2026-10-12'},stage:'born',stop:3,records:[]})
 async function main(){
  //10 奶量空/负/非数字不保存保留输入
  for(const ml of ['',-5,'abc']){

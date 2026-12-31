@@ -4,11 +4,12 @@ function resetViews(){
   if(typeof wx.reLaunch==='function')wx.reLaunch({url:'/pages/me/me'})
 }
 const {call}=auth
-const empty = {rememberLogin:false,feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
+const empty = {pendingCount:0,rememberLogin:false,feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
 module.exports = {
   data:{...empty,rememberLogin:false,accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
   onShow(){
     this.active=true
+    this.currentScope=null
     auth.flush().then(()=>{if(this.active)this.setData({logoutPending:auth.pending().length>0})}).catch(()=>{})
     if(require('../../utils/onboarding').guard())return
     this.setData({invited:!!auth.invite})
@@ -72,10 +73,13 @@ module.exports = {
       if(require('../../utils/accountMode').familyOnly){
         const token=auth.token()
         auth.request('status').then(h=>{
-          if(ticket!==this.ticket||token!==auth.token()||!h.member||h.stopped||h.role==='pending')return
+          if(ticket!==this.ticket||token!==auth.token())return
+          this.currentScope=h.member&&!h.stopped?h.scope:null
+          if(!h.member||h.stopped||h.role==='pending')return
           this.setData({familyTitle:h.baby?h.baby+'的家庭':'我的家庭',familyCount:(h.members||[]).filter(m=>m.role!=='pending').length})
         }).catch(()=>{})
       }
+      this.refreshPendingCount()
       const bound=local.owner()
       if(restoring&&bound&&typeof wx.reLaunch==='function')return resetViews()
       this.setData({profile:r.profile,busy:false,editing:!!r.conflict,bound:!!bound,ownLocal:bound===r.profile.number,
@@ -142,7 +146,22 @@ module.exports = {
     const {nickname,avatar,profile}=this.data
     return this.run('edit',{nickname,avatar,version:profile.version})
   },
+  retryLogout(){
+    return auth.flush().then(()=>{
+      if(this.active)this.setData({logoutPending:auth.pending().length>0})
+    })
+  },
+  refreshPendingCount(){
+    if(!auth.token()||!local.current())return
+    try{
+      const ledger=require('../../utils/sharedLedger'),prefix=ledger.prefix()
+      const count=wx.getStorageInfoSync().keys.filter(k=>k.startsWith(prefix))
+        .reduce((n,k)=>n+ledger.open(k.slice(prefix.length)).read().items.length,0)
+      this.setData({pendingCount:count})
+    }catch(_){this.setData({pendingCount:-1})}
+  },
   security(){
+    if(!auth.token()||!local.current())return
     const ledger=require('../../utils/sharedLedger')
     const prefix=ledger.prefix(),pending=[]
     try{
@@ -152,19 +171,20 @@ module.exports = {
         for(const item of ledger.open(scope).read().items){
           const text=item.kind==='add'?ledger.dateTime(item.row.ts)+' · '+ledger.describe(item.row):
             '未确认的更正、接力或撤销操作'
-          pending.push({index:pending.length,text})
-          this.pendingItems.push({scope,id:item.opId})
+          const label=scope===this.currentScope?'当前家庭':this.currentScope===null?'未确认当前授权':'旧授权'
+          pending.push({index:pending.length,text:label+' · '+text})
+          this.pendingItems.push({scope,id:item.opId,owner:local.current(),session:auth.token()})
         }
       }
-      this.setData({security:true,pending})
+      this.setData({security:true,pending,pendingCount:pending.length})
     }catch(_){this.setData({error:'无法读取待传项，请先检查本机存储'})}
   },
   discardPending(e){
     const item=this.pendingItems?.[e.currentTarget.dataset.index]
     const session=auth.token()
-    if(!item||!session)return
+    if(!item||!session||item.owner!==local.current()||item.session!==session)return
     wx.showModal({title:'放弃待传项？',content:'仅移除本机这次提交。不会撤销已同步的内容，未发送的输入无法找回。',success:r=>{
-      if(!r.confirm||!this.active||session!==auth.token())return
+      if(!r.confirm||!this.active||session!==auth.token()||item.owner!==local.current())return
       try{require('../../utils/sharedLedger').open(item.scope).drop(item.id);this.security()}
       catch(_){this.setData({error:'操作未确认，请刷新待传清单'})}
     }})
@@ -205,13 +225,15 @@ module.exports = {
   },
   logout(){
     const session=this.session
-    try{auth.queueLogout(session);auth.remember(null)}
-    catch(_){this.setData({error:'未能清除设备会话，退出未完成，请重试'});return}
+    const queued=auth.queueLogout(session)
+    const cleared=auth.clearSaved()
     this.ticket=null
     this.session=null;auth.set(null)
     this.pendingClose=false
     this.setData(empty)
-    auth.flush()
+    const result=auth.flush()
+    if(!queued||!cleared)wx.showToast?.({title:'存储异常，请联网确认退出',icon:'none'})
     resetViews()
+    return result
   }
 }

@@ -106,7 +106,7 @@ async function main() {
   const db68 = F.emptyDb(); db68.vaccinePlan = { ids: [], dates: {} }
   db68.customVaccines = [-8, -7, 0, 7, 8].map(n => ({ id: 'v' + n, name: '虚构苗' + n, plan: R.addDays('2026-12-19', n), date: '' }))
   const dates68 = M.todayTodos(db68, '2026-12-19').filter(t => t.vaccine).map(t => t.date).sort()
-  assert.deepEqual(dates68, ['2026-12-12', '2026-12-19', '2026-12-26'], '68 窗口[-7,+7]含端点')
+  assert.deepEqual(dates68, ['2026-12-11', '2026-12-12', '2026-12-19', '2026-12-26'], '68 逾期保留，未来七天含端点')
   ok(68)
   // 69 单次忽略只忽略目标，下一次同类不受影响
   store = F.emptyDb(); store.vaccinePlan = { ids: [], dates: {} }
