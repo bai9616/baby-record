@@ -20,6 +20,18 @@ async function restore(token,startup){
   return {...identity,family}
 }
 
+let flight
+function recover(token,startup){
+  if(flight?.token===token)return flight.promise
+  const job=flight={token}
+  let timer
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('核对超时')),12000)})
+  job.promise=Promise.race([restore(token,startup),timeout]).finally(()=>{
+    clearTimeout(timer)
+    if(flight===job)flight=null
+  })
+  return job.promise
+}
 function resume(page,ready,startup){
   const ticket=page.resumeTicket={}
   const valid=()=>ticket===page.resumeTicket
@@ -29,27 +41,37 @@ function resume(page,ready,startup){
     return ready()
   }
   const token=saved.token
-  const same=()=>{
-    const current=auth.stored()
-    return valid()&&!auth.token()&&current?.token===token&&!current.closing
+  const same=()=>valid()&&auth.stored()?.token===token&&!auth.stored()?.closing&&(!auth.token()||auth.token()===token)
+  const stale=()=>{
+    if(valid())page.setData({resumeMessage:'账号状态已变化，请重新进入',resumeRetry:true})
   }
-  page.setData({resumeMessage:'pending',resumeRetry:false})
+  page.setData({resumeMessage:'pending',resumeRetry:false,resumeLogin:false})
   const hint=setTimeout(()=>{
     if(same()&&page.data.resumeMessage==='pending')page.setData({resumeMessage:'正在核对账号和家庭…'})
   },650)
   return (async()=>{
     let family
     try{
-      const {profile,family:status}=await restore(token,startup)
-      if(!same())return
+      const {profile,family:status}=await recover(token,startup)
+      if(!same())return stale()
       if(!/^[a-f0-9]{32}$/.test(profile?.number))throw Error('请重新登录')
       family=status
       auth.set(token,profile.number)
       if(family)auth.select(!!(family.member&&family.baby&&!family.stopped&&family.role!=='pending'))
     }catch(err){
-      if(!same())return
+      if(!valid())return
+      if(err.message==='请重新登录'&&!auth.token()&&!auth.stored()){
+        page.setData({resumeMessage:'请到「我的」重新登录，解锁原档案',resumeRetry:false,resumeLogin:true})
+        return
+      }
+      if(!same())return stale()
+      if(err.message==='请重新登录'){
+        auth.invalidate(token)
+        page.setData({resumeMessage:'请到「我的」重新登录，解锁原档案',resumeRetry:false,resumeLogin:true})
+        return
+      }
       if(mode.dual||scope.owner()){
-        page.setData({resumeMessage:err.message==='请重新登录'?'请到「我的」重新登录，解锁原档案':'暂时无法核对本人身份，原档案仍受保护，请联网重试',resumeRetry:true})
+        page.setData({resumeMessage:'暂时无法核对本人身份，原档案仍受保护，请联网重试',resumeRetry:true})
         return
       }
     }

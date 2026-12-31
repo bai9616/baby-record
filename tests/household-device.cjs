@@ -25,6 +25,8 @@ const wait=()=>new Promise(r=>setImmediate(r))
 async function run(){
   const a=make()
   a.onShow()
+  assert.equal(a.data.rememberLogin,false)
+  a.chooseRemember({detail:{value:true}})
   await a.run('register',{confirm:true})
   const number=a.data.profile.number
   ledger.open('sample').add([{kind:'add',row:{type:'milk',ts:1,value:120}}])
@@ -42,6 +44,7 @@ async function run(){
   b.onShow()
   assert.equal(b.data.profile,null)
   await b.run('register',{confirm:true})
+  assert.equal(auth.stored(),null)
   assert.equal(ledger.open('sample').read().items.length,0)
   confirm=false
   b.close()

@@ -36,7 +36,7 @@ module.exports = async function account(tx, owner, e, now, legacy) {
       await tx.set('number:'+number,{issued:true})
     }
     const session = random()
-    await tx.set('session:'+session,{uid,owner,expires:now+86400000,...(e.remember===true?{remember:true}:{})})
+    await tx.set('session:'+session,{uid,owner,epoch:link?.epoch||0,until:now+90*86400000,expires:now+86400000,...(typeof e.remember==='boolean'?{remember:e.remember}:{})})
     return {profile:view(a),session}
   }
   check(valid(e.session),'请重新登录')
@@ -47,11 +47,27 @@ module.exports = async function account(tx, owner, e, now, legacy) {
     const done = await tx.get(receipt)
     if (done && done.owner === owner) return {closed:true}
   }
-  const renew=e.remember===true&&(op==='read'||op==='household')
-  check(s && s.owner === owner && link && s.uid === link.uid &&
-    (s.expires>now || (s.remember===true && (renew || op==='logout') && Number.isSafeInteger(s.expires))),'请重新登录')
-  if(renew && (!s.remember || s.expires<=now)){
-    await tx.set(sk,{...s,remember:true,expires:now+86400000})
+  // Logout receipts are idempotent, including after a lost response.
+  if(op==='logout'){
+    if(s){
+      check(s.owner===owner,'请重新登录')
+      await tx.remove(sk)
+    }
+    return {loggedOut:true}
+  }
+  const renew=s?.remember!==false&&e.remember===true&&(op==='read'||op==='household')
+  const until=s?.until??(s?.expires+89*86400000)
+  check(s && s.owner===owner && link && s.uid===link.uid && (s.epoch??0)===(link.epoch??0) &&
+    Number.isSafeInteger(until) && until>now && Number.isSafeInteger(s.expires) &&
+    (s.expires>now || (s.remember===true && renew)),'请重新登录')
+  if(op==='revokeAll'){
+    check(e.confirm===true,'请确认退出所有设备')
+    await tx.set(key,{...link,epoch:(link.epoch||0)+1})
+    await tx.remove(sk)
+    return {loggedOut:true}
+  }
+  if(renew && (!s.remember || s.expires<=now || !s.until)){
+    await tx.set(sk,{...s,until,remember:true,expires:Math.min(until,now+86400000)})
   }
   if(op==='read'){
     const result={profile:view(a)}
@@ -62,10 +78,7 @@ module.exports = async function account(tx, owner, e, now, legacy) {
   }
   if (op === 'legacy')return legacy(link.uid)
   if (op === 'household') return require('./household')(tx,link.uid,owner,e,now)
-  if (op === 'logout') {
-    await tx.remove(sk)
-    return {loggedOut:true}
-  }
+
   if (op === 'edit') {
     if (a.version !== e.version) return {conflict:true,profile:view(a)}
     check(nameOK(e.nickname) && avatars.includes(e.avatar),'请填写 1 至 24 个字的昵称并选择头像')

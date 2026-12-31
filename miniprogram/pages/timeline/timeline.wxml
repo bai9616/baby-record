@@ -2,6 +2,7 @@
 <view wx:if="{{resumeMessage==='pending'}}" aria-label="正在加载" class="card" style="height:240rpx;pointer-events:none"></view>
 <view wx:elif="{{resumeMessage}}" class="card">
   <view>{{resumeMessage}}</view>
+  <navigator wx:if="{{resumeLogin}}" open-type="switchTab" url="/pages/me/me">重新登录</navigator>
   <button wx:if="{{resumeRetry}}" bindtap="retryResume">重试</button>
 </view>
 <view wx:elif="{{needsFamily}}" class="card"><view class="section-name">和家人一起记</view><view class="hint">请先登录并创建或加入家庭。旧记录会保留，合并前由你确认。</view><button bindtap="joinFamily">宝宝与家庭</button></view>
@@ -59,7 +60,7 @@
 
   <block wx:if="{{!sharedMode||house.write}}">
     <view class="fold dueRow" data-panel="todo" bindtap="togglePanel">
-      <text>📋 {{sharedMode?'今日待办（个人）':'今日待办'}}</text><text class="fold-meta">还剩 {{todoCount||0}} 件 · {{panel === 'todo' ? '收起 ⌃' : '点这里展开 ⌄'}}</text>
+      <text>📋 今日待办</text><text class="fold-meta">还剩 {{todoCount||0}} 件 · {{panel === 'todo' ? '收起 ⌃' : '点这里展开 ⌄'}}</text>
     </view>
     <view class="detail" wx:if="{{panel === 'todo'}}">
     <view class="row"><view class="card-title" style="margin:0;">提醒管理</view>
@@ -95,7 +96,8 @@
     <view class="moon" wx:if="{{isToday}}" bindtap="toggleSleep" data-action="{{sleeping ? 'end' : 'start'}}">{{sleeping ? '☾　结束睡眠' : '☾　开始睡眠'}}</view>
     <view class="hint" wx:else>从顶部＋补录添加睡眠</view>
   </view>
-  <view data-id="feed" style="{{quickStyle.feed}}" class="quickSortable {{movingQuick==='feed'?'dragActive':''}} card fast">
+  <view wx:if="{{feeding.mode==='breast'}}" class="row" style="{{quickStyle.feed}}"><view class="link" data-k="feedKind" data-v="喝水" bindtap="openDrink">💧 喝水</view><view class="link" data-k="feedKind" data-v="水奶" bindtap="openDrink">🍼 水奶</view></view>
+  <view wx:else data-id="feed" style="{{quickStyle.feed}}" class="quickSortable {{movingQuick==='feed'?'dragActive':''}} card fast">
     <view class="row top-line">
       <view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="feed" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text><text aria-label="快捷喂奶">🍼 喂奶</text> <text class="unit">ml</text></view>
       <text class="hint">{{isToday?'今天':'当天'}} {{summary.feedCount}} 次</text>
@@ -146,7 +148,7 @@
 
   </view>
   </view>
-  <view class="jarFoot"><view wx:if="{{!sharedMode||house.write}}" bindtap="openBatch">批量补录喂奶</view><view bindtap="toggleExtras">{{extras || (panel && panel !== 'todo') ? '收起' : '更多'}} {{extras || (panel && panel !== 'todo') ? '⌃' : '⌄'}}</view></view>
+  <view class="jarFoot"><view wx:if="{{feeding.mode!=='breast'&&(!sharedMode||house.write)}}" bindtap="openBatch">批量补录喂奶</view><view bindtap="toggleExtras">{{extras || (panel && panel !== 'todo') ? '收起' : '更多'}} {{extras || (panel && panel !== 'todo') ? '⌃' : '⌄'}}</view></view>
   <tj-feeding night="{{night}}" id="familyFeed" day="{{selectedDay}}" family="{{sharedMode}}" variant="full" feeding="{{feeding}}" error="{{feedingError}}" saved="{{feedingSaved}}" edit="{{feedingEdit}}" readonly="{{sharedMode && !(house && house.write)}}" bind:feeding="onFeeding"></tj-feeding>
   <block wx:if="{{extras || (panel && panel !== 'todo')}}">
     <view class="row jarLinks"><text class="link" bindtap="openFeedback">反馈</text><text class="link" bindtap="goSettings">设置</text></view>
@@ -299,7 +301,7 @@
       <block wx:if="{{late.tab === 'feed'}}">
         <view class="seg drinkKinds">
           <view wx:if="{{feeding.mode!=='formula'||late.feedKind==='母乳'}}" class="seg-btn {{late.feedKind === '母乳' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="母乳">亲喂</view>
-          <view class="seg-btn {{late.feedKind === '奶粉' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="奶粉">奶粉</view>
+          <view wx:if="{{feeding.mode!=='breast'||late.editId&&late.feedKind==='奶粉'}}" class="seg-btn {{late.feedKind === '奶粉' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="奶粉">奶粉</view>
           <view  class="seg-btn {{late.feedKind === '喝水' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="喝水">喝水</view>
           <view  class="seg-btn {{late.feedKind === '水奶' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="水奶">水奶</view>
           <view wx:if="{{feeding.mode!=='formula'||late.feedKind==='母乳瓶喂'}}" class="seg-btn {{late.feedKind === '母乳瓶喂' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="母乳瓶喂">母乳瓶喂</view>

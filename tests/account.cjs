@@ -57,7 +57,8 @@ async function test(){
   await handle({get:async k=>db.get(k)||null,set:async(k,v)=>db.set(k,v)},'A',{action:'create',name:'样本'})
   await assert.rejects(send('A','close',{...close,session:next.session,version:1}),/家庭/)
   let modal,release
-  global.wx={showModal:o=>{modal=o},cloud:{init(){},async callFunction({data}){
+  const device=new Map()
+  global.wx={getStorageSync:k=>device.get(k),setStorageSync:(k,v)=>device.set(k,v),removeStorageSync:k=>device.delete(k),showModal:o=>{modal=o},cloud:{init(){},async callFunction({data}){
     calls++
     const result=await send(user,data.op,data)
     if(data.op==='edit')await new Promise(r=>release=r)

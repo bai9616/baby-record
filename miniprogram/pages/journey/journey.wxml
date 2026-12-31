@@ -1,6 +1,7 @@
 <view wx:if="{{resumeMessage==='pending'}}" aria-label="正在加载" class="card" style="height:240rpx;pointer-events:none"></view>
 <view wx:elif="{{resumeMessage}}" class="card">
   <view>{{resumeMessage}}</view>
+  <navigator wx:if="{{resumeLogin}}" open-type="switchTab" url="/pages/me/me">重新登录</navigator>
   <button wx:if="{{resumeRetry}}" bindtap="retryResume">重试</button>
 </view>
 <view wx:elif="{{needsFamily}}" class="card"><view class="title">开启家庭时光</view><view>登录后创建或加入家庭。本机旧记录和照片由你决定是否共享。</view><button bindtap="joinFamily">宝宝与家庭</button></view>

@@ -7,7 +7,7 @@ async function call(op,session,fields={}) {
     initialized = true
   }
   const {result} = await wx.cloud.callFunction({
-    name:'tinyFamily',config:{env:mode.env},data:{action:'account',op,session,...fields,...(['login','register','read','household'].includes(op)?{remember:true}:{}),...(fields.command==='pull'?{careSchema:2}:{})}
+    name:'tinyFamily',config:{env:mode.env},data:{action:'account',op,session,...fields,...(['read','household'].includes(op)&&session&&stored()?.token===session?{remember:true}:{}),...(fields.command==='pull'?{careSchema:2}:{})}
   }).catch(()=>{throw Error('账号服务暂时不可用，请重试')})
   if (!result || result.error) throw Error(result?.error || '请重试')
   return result
@@ -18,13 +18,13 @@ const memoryKey='tinyjar-session-v2'
 function stored(){
   try{
     const saved=wx.getStorageSync?.(memoryKey)
-    if(saved&&/^[a-f0-9]{32}$/.test(saved.token))return saved
+    if(saved&&!pending().includes(saved.token)&&/^[a-f0-9]{32}$/.test(saved.token))return saved
   }catch(_){}
   return null
 }
 function remember(token,closing=false){
   if(!wx.setStorageSync)return
-  if(!token){wx.removeStorageSync(memoryKey);return}
+  if(!token){if(wx.removeStorageSync)wx.removeStorageSync(memoryKey);else wx.setStorageSync(memoryKey,'');return}
   wx.setStorageSync(memoryKey,{token,closing})
 }
 function set(token,number){
@@ -40,10 +40,23 @@ function select(b){
   const number=require('./localScope').current()
   try{if(number)wx.setStorageSync?.('tj-selected:'+number,b)}catch(_){}
 }
+function invalidate(token){
+  if(!token)return
+  if(current===token)set(null)
+  if(stored()?.token===token){
+    try{remember(null)}catch(_){try{wx.setStorageSync(memoryKey,'')}catch(_){}}
+  }
+}
 async function request(command,fields={}){
   const token=current
   if(!token)throw Error('请先到我的页面登录')
-  const result=await call('household',token,{...fields,command})
+  const result=await call('household',token,{...fields,command}).catch(err=>{
+    if(err.message==='请重新登录'&&current===token){
+      invalidate(token)
+      wx.reLaunch?.({url:'/pages/me/me'})
+    }
+    throw err
+  })
   if(current!==token)throw Error('账号已切换')
   return result
 }
@@ -58,4 +71,28 @@ function babySuggestion(family){
     return typeof name==='string'&&name.length<=12?name.trim():''
   }catch(_){return ''}
 }
-module.exports={babySuggestion,set,call,request,stored,remember,token:()=>current,selected:()=>selected,select}
+// Keep failed logout tokens isolated from credentials eligible for restore.
+const queueKey='tinyjar-revoke-outbox-v1'
+function pending(){
+  const ids=wx.getStorageSync?.(queueKey)
+  if(!ids)return []
+  if(!Array.isArray(ids)||ids.some(id=>!/^[a-f0-9]{32}$/.test(id)))throw Error('退出记录异常')
+  return ids
+}
+function queueLogout(token){
+  if(token)wx.setStorageSync(queueKey,[...new Set([...pending(),token])])
+}
+let flushing
+function flush(){
+  if(flushing)return flushing
+  flushing=(async()=>{
+    for(const token of pending()){
+      try{
+        const result=await call('logout',token)
+        if(result.loggedOut)wx.setStorageSync(queueKey,pending().filter(t=>t!==token))
+      }catch(_){ /* Retry after reconnect. A different WeChat user cannot revoke this token. */ }
+    }
+  })().catch(()=>{}).finally(()=>{flushing=null})
+  return flushing
+}
+module.exports={invalidate,queueLogout,flush,pending,babySuggestion,set,call,request,stored,remember,token:()=>current,selected:()=>selected,select}

@@ -111,7 +111,16 @@ assert.equal(F.view(S.load(),'local').timer,null)
 assert.equal(S.load().records.length,3)
 const originalStart=now
 ui.startSide(event({side:'R'}))
-now+=43200001
+for(const elapsed of [7200000,7200001,43200001]){
+ const sample={records:[]}
+ const start=now-elapsed
+ F.tick(sample,'local','start','L',start)
+ F.tick(sample,'local','finish','L',now)
+ const save=()=>F.commit(sample,'local',{id:'duration-'+elapsed,useTimer:true,ts:start,items:[],correction:{leftMs:60000,rightMs:0}})
+ if(elapsed===7200000)assert.throws(save)
+ else {save();assert.equal(sample.records[0].items[0].leftMs,60000)}
+}
+now+=7200001
 ui.finishTimer()
 mount()
 assert(ui.data.correctTime)

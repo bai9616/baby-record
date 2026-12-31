@@ -42,7 +42,7 @@ async function test(){
   {id:'sleep',ts:now,type:'sleep',minutes:15}]
  old.save(data)
  const snapshot=structuredClone(storage.get(old.KEY))
- const r=await a.call('register','',{confirm:true})
+ const r=await a.call('register','',{confirm:true,remember:true})
  a.set(r.session,r.profile.number)
  a.remember(r.session)
  await a.request('create',{name:'A',confirm:true,startSharing:true,baby:'Sample',guardian:true})

@@ -4,11 +4,12 @@ function resetViews(){
   if(typeof wx.reLaunch==='function')wx.reLaunch({url:'/pages/me/me'})
 }
 const {call}=auth
-const empty = {feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
+const empty = {rememberLogin:false,feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
 module.exports = {
-  data:{...empty,accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
+  data:{...empty,rememberLogin:false,accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
   onShow(){
     this.active=true
+    auth.flush().then(()=>{if(this.active)this.setData({logoutPending:auth.pending().length>0})}).catch(()=>{})
     if(require('../../utils/onboarding').guard())return
     this.setData({invited:!!auth.invite})
     this.session=auth.token()
@@ -31,8 +32,13 @@ module.exports = {
     const ticket=this.ticket={}
     this.setData({busy:true,error:''})
     try {
-      const r=await call(op,this.session||'',fields)
+      const login=op==='register'||op==='login'
+      const r=await call(op,this.session||'',login?{...fields,remember:!!this.data.rememberLogin}:fields)
       if(ticket!==this.ticket)return
+      if(r.loggedOut){
+        auth.set(null);this.session=null;this.setData(empty)
+        auth.remember(null);resetViews();return
+      }
       if(r.unregistered){
         this.setData({busy:false})
         if(this.quick)return this.run('register',{confirm:true})
@@ -55,7 +61,7 @@ module.exports = {
       const restoring=!!r.session||!auth.token()
       if(restoring){
         this.session=r.session||this.session
-        auth.remember(this.session)
+        auth.remember((!login||this.data.rememberLogin)?this.session:null)
         auth.set(this.session,r.profile.number)
       }
       if(!auth.invite&&require('../../utils/onboarding').guard()){this.setData({busy:false});return}
@@ -119,6 +125,8 @@ module.exports = {
     this.setData({details:false,error:''})
   },
   toggleDetails(){this.setData({details:!this.data.details})},
+  chooseRemember(e){this.setData({rememberLogin:!!e.detail.value})},
+  revokeAll(){this.confirm('退出所有设备','所有设备下次联网时需重新登录。本机记录和家庭资料保留。','revokeAll')},
   startLogin(){this.quick=true;return this.run('login',{confirm:true})},
   login(){
     this.confirm('微信登录','使用当前微信识别账号，首次使用需另行确认注册。昵称和头像保存到账号，家人默认不可见。取消可继续本机使用。','login')
@@ -197,13 +205,13 @@ module.exports = {
   },
   logout(){
     const session=this.session
-    try{auth.remember(null)}
+    try{auth.queueLogout(session);auth.remember(null)}
     catch(_){this.setData({error:'未能清除设备会话，退出未完成，请重试'});return}
     this.ticket=null
     this.session=null;auth.set(null)
     this.pendingClose=false
     this.setData(empty)
-    if(session)call('logout',session).catch(()=>{})
+    auth.flush()
     resetViews()
   }
 }

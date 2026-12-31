@@ -309,6 +309,7 @@ Page(shared.bind({
   chooseCustomFeed() { const ml = Math.round(+this.data.customFeed); if (!(ml > 0)) { wx.showToast({ title: "填一下奶量 ml", icon: "none" }); return; } this.setData({ pendingFeed: ml, pendingFeedDay: this.data.selectedDay || S.todayStr() }); },
   cancelFeed() { this.setData({ pendingFeed: 0, customFeed: "", pendingFeedDay: "" }); },
   confirmFeed() {
+    if(this.data.feeding?.mode==="breast")return;
     if (this.feedSaving || !this.data.pendingFeed) return;
     this.feedSaving = true;
     const day = this.data.pendingFeedDay || this.data.selectedDay || S.todayStr(), ml = this.data.pendingFeed; // 失败切日重试仍写原始日
@@ -358,7 +359,7 @@ Page(shared.bind({
     wx.setNavigationBarColor?.({frontColor:night?'#ffffff':'#000000',backgroundColor})
     wx.setTabBarStyle?.({backgroundColor,color:night?'#DFD2C6':'#795E56',selectedColor:night?'#FFAB89':'#A44230'})
   },
-  quickMilk(e){this.saveShortcut('Feed',e)},
+  quickMilk(e){if(this.data.feeding?.mode==='breast')return;this.saveShortcut('Feed',e)},
   quickChange(e){this.saveShortcut('Diaper',e)},
   saveShortcut(kind,e){
     if(this.data.needsFamily||this.data.familyLoading||this.data.sharedMode&&!this.data.house?.write)return
@@ -446,7 +447,7 @@ Page(shared.bind({
   openLate(e) {
     const draft=this.lateDraft
     this.lateDraft=null
-    if(draft&&draft.scope===this.ledger?.scope&&draft.token===require('../../utils/session').token()&&draft.owner===require('../../utils/localScope').current()&&(!this.data.sharedMode||this.data.house?.write)&&draft.form.date===this.data.selectedDay&&(!e?.currentTarget?.dataset?.tab||e.currentTarget.dataset.tab===draft.form.tab)&&!(this.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(draft.form.feedKind))){
+    if(draft&&draft.scope===this.ledger?.scope&&draft.token===require('../../utils/session').token()&&draft.owner===require('../../utils/localScope').current()&&(!this.data.sharedMode||this.data.house?.write)&&draft.form.date===this.data.selectedDay&&(!e?.currentTarget?.dataset?.tab||e.currentTarget.dataset.tab===draft.form.tab)&&!(this.data.feeding?.mode==='breast'&&draft.form.feedKind==='奶粉')&&!(this.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(draft.form.feedKind))){
       this.setData({late:draft.form})
       return
     }
@@ -456,7 +457,7 @@ Page(shared.bind({
     const lastMl = X.lastValidMl(db.records, db);
     const options = X.milkOptions(db, I.feedPresets(db));
     this.setData({ late: { tab, date: day, time: day === S.todayStr() ? S.fmtTime(now.getTime()) : "12:00",
-      feedKind: "奶粉", ml: lastMl || 120, mlOptions: options, mlIndex: Math.max(0, options.indexOf(lastMl || 120)),
+      feedKind: this.data.feeding?.mode==="breast"?"母乳":"奶粉", ml: lastMl || 120, mlOptions: options, mlIndex: Math.max(0, options.indexOf(lastMl || 120)),
       customMl: "", mlMissing: false, minutes: "", food: "", diaperKind: X.normalizeDiaperKind(db.records.filter(r=>r.type==="diaper").sort((a,b)=>b.ts-a.ts)[0]?.kind||"尿"),
       startDate: day, startTime: "12:00", endDate: day, endTime: "13:00", note: "", error: "", savedMsg: "" } });
   },
@@ -476,6 +477,7 @@ Page(shared.bind({
   lateInput(e) { this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.detail.value, error: "" } }); },
   lateSeg(e) { const {k,v}=e.currentTarget.dataset;
     if(!this.data.late)return
+    if(k==='feedKind'&&this.data.feeding?.mode==='breast'&&v==='奶粉'&&!this.data.late.editId)return
     if(k==='feedKind'&&this.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(v)&&this.data.late.feedKind!==v)return
      if(k==="feedKind"&&v!==this.data.late.feedKind){this.setData({late:{...this.data.late,feedKind:v,customMl:"",mlMissing:false,error:""}});return} this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.currentTarget.dataset.v, error: "" } }); },
   lateMlPick(e) { const i = +e.detail.value, late = this.data.late;
@@ -527,6 +529,7 @@ Page(shared.bind({
   },
   // R-045 手动批量补录（非截图识别）：预览勾选、跨日追加、逐行错误、去重、防重复导入。
   openBatch() {
+    if(this.data.feeding?.mode==='breast')return
     this.setData({ batch: { date: this.data.selectedDay || S.todayStr(), times: "", mls: "",
       applyMls: "", rows: [], error: "", msg: "" } });
   },

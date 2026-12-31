@@ -67,8 +67,9 @@ return out;
 // 改期(snoozeUntil)后的自定义提醒日期为改期日，今天不再出现。
 function reminderItems(db, today) {
 const done = db.reminderDone || {};
-const custom = (db.reminders || []).filter(r=>!r.onceDate||r.onceDate>=today).map(r => ({ key: "custom-" + r.id, id: r.id, title: r.title, time: r.time || "", custom: true,
-  date: r.onceDate || (r.snoozeUntil && r.snoozeUntil > today ? r.snoozeUntil : today) }));
+const completed = new Set(Object.keys(done).filter(k=>done[k] && k.slice(0,10)<today).map(k=>k.slice(11)))
+const custom = (db.reminders || []).filter(r=>!r.onceDate||!completed.has('custom-'+r.id)).map(r => ({ key: "custom-" + r.id, id: r.id, title: r.title, time: r.time || "", custom: true,
+  date: r.snoozeUntil > (r.onceDate || today) ? r.snoozeUntil : (r.onceDate || today) }));
 const vaccines = require('./vaccinePlan').events(db).filter(e=>!e.done &&
   e.date>=addDays(today,-7) && e.date<=addDays(today,7) &&
   (db.vaccinePlan || e.kind==='custom' || ageDays(db.baby.birth,today)<366))

@@ -7,6 +7,10 @@ let now=Date.now()
 const send=(id,op,session,extra={})=>handle(tx,id,{action:'account',op,session,...extra},now)
 async function test(){
  const {session,profile}=await send('A','register','',{confirm:true,remember:true})
+ const temporary=await send('A','login','',{remember:false})
+ await send('A','read',temporary.session,{remember:true})
+ assert.equal(db.get('session:'+temporary.session).remember,false)
+ const bounded=await send('A','login','',{remember:true})
  const old=await send('A','login','')
  const expired=await send('A','login','')
  const read={startup:'journey',remember:true}
@@ -23,6 +27,19 @@ async function test(){
  await assert.rejects(send('A','read',session,read))
  db.delete('session:'+old.session)
  await assert.rejects(send('A','read',old.session,read))
+ now+=27*day
+ await send('A','read',bounded.session,read)
+ now+=day
+ await assert.rejects(send('A','read',bounded.session,read))
+ const active=await send('A','login','',{remember:true})
+ const another=await send('A','login','',{remember:true})
+ await assert.rejects(send('B','revokeAll',active.session,{confirm:true}))
+ await assert.rejects(send('A','revokeAll',active.session))
+ await send('A','revokeAll',active.session,{confirm:true})
+ for(const t of [active,another])await assert.rejects(send('A','read',t.session,read))
+ const fresh=await send('A','login','')
+ assert.equal((await send('A','read',fresh.session)).profile.number,profile.number)
+ console.log('PASS 90-day hard limit and revoke-all across sessions')
  console.log('PASS remembered account: 60 days, legacy, wrong WeChat, logout and revocation')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

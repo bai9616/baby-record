@@ -23,7 +23,7 @@ const start=+new Date(date+'T00:00:00')
 const bars=trend([{type:'diaper',kind:'混合',ts:start}], 'diaper',start,start+86400000)
 assert.deepEqual([bars[0].a,bars[0].b],[1,1])
 const db={baby:{},records:[],reminders:[{id:'t',title:'test',onceDate:date}],suggestionOff:{},reminderDone:{},vaccines:{},checkupsDone:{}}
-for(const day of [other,date,'2024-03-01'])assert.equal(M.todayTodos(db,day).some(x=>x.id==='t'),day===date)
+for(const day of [other,date,'2024-03-01'])assert.equal(M.todayTodos(db,day).some(x=>x.id==='t'),day>=date)
 for(const back of [0,5,10,20]){
  const copy=structuredClone(db),before=Date.now()
  apply(copy,'local',{action:'start',side:'L',back})
@@ -58,3 +58,14 @@ p.data.isToday=false
 p.quickMilk(milk)
 assert.deepEqual(calls,['Feed','save','Diaper','save','Feed'])
 console.log('PASS login gate, readonly, double tap, distinct actions and historical day')
+
+{
+ const copy=structuredClone(db)
+ copy.reminderDone['2024-03-01|custom-t']=true
+ assert.ok(M.todayTodos(copy,'2024-03-01').find(x=>x.id==='t')?.done)
+ assert.ok(!M.todayTodos(copy,'2024-03-02').some(x=>x.id==='t'))
+ copy.reminderDone={}
+ copy.reminders[0].snoozeUntil='2024-03-04'
+ assert.ok(!M.todayTodos(copy,'2024-03-02').some(x=>x.id==='t'))
+ assert.ok(M.todayTodos(copy,'2024-03-04').some(x=>x.id==='t'))
+}

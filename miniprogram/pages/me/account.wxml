@@ -39,7 +39,8 @@
         <view class="hint">{{bound?'本机已按账号隔离，未登录时使用独立临时空间。':'当前档案为本机共用。关联后，退出登录会锁定原档案。'}}</view>
 
         <button bindtap="security">账号与安全</button>
-        <button bindtap="logout">退出登录</button>
+        <button disabled="{{busy}}" bindtap="revokeAll">退出所有设备</button>
+        <button disabled="{{busy}}" bindtap="logout">退出登录</button>
         </block>
       </block>
     </block>
@@ -48,6 +49,9 @@
         <view class="seal">🌱</view>
         <view class="headline">{{invited?'收到一份家庭邀请':'欢迎来到小陶罐'}}</view>
         <view class="note">{{invited?'登录后查看家人给你的权限':'和家人一起，记下宝宝的每一天'}}</view>
+        <view wx:if="{{logoutPending}}" class="hint">本机已退出，联网后将重试撤销原会话。</view>
+        <view class="row">记住登录，最长 90 天<switch checked="{{rememberLogin}}" disabled="{{busy}}" bindchange="chooseRemember"/></view>
+        <view class="hint">默认仅本次使用。开启后可在当前账号中退出所有设备。</view>
         <button class="primary" disabled="{{busy}}" bindtap="startLogin">{{busy?'正在核对账号…':invited?'微信登录并查看邀请':'微信登录'}}</button>
         <view class="note">首次登录将创建小陶罐账号。不会自动上传本机记录或照片。</view>
       </view>

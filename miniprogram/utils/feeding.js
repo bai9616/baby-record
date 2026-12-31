@@ -102,7 +102,7 @@ function commit(db,id,event) {
   if(event.useTimer) check(t && t.phase==='finished')
   if(t && event.ts!==undefined)check(event.ts===t.start)
   const direct=event.correction || t
-  if(event.correction)check(t && (t.leftMs+t.rightMs===0 || t.leftMs+t.rightMs>43200000))
+  if(event.correction)check(t && (t.leftMs+t.rightMs===0 || t.leftMs+t.rightMs>7200000))
   const items=t?[{method:'direct',leftMs:direct.leftMs,rightMs:direct.rightMs},...(event.items||[])]:event.items
   const r=record(event.id,t?t.start:event.ts,items)
   check(r.ts<=Date.now())
