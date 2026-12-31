@@ -158,3 +158,10 @@
 .night .hint,.night .item-note,.night .today-lbl,.night .unit,.night .recap{color:#cbb6a6!important}
 .night .link{color:#ffad8c!important}
 .night .seg-btn,.night .field,.night .periods,.night .nightPill,.night .repeatMilk,.night .moon,.night .lateBtn,.night .fold,.night .detail{background:#392b24!important;color:#f3cbae!important}
+
+.drinkKinds{flex-wrap:wrap;gap:12rpx}.drinkKinds .seg-btn{flex:1 0 27%;white-space:nowrap}.night .seg-btn.on{background:#994937!important;color:#fff8ef!important}.night .sheet input,.night .sheet textarea,.night .sheet picker,.night .field-label{color:#f4e1d2!important}
+
+.paper:not(.night){background:#FDFBF7}
+.paper .overview .metrics{display:flex;align-items:flex-start;justify-content:space-between}
+.paper .overview .metrics>view{flex:1;min-width:0;text-align:center}
+.paper .overview .metrics .today-num,.paper .overview .metrics .duration{font-size:34rpx;line-height:1.5}

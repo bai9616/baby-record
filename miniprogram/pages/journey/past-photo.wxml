@@ -1,2 +1,2 @@
-<image wx:if="{{image}}" src="{{image}}" mode="{{small?'aspectFill':'widthFix'}}" style="{{small?'width:128rpx;height:128rpx;':'width:100%;'}}border-radius:16rpx" bindtap="preview"/>
+<image lazy-load wx:if="{{image}}" src="{{image}}" mode="{{small?'aspectFill':'widthFix'}}" style="{{small?'width:128rpx;height:128rpx;':'width:100%;'}}border-radius:16rpx" bindtap="preview"/>
 <view wx:else bindtap="load">{{failed?'照片暂不可用，点击重试':'正在读取照片…'}}</view>

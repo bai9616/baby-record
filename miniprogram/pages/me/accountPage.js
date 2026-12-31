@@ -4,7 +4,7 @@ function resetViews(){
   if(typeof wx.reLaunch==='function')wx.reLaunch({url:'/pages/me/me'})
 }
 const {call}=auth
-const empty = {details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
+const empty = {familyTitle:"",familyCount:0,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
 module.exports = {
   data:{...empty,accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
   onShow(){
@@ -56,9 +56,17 @@ module.exports = {
         auth.remember(this.session)
         auth.set(this.session,r.profile.number)
       }
+      if(!auth.invite&&require('../../utils/onboarding').guard()){this.setData({busy:false});return}
       if(auth.invite||(this.quick&&r.session&&typeof wx.navigateTo==='function')){
         this.setData({busy:false,profile:r.profile})
         return wx.navigateTo({url:'/pages/family/family'})
+      }
+      if(require('../../utils/accountMode').familyOnly){
+        const token=auth.token()
+        auth.request('status').then(h=>{
+          if(ticket!==this.ticket||token!==auth.token()||!h.member||h.stopped||h.role==='pending')return
+          this.setData({familyTitle:h.baby?h.baby+'的家庭':'我的家庭',familyCount:(h.members||[]).filter(m=>m.role!=='pending').length})
+        }).catch(()=>{})
       }
       const bound=local.owner()
       if(restoring&&bound&&typeof wx.reLaunch==='function')return resetViews()

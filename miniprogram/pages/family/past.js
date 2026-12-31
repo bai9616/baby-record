@@ -16,7 +16,7 @@ function plan(db,includePrivate=false){
       if(r.type==='feed'){
         if(r.items)row.items=require('../../utils/feeding').clean(r.items)
         row.kind=r.kind||'奶粉'
-        if(row.kind==='奶粉')row.ml=r.mlMissing||!Number(r.ml)?null:Number(r.ml)
+        if(['奶粉','水奶','母乳瓶喂','喝水'].includes(row.kind))row.ml=r.mlMissing||!Number(r.ml)?null:Number(r.ml)
         if(row.kind==='母乳')row.minutes=Number(r.minutes)||0
         if(row.kind==='辅食')row.food=r.food||''
       }else if(r.type==='diaper')row.kind=r.kind

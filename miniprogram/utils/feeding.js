@@ -18,8 +18,8 @@ function state(db,id,stage,write=false) {
 }
 function view(db,id,stage='born') {
   const s=state(db,id,stage)
-  const old=(db.records||[]).filter(r=>r.type==='feed' && (r.babyId||'local')===id && r.kind!=='辅食')
-  const formula=old.some(r=>!r.kind || r.kind==='奶粉' || r.items?.some(i=>i.method==='formula'))
+  const old=(db.records||[]).filter(r=>r.type==='feed' && (r.babyId||'local')===id && !['辅食','喝水'].includes(r.kind))
+  const formula=old.some(r=>!r.kind || r.kind==='奶粉' || r.kind==='水奶' || r.items?.some(i=>i.method==='formula'))
   const breast=old.some(r=>['母乳','母乳瓶喂'].includes(r.kind) || r.items?.some(i=>i.method!=='formula'))
   const remembered=old.filter(r=>!r.kind||r.kind==='奶粉').filter(r=>!r.mlMissing&&+r.ml>0).sort((a,b)=>b.ts-a.ts)[0]
   const mode=s.mode || (breast ? formula?'mixed':'breast' : formula || id==='local' && db.lastFeedMl>0?'formula':null)
@@ -72,7 +72,7 @@ function clean(items) {
 function summary(records) {
   let count=0,ml=0,leftMs=0,rightMs=0,legacy=0
   for(const r of records) {
-    if(r.type!=='feed'||r.kind==='辅食'||r.deleted||r.review)continue
+    if(r.type!=='feed'||['辅食','喝水'].includes(r.kind)||r.deleted||r.review)continue
     count++
     if(r.items!==undefined) for(const i of clean(r.items)) {
       leftMs+=i.leftMs||0

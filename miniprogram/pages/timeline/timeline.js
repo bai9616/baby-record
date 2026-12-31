@@ -16,7 +16,7 @@ function careWeek(records, days) {
     const row = byDay.get(I.dayStr(r.ts));
     if (!row) continue;
     if (r.type === "feed") {
-      if (r.kind === "辅食") continue;
+      if (["辅食","喝水"].includes(r.kind)) continue;
       row.feeds++;
       const feed = require('../../utils/feeding').summary([r]);
       row.minutes += feed.minutes;
@@ -102,6 +102,7 @@ Page(shared.bind({
   },
   showRecords(){
     if(require('../../utils/accountMode').familyOnly){
+      if(require('../../utils/onboarding').guard())return
       const auth=require('../../utils/session')
       if(!auth.token()||!auth.selected()){
         shared.hide(this)
@@ -129,6 +130,7 @@ Page(shared.bind({
     const sleepTrend = I.sleepTrend(db.records, selectedDay, 7);
     const week = careWeek(db.records, sleepTrend);
     const selected = week.rows[6];
+    this.setData({lastDiaper:db.records.filter(r=>r.type==='diaper').sort((a,b)=>b.ts-a.ts)[0]?.kind||''})
     summary.knownMl = selected.ml || null;
     summary.feedMl = selected.ml;
     summary.feedCount = selected.feeds;
@@ -394,7 +396,7 @@ Page(shared.bind({
     const rows = out.rows.map(r => ({ ...r, ...(this.data.sharedMode?shared.detailInfo(this,r.id):{}),
       dayText: S.fmtDay(r.ts), timeText: S.fmtTime(r.ts),
       title: r.items ? S.recordTitle({...r,type:"feed"}) : d.type === "feed" ? (r.kind === "母乳" ? "母乳 " + r.minutes + " 分钟"
-          : r.kind === "辅食" ? "辅食 " + r.food : r.mlMissing ? "奶粉 · 奶量未记录" : "奶粉 " + r.ml + " ml")
+          : require("../../utils/drinks").typeOf(r.kind) ? S.recordTitle({...r,type:"feed"}) : r.kind === "辅食" ? "辅食 " + r.food : r.mlMissing ? "奶粉 · 奶量未记录" : "奶粉 " + r.ml + " ml")
         : d.type === "diaper" ? "尿布 · " + r.kind
         : S.fmtTime(r.startTs) + "–" + S.fmtTime(r.endTs) + " · 睡了 " + S.fmtDuration(r.durationMin) +
           (r.clippedMin !== r.durationMin ? "（本段 " + S.fmtDuration(r.clippedMin) + "）" : ""),
@@ -412,6 +414,11 @@ Page(shared.bind({
     wx.navigateTo({ url: "/pages/record/record?type=" + this.data.detail.type + "&id=" + encodeURIComponent(id) }); },
   delDetail(e) { if(this.data.sharedMode)return shared.changeDetail(this,e.currentTarget.dataset.id,"undo"); this.del(e); setTimeout(() => this.refreshDetail(), 0); },
   // R-045 补录弹窗：喂奶/尿布/睡眠切换，保存与保存并继续，失败保留输入。
+  openDrink(e){
+    if(this.data.sharedMode&&!this.data.house?.write)return
+    this.openLate({currentTarget:{dataset:{tab:'feed'}}})
+    this.lateSeg(e)
+  },
   openLate(e) {
     const tab = (e && e.currentTarget && e.currentTarget.dataset.tab) || "feed";
     const db = this.careData(), day = this.data.selectedDay || S.todayStr();
@@ -420,13 +427,13 @@ Page(shared.bind({
     const options = X.milkOptions(db, I.feedPresets(db));
     this.setData({ late: { tab, date: day, time: day === S.todayStr() ? S.fmtTime(now.getTime()) : "12:00",
       feedKind: "奶粉", ml: lastMl || 120, mlOptions: options, mlIndex: Math.max(0, options.indexOf(lastMl || 120)),
-      customMl: "", mlMissing: false, minutes: "", food: "", diaperKind: "尿",
+      customMl: "", mlMissing: false, minutes: "", food: "", diaperKind: X.normalizeDiaperKind(db.records.filter(r=>r.type==="diaper").sort((a,b)=>b.ts-a.ts)[0]?.kind||"尿"),
       startDate: day, startTime: "12:00", endDate: day, endTime: "13:00", note: "", error: "", savedMsg: "" } });
   },
   closeLate() { this.setData({ late: null }); },
   lateTab(e) { this.setData({ late: { ...this.data.late, tab: e.currentTarget.dataset.tab, error: "" } }); },
   lateInput(e) { this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.detail.value, error: "" } }); },
-  lateSeg(e) { this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.currentTarget.dataset.v, error: "" } }); },
+  lateSeg(e) { const {k,v}=e.currentTarget.dataset; if(k==="feedKind"&&v!==this.data.late.feedKind){this.setData({late:{...this.data.late,feedKind:v,customMl:"",mlMissing:false,error:""}});return} this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.currentTarget.dataset.v, error: "" } }); },
   lateMlPick(e) { const i = +e.detail.value, late = this.data.late;
     this.setData({ late: { ...late, mlIndex: i, ml: late.mlOptions[i], customMl: "", mlMissing: false, error: "" } }); },
   lateCustomMl(e) { this.setData({ late: { ...this.data.late, customMl: e.detail.value, mlMissing: false, error: "" } }); },
@@ -440,7 +447,7 @@ Page(shared.bind({
       startTs: X.parseDateTime(late.startDate, late.startTime), endTs: X.parseDateTime(late.endDate, late.endTime), note: late.note };
     else if (late.tab === "diaper") input = { type: "diaper", ts: X.parseDateTime(late.date, late.time), kind: late.diaperKind, note: late.note };
     else input = { type: "feed", ts: X.parseDateTime(late.date, late.time), kind: late.feedKind,
-      ml: late.customMl ? Number(late.customMl) : late.ml, mlMissing: late.mlMissing,
+      ml: late.customMl ? Number(late.customMl) : require("../../utils/drinks").typeOf(late.feedKind)?0:late.ml, mlMissing: late.mlMissing,
       minutes: Number(late.minutes), food: late.food, note: late.note };
     let firstDb;
     try { firstDb=this.careData(true); }

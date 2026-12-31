@@ -110,3 +110,15 @@ input{box-sizing:border-box;width:100%}
 input { height: 92rpx; min-height: 44px; padding: 0 16rpx; line-height: normal; }
 
 .monthGrid{display:flex;flex-wrap:wrap;padding:20rpx 0}.monthGrid .cell{width:14.285%;text-align:center;padding:12rpx 0;font-size:26rpx}.monthGrid .chosen{background:#f4e1d5;border-radius:16rpx}.dots{height:20rpx;font-size:15rpx;color:#a44230}.monthGrid .legend{width:100%;padding:24rpx;color:#a44230;font-size:25rpx}
+
+.watchCard{padding:24rpx 0;line-height:1.65;font-size:28rpx}.watchCard .danger{color:#982916;font-weight:600}.legend{flex-wrap:wrap}
+
+.jarTools .pill{border:1rpx solid #eadbd1;border-radius:40rpx;padding:12rpx 20rpx;font-size:26rpx}.rail .circle{transition:transform .22s ease}.station.active .circle{transform:scale(1.12)}
+
+page{background:#FDFBF7}
+.railwrap{width:100%;margin:18rpx 0 10rpx}
+.rail{display:flex;justify-content:space-between;gap:0;padding:12rpx 6rpx}
+.station{flex:1;min-width:0;font-size:23rpx}
+.circle{width:60rpx;height:60rpx;border-width:3rpx;font-size:30rpx}
+.rail:before{top:44rpx}
+.jarTools .jarPhoto,.jarTools .jarWrite{background:transparent;color:#4A302B;text-align:left}

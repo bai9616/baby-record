@@ -93,7 +93,11 @@ module.exports={
     const waiting=this.waiting||this.data.family?.role==='pending'
     this.setData({busy:true,error:''})
     try{
-      const r=await auth.request(command,args)
+      let r=await auth.request(command,args)
+      while(command==='dissolve'&&r.clearingAlbum&&ticket===this.ticket){
+        this.setData({error:'正在解散家庭，剩余 '+r.remaining+' 页。如中断请继续解散。'})
+        r=await auth.request(command,args)
+      }
       if(ticket!==this.ticket)return
       const family=command==='status'?r:await auth.request('status')
       if(ticket!==this.ticket)return

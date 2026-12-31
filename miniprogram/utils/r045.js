@@ -36,7 +36,7 @@ function sleepSpan(r) {
 function isDuplicate(records, cand, editId) {
   return (records || []).some(r => r.id !== editId && r.type === cand.type && r.ts === cand.ts &&
     (cand.type !== "feed" || ((r.kind || "") === (cand.kind || "") &&
-      (cand.kind !== "奶粉" || (!!r.mlMissing === !!cand.mlMissing && (cand.mlMissing || +r.ml === +cand.ml))) &&
+      (!["奶粉","水奶","喝水","母乳瓶喂"].includes(cand.kind) || (!!r.mlMissing === !!cand.mlMissing && (cand.mlMissing || +r.ml === +cand.ml))) &&
       (cand.kind !== "母乳" || +r.minutes === +cand.minutes))) &&
     (cand.type !== "diaper" || normalizeDiaperKind(r.kind) === normalizeDiaperKind(cand.kind)) &&
     (cand.type !== "sleep" || (r.startTs === cand.startTs && r.endTs === cand.endTs)));
@@ -90,12 +90,15 @@ function validateCareEntry(input, records, now, editId, opts) {
     return { ok: true, record: cand };
   }
   const kind = input.kind || "奶粉";
-  if (!["母乳", "奶粉", "辅食"].includes(kind)) return fail("喂养方式不对");
+  if (!["母乳", "奶粉", "辅食","水奶","喝水","母乳瓶喂"].includes(kind)) return fail("喂养方式不对");
   const cand = { type: "feed", ts, kind, minutes: 0, ml: 0, food: "", note: input.note || "" };
   if (kind === "母乳") {
     const m = Math.round(Number(input.minutes));
     if (!(m > 0 && m <= 600)) return fail("母乳时长填 1–600 分钟");
     cand.minutes = m;
+  } else if (require("./drinks").typeOf(kind)) {
+    if(input.mlMissing || !Number.isInteger(input.ml) || !validMl(input.ml)) return fail("请填写有效毫升数");
+    cand.ml=Number(input.ml);
   } else if (kind === "奶粉") {
     if (input.mlMissing) { cand.mlMissing = true; cand.ml = 0; }
     else {
@@ -135,12 +138,12 @@ function categoryDetail(records, type, from, to) {
     if (r.type !== type) continue;
     const inRange = r.ts >= from && r.ts < to;
     if (type === "feed") {
-      const intervalMin = prevFeedTs === null || r.kind === "辅食" ? null : Math.round((r.ts - prevFeedTs) / 6e4);
-      if (r.kind !== "辅食") prevFeedTs = r.ts;
+      const intervalMin = prevFeedTs === null || ["辅食","喝水"].includes(r.kind) ? null : Math.round((r.ts - prevFeedTs) / 6e4);
+      if (!["辅食","喝水"].includes(r.kind)) prevFeedTs = r.ts;
       if (!inRange) continue;
       rows.push({ ...(r.items?{items:r.items}:{}), id: r.id, ts: r.ts, kind: r.kind, ml: r.mlMissing ? null : (+r.ml || 0),
         mlMissing: !!r.mlMissing, minutes: +r.minutes || 0, food: r.food || "", intervalMin, note: r.note || "" });
-      if (r.kind === "辅食") continue; // 辅食不计奶量与喂奶次数
+      if (["辅食","喝水"].includes(r.kind)) continue; // 辅食不计奶量与喂奶次数
       stats.count++;
       if (r.items) {
         const f=require('./feeding').summary([r])

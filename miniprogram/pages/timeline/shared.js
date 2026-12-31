@@ -4,7 +4,7 @@ const L=require('../../utils/sharedLedger')
 const quickBlank={pendingFeed:0,pendingDiaper:'',pendingFeedDay:'',pendingDiaperDay:'',customFeed:'',showCustom:false,
   editingPresets:false,milkReview:null,undo:null,summary:null,selectedDay:'',lastFeedMl:0,sleeping:false,sleepingDur:'',lastWake:'',daySleep:'',sleepToday:'',lastFeed:'',isToday:true,feedPresets:[],quickStyle:{},sharedForm:false}
 const blank={stageTools:null,feedingEdit:null,feeding:null,feedingSaved:"",feedingError:"",familyLoading:false,pendingCount:0,canStartSharing:false,sharedBabyName:'',sharedMode:false,house:null,sharedError:'',sharedFrom:'',sharedView:null,sharedDraft:'',sharedEdit:null,
-  sharedType:'milk',sharedPresets:[],sharedLast:0,sharedOrder:[],sharedDiaper:'',sharedFold:false,
+  lastDiaper:'',sharedType:'milk',sharedPresets:[],sharedLast:0,sharedOrder:[],sharedDiaper:'',sharedFold:false,
   sharedQueue:[],sharedBusy:false,sharedDay:'',sharedTime:'',sharedPaused:0}
 const valid=(p,s)=>s&&p.ledger===s&&s.token===auth.token()
 function clock(p){
@@ -47,7 +47,7 @@ function offline(p,date){
   const sharedView=L.view(rows,date||today,house)
   const groups=groupRows(rows,house)
   const d=sharedView.today
-  const last=rows.filter(x=>['milk','breast','feeding'].includes(x.type)&&x.ts<=Date.now()).sort((a,b)=>b.ts-a.ts)[0]
+  const last=rows.filter(x=>['milk','breast','feeding','expressed','readyMilk'].includes(x.type)&&x.ts<=Date.now()).sort((a,b)=>b.ts-a.ts)[0]
   p.setData({house,groups,sharedDay:date||today,sharedToday:today,selectedDay:date||today,isToday:!date||date===today,
     sharedView,lastFeed:last?L.dateTime(last.ts)+' · '+L.describe(last):'暂无',summary:{recordCount:sharedView.details.length,feedMl:d.milk,feedCount:d.feeds,diaperTotal:d.diapers,missingMl:d.unknown},
     sleepToday:d.sleep+'分钟',daySleep:d.sleep+'分钟'})
@@ -61,7 +61,17 @@ function lock(p,message){
 function render(p){
   const s=p.ledger
   if(!valid(p,s)||!s.me)return
-  const q=L.open(s.scope).read()
+  const ledger=L.open(s.scope)
+  const q=ledger.read()
+  if(require('../../utils/accountMode').familyOnly&&s.me.write&&!q.feedingV1){
+    const local=require('../../utils/store').load()
+    const F=require('../../utils/feeding')
+    const preferred=local.feedingV1?.[JSON.stringify(['local','born'])]?.mode
+    if(preferred){
+      F.configure(q,s.scope,'born',preferred)
+      ledger.updateFeeding(box=>{box.feedingV1=q.feedingV1})
+    }
+  }
   const today=L.day(clock(p))
   if(today!==p.data.sharedToday){
     const follow=p.data.sharedDay===p.data.sharedToday&&!p.data.sharedEdit&&!p.data.sharedTime&&!p.data.sharedDraft&&!p.data.sharedDiaper
@@ -90,12 +100,13 @@ function render(p){
   const pending=q.items.slice().reverse().find(i=>i.kind==='add'&&(i.row?.type==='milk'&&i.row.value||i.row?.type==='feeding'&&i.row.items.some(x=>x.method==='formula')))?.row
   const recent=(pending?.type==='feeding'?pending.items.filter(i=>i.method==='formula').pop().ml:pending?.value)||mine[0]?.value||0
   if(recent)feeding.amounts.formula=recent
-  p.setData({feeding})
+  const lastDiaper=rows.filter(x=>x.type==='diaper'&&!x.deleted&&!x.review).sort((a,b)=>b.ts-a.ts)[0]
+  p.setData({feeding,lastDiaper:lastDiaper?diaper(lastDiaper.value):''})
   const presets=p.customPresets||[...new Set([recent,...(p.personalPresets||[]),60,90,120,150,180].filter(Boolean))].slice(0,5)
   const sharedView=L.view(rows,p.data.sharedDay,s.me)
   const groups=groupRows(rows,s.me)
   const minutes=n=>Math.floor(n/60)+'小时'+n%60+'分'
-  const last=rows.filter(x=>!x.deleted&&!x.review&&['milk','breast','feeding'].includes(x.type)&&x.ts<=clock(p)).sort((a,b)=>b.ts-a.ts)[0]
+  const last=rows.filter(x=>!x.deleted&&!x.review&&['milk','breast','feeding','expressed','readyMilk'].includes(x.type)&&x.ts<=clock(p)).sort((a,b)=>b.ts-a.ts)[0]
   const timer=sharedView.timer
   const dur=minutes(sharedView.today.sleep)
   p.setData({familyLoading:false,selectedDay:p.data.sharedDay,isToday:p.data.sharedDay===today,
@@ -377,6 +388,8 @@ function asRecord(r){
   if(r.type==='sleep'&&r.legacyMinutes!==undefined)return {...base,type:'sleep',minutes:r.legacyMinutes}
   if(r.type==='sleep')return {...base,type:'sleep',startTs:r.ts,endTs:r.end,minutes:Math.round((r.end-r.ts)/60000)}
   if(r.type==='diaper')return {...base,type:'diaper',kind:diaper(r.value)}
+  const drink=require('../../utils/drinks').labels[r.type]
+  if(drink)return {...base,type:'feed',kind:drink,ml:r.value,minutes:0}
   const kind={milk:'奶粉',food:'辅食',breast:'母乳'}[r.type]
   return {...base,type:'feed',kind,ml:r.type==='milk'?r.value||0:0,mlMissing:r.type==='milk'&&r.value===null,
     minutes:r.type==='breast'?r.value:0,food:r.type==='food'?r.value:''}
@@ -411,6 +424,8 @@ function asRow(rec){
   const base={ts:rec.ts,familyNote:rec.note||''}
   if(rec.type==='sleep')return {...base,type:'sleep',end:rec.endTs}
   if(rec.type==='diaper')return {...base,type:'diaper',value:({'尿':'尿湿','便':'便便'})[rec.kind]||rec.kind}
+  const drink=require('../../utils/drinks').typeOf(rec.kind)
+  if(drink)return {...base,type:drink,value:rec.ml}
   if(rec.kind==='辅食')return {...base,type:'food',value:rec.food}
   if(rec.kind==='母乳')return {...base,type:'breast',value:rec.minutes}
   return {...base,type:'milk',value:rec.mlMissing?null:rec.ml}

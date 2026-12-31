@@ -24,9 +24,9 @@
     </picker>
     <view class="primary-btn" bindtap="saveSettings">保存</view>
   </view>
-  <view wx:if="{{familyFeeding}}" class="card" bindtap="openFamilyFeeding">家庭喂养方式 · 查看或补填 ›</view>
+  <view wx:if="{{familyFeeding}}" class="card" bindtap="openFamilyFeeding">家庭喂养方式 · {{familyMode==='formula'?'奶粉':familyMode==='mixed'?'混合喂养':familyMode==='breast'?'母乳':'查看或补填'}} ›</view>
   <tj-feeding wx:else feeding="{{feeding}}" error="{{feedingError}}" saved="{{feedingSaved}}" variant="settings" bind:feeding="onFeeding"></tj-feeding>
-  <tj-stage-tools variant="settings" tools="{{stageTools}}" error="{{stageError}}" saved="{{stageSaved}}" bind:stage="onStage"></tj-stage-tools>
+  <tj-stage-tools formula="{{familyFeeding?familyMode==='formula':feeding.mode==='formula'}}" variant="settings" tools="{{stageTools}}" error="{{stageError}}" saved="{{stageSaved}}" bind:stage="onStage"></tj-stage-tools>
   <view class="card">
     <view class="card-title">数据</view>
     <navigator class="row-btn" url="/pages/vault/vault">保存完整备份文件与恢复</navigator>

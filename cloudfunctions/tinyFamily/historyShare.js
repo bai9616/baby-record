@@ -14,10 +14,10 @@ function clean(row,now){
     item.ml=items.reduce((sum,i)=>sum+(i.ml||0),0)||null
     item.minutes=items.reduce((sum,i)=>sum+(i.leftMs||0)+(i.rightMs||0),0)/60000
   }else if(type==='feed'){
-    check(['奶粉','母乳','辅食'].includes(row.kind))
+    check(['奶粉','母乳','辅食','水奶','母乳瓶喂','喝水'].includes(row.kind))
     item.kind=row.kind
-    if(row.kind==='奶粉'){
-      check(row.ml===null||Number.isInteger(row.ml)&&row.ml>0&&row.ml<=2000)
+    if(['奶粉','水奶','母乳瓶喂','喝水'].includes(row.kind)){
+      check(row.kind==='奶粉'&&row.ml===null||Number.isInteger(row.ml)&&row.ml>0&&row.ml<=2000)
       item.ml=row.ml
       item.mlMissing=row.ml===null
     }else if(row.kind==='母乳')item.minutes=duration(row.minutes)

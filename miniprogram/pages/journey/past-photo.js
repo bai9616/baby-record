@@ -13,6 +13,17 @@ Component({
       const ticket=this.ticket={}
       this.setData({image:'',failed:false})
       if(!path||!scope)return
+      if(path.startsWith('moment:')){
+        const stack=getCurrentPages()
+        const state=stack[stack.length-1]?.albumState
+        const post=state&&state.scope===scope&&state.token===auth.token()&&state.posts.find(x=>x.id+'-pic'===path.slice(7))
+        try{
+          const image=await require('./album').imageFor(state,post)
+          if(this.ticket===ticket&&state&&state.token===auth.token()&&stack[stack.length-1]?.albumState===state)
+            this.setData({image,failed:!image})
+        }catch(_){if(this.ticket===ticket)this.setData({failed:true})}
+        return
+      }
       const [,batch,page,index]=path.split(':')
       try{
         const result=await auth.request('pastPhoto',{scope,batch,page:+page,index:+index})

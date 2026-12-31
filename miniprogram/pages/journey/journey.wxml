@@ -2,6 +2,7 @@
   <view>{{resumeMessage}}</view>
   <button wx:if="{{resumeRetry}}" bindtap="retryResume">重试</button>
 </view>
+<view wx:elif="{{needsFamily}}" class="card"><view class="title">开启家庭时光</view><view>登录后创建或加入家庭。本机旧记录和照片由你决定是否共享。</view><button bindtap="joinFamily">宝宝与家庭</button></view>
 <block wx:else>
 <canvas type="2d" id="pixels" style="position:fixed;left:-1000px;top:-1000px;width:2px;height:2px;pointer-events:none"/>
 <view class="page">
@@ -87,10 +88,11 @@
     <view wx:if="{{albumError}}" class="sub">{{albumError}}</view>
     <view wx:if="{{albumRange}}" class="sub">只读 · {{albumRange}}</view>
     <view wx:if="{{!family&&(!album||albumWrite)}}" class="jarTools">
-      <text wx:if="{{!albumLab}}" class="link" bindtap="startTask">＋ 待办</text>
-      <navigator wx:if="{{!albumLab}}" class="link" url="/pages/vaccine/vaccine">疫苗</navigator>
-      <view class="jarPhoto" data-panel="photos" bindtap="toggleJar">{{jarPanel==='photos'?'收起':'＋ 加照片'}}</view>
-      <view class="jarWrite" data-panel="growth" bindtap="toggleJar">{{jarPanel==='growth'?'收起':'＋ 记成长'}}</view>
+
+      <view class="jarPhoto" data-panel="photos" bindtap="toggleJar">{{jarPanel==='photos'?'收起':'📷 照片'}}</view>
+      <view class="jarWrite" data-panel="growth" bindtap="toggleJar">{{jarPanel==='growth'?'收起':'🌱 成长'}}</view>
+      <text wx:if="{{!albumLab}}" class="link pill" bindtap="startTask">＋ 待办</text>
+      <navigator wx:if="{{!albumLab}}" class="link pill" url="/pages/vaccine/vaccine?day={{calendarDate||selectedDay||today}}">疫苗</navigator>
     </view>
     <view class="sub" wx:if="{{albumLab&&jarPanel==='photos'}}">请选非隐私测试图，确认发布后家人可见</view>
     <view wx:if="{{!family && jarPanel==='photos'}}" class="importrow">
@@ -128,10 +130,10 @@
       <view class="cell" wx:for="{{['日','一','二','三','四','五','六']}}" wx:key="*this">{{item}}</view>
       <view class="cell {{item.selected?'chosen':''}}" wx:for="{{cells}}" wx:key="date">
         <view wx:if="{{item.num}}" data-date="{{item.date}}" bindtap="selectDate">{{item.num}}
-          <view class="dots"><text wx:if="{{item.todo}}" style="color:#8351a1">●</text><text wx:if="{{item.plan}}">●</text><text wx:if="{{item.record}}" style="color:#397768">●</text><text wx:if="{{item.photo}}" style="color:#6269ac">●</text></view>
+          <view class="dots"><text wx:if="{{item.watch}}" style="color:#c85a10">●</text><text wx:if="{{item.todo}}" style="color:#8351a1">●</text><text wx:if="{{item.plan}}">●</text><text wx:if="{{item.record}}" style="color:#397768">●</text><text wx:if="{{item.photo}}" style="color:#6269ac">●</text></view>
         </view>
       </view>
-      <view class="row legend"><text data-value="todo" bindtap="filterMonth">{{legend==='todo'?'✓':''}}待办</text><text data-value="plan" bindtap="filterMonth">{{legend==='plan'?'✓':''}}接种计划</text><text data-value="record" bindtap="filterMonth">{{legend==='record'?'✓':''}}有记录</text><text data-value="photo" bindtap="filterMonth">{{legend==='photo'?'✓':''}}有照片</text></view>
+      <view class="row legend"><text data-value="todo" bindtap="filterMonth">{{legend==='todo'?'✓':''}}待办</text><text data-value="plan" bindtap="filterMonth">{{legend==='plan'?'✓':''}}接种计划</text><text data-value="record" bindtap="filterMonth">{{legend==='record'?'✓':''}}有记录</text><text data-value="photo" bindtap="filterMonth">{{legend==='photo'?'✓':''}}有照片</text><text data-value="watch" bindtap="filterMonth">{{legend==='watch'?'✓':''}}观察期</text></view>
     </view>
     <view wx:if="{{selDetail}}" class="card daydetail">
       <view class="row dh"><text class="title">{{selDetail.date}}</text><text class="age">{{selDetail.age}}</text></view>
@@ -178,9 +180,28 @@
     <view bindtouchstart="pinchStart" bindtouchmove="pinchMove" bindtouchend="pinchEnd" bindtouchcancel="pinchEnd" style="transform:scaleY({{scale||1}})" class="day {{card.big?'big':''}}" wx:for="{{cards}}" wx:key="date" wx:for-item="card">
       <view class="row dh" bindtap="toggleDay" data-date="{{card.date}}">
         <text class="title">{{card.date}}</text>
-        <text class="age">{{card.age}} · 共{{card.tasks.length+card.entries.length+card.logs.length+card.pics.length+card.plans.length+card.milestones.length}}项 {{card.open?"⌃":"⌄"}}</text>
+        <text class="age">{{card.age}} · 共{{card.watch.length+card.tasks.length+card.entries.length+card.logs.length+card.pics.length+card.plans.length+card.milestones.length}}项 {{card.open?"⌃":"⌄"}}</text>
       </view>
-      <block wx:if="{{card.open}}"><view wx:for="{{card.tasks}}" wx:key="id">{{item.done?"✓ ":""}}{{item.time}} · {{item.title}}</view><view wx:for="{{card.entries}}" wx:key="id" class="growth-item">
+      <block wx:if="{{card.open}}"><view wx:for="{{card.tasks}}" wx:key="id">{{item.done?"✓ ":""}}{{item.time}} · {{item.title}}</view><view class="remind" wx:for="{{card.plans}}" wx:key="index">💉 {{item}}</view><view wx:if="{{card.watch.length}}" class="watchCard">
+        <view class="title">接种后观察</view>
+        <view class="danger">{{watchCommon.emergency}}</view>
+        <view wx:for="{{card.watch}}" wx:key="index" class="danger">{{item.urgent}}</view>
+        <view>{{watchCommon.urgent}}</view>
+        <view wx:for="{{card.watch}}" wx:key="index">
+          <view class="title">{{item.name}} · {{item.date}}</view>
+          <view>{{item.watch}} {{item.possible}} {{item.action}}</view>
+        </view>
+        <view>{{watchCommon.consult}}</view><view>{{watchCommon.context}}</view>
+      </view>
+      <view wx:for="{{card.pics}}" wx:key="id" class="frame">
+        <past-photo wx:if="{{item.archive}}" scope="{{archiveScope}}" path="{{item.path}}"/>
+        <image wx:else class="picture" lazy-load mode="widthFix" src="{{item.path}}" bindtap="preview" data-id="{{item.id}}" data-path="{{item.path}}"/>
+        <view class="story" wx:if="{{item.story}}">{{item.story}}</view>
+        <view class="row sub" wx:if="{{album}}"><text>{{item.time}}{{item.local?' · 仅自己可见':''}}</text><text class="link danger" wx:if="{{albumWrite&&item.sourceId}}" bindtap="deleteGrowth" data-id="{{item.sourceId}}">删除</text></view>
+        <view class="row sub" wx:if="{{!family&&!album}}"><text>{{item.time}} {{item.place}} · {{item.shared?'家人可见':'仅自己'}}</text>
+          <text class="link" data-id="{{item.id}}" bindtap="edit">编辑</text></view>
+      </view>
+      <view wx:for="{{card.entries}}" wx:key="id" class="growth-item">
         <view class="row"><text>{{item.title}}</text><text class="sub">{{item.time}}{{album&&item.local?' · 仅自己可见':''}}</text></view>
         <view class="thumbs" wx:if="{{item.photos.length}}">
           <block wx:for="{{item.photos}}" wx:key="id" wx:for-item="ph">
@@ -197,15 +218,7 @@
         <text>{{item.title}}</text>
         <view wx:if="{{!family && !album && item.recordId}}"><text class="link" bindtap="editGrowth" data-id="{{item.recordId}}">编辑</text><text class="link danger" bindtap="deleteGrowth" data-id="{{item.recordId}}" style="margin-left:20rpx;">删除</text></view>
       </view>
-      <view class="remind" wx:for="{{card.plans}}" wx:key="*this">💉 接种计划 · {{item}}</view>
-      <view wx:for="{{card.pics}}" wx:key="id" class="frame">
-        <past-photo wx:if="{{item.archive}}" scope="{{archiveScope}}" path="{{item.path}}"/>
-        <image wx:else class="picture" lazy-load mode="widthFix" src="{{item.path}}" bindtap="preview" data-id="{{item.id}}" data-path="{{item.path}}"/>
-        <view class="story" wx:if="{{item.story}}">{{item.story}}</view>
-        <view class="row sub" wx:if="{{album}}"><text>{{item.time}}{{item.local?' · 仅自己可见':''}}</text><text class="link danger" wx:if="{{albumWrite&&item.sourceId}}" bindtap="deleteGrowth" data-id="{{item.sourceId}}">删除</text></view>
-        <view class="row sub" wx:if="{{!family&&!album}}"><text>{{item.time}} {{item.place}} · {{item.shared?'家人可见':'仅自己'}}</text>
-          <text class="link" data-id="{{item.id}}" bindtap="edit">编辑</text></view>
-      </view>
+
       <view wx:for="{{card.logs}}" wx:key="index" class="log">{{item}}</view>
       </block>
     </view>

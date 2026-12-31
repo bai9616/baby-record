@@ -35,7 +35,7 @@ function info(g,m){
     baby:g.baby?.name||'',name:m.name,from:m.role==='viewer'?(m.range?.from??m.from):(g.consent?.at??m.from),...rangeFields(m.role==='viewer'?m.range:null),stopped:g.stopped,
     archive:m.legacy&&!g.stopped?g.legacy?.epoch||'':'',cutDay:m.legacy?g.legacy?.day||0:0,
     transfer:g.offer===m.id,owner:m.role==='owner',manager:manager(m),
-    feedingV1:1,careForm:1,seq:g.seq,write:!!g.baby&&m.role!=='viewer'&&!g.stopped,
+    feedingV1:1,careForm:1,drinksV1:1,seq:g.seq,write:!!g.baby&&m.role!=='viewer'&&!g.stopped,
     members:manager(m)?g.members.map(({id,name,role,proposed,range})=>({id,name,role,...rangeFields(range),...(proposed?{proposed}:{})})):[]}
 }
 async function household(tx,uid,owner,e,now){
@@ -113,6 +113,7 @@ async function household(tx,uid,owner,e,now){
     if(state.owner&&!g.baby&&baby?.name)state.suggestedBaby=baby.name
     return state
   }
+  check(!g.clearingAlbum||action==='dissolve','解散处理中，请由所有者继续解散')
   check(e.scope===scope(g,m),'家庭授权已变化，请刷新')
   if(['pastRead','pastPhoto','pastBegin','pastAppend','pastFinish','pastRemove'].includes(action)){
     check(active(m))
@@ -143,7 +144,8 @@ async function household(tx,uid,owner,e,now){
   }else if(action==='dissolve'){
     check(own&&e.confirm===true&&g.stopped,'请先停止共享并确认解散')
     check(!g.past,'请先撤回共享历史，再解散家庭')
-    await require('./moments').clear(tx,g)
+    const remaining=await require('./moments').clear(tx,g)
+    if(remaining)return {remaining,clearingAlbum:true}
     for(const person of g.members)await tx.remove(membership(person.uid))
     await tx.remove('house:'+g.id)
     return result
@@ -164,6 +166,17 @@ async function household(tx,uid,owner,e,now){
       return {cursor:next,more:next<g.seq,rows:rows.filter(x=>visible(m,x.ts))
         .map(x=>{
           if(x.deleted)return {id:x.id,deleted:true}
+          // 1.0.7 treats every unknown row as measured milk. Keep the raw row unchanged.
+          if(e.careSchema!==2){
+            if(x.type==='water')return {...x,type:'food',value:'喝水 '+x.value+' ml'}
+            if(['expressed','readyMilk'].includes(x.type))return {...x,type:'milk',familyNote:[x.type==='expressed'?'母乳瓶喂':'水奶',x.familyNote].filter(Boolean).join(' · ')}
+            if(x.type==='feeding'){
+              const {items,...legacy}=x
+              const ml=items.reduce((n,i)=>n+(i.ml||0),0)
+              const mins=Math.ceil(items.reduce((n,i)=>n+(i.leftMs||0)+(i.rightMs||0),0)/60000)
+              return {...legacy,type:ml?'milk':'breast',value:ml||mins,familyNote:'新版喂养记录，请在新版查看明细'}
+            }
+          }
           const end=m.role==='viewer'?m.range?.until:null
           if(end&&x.type==='sleep'&&now>=end&&(!x.end||x.end>end)){
             const clipped={...x,end}

@@ -11,4 +11,4 @@ navigator{padding:36rpx 0;font-size:32rpx;font-weight:600;display:flex;justify-c
 navigator+navigator{border-top:1rpx solid #f6e2d9}
 text{color:#a44230;font-size:28rpx;font-weight:400;max-width:50%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 
-.card .familyEntry{background:#276956;color:white;border-radius:28rpx;padding:26rpx 32rpx;margin-top:32rpx;align-items:center}
+.card .familyEntry{background:#a44230;color:white;border-radius:28rpx;padding:26rpx 32rpx;margin-top:32rpx;align-items:center}

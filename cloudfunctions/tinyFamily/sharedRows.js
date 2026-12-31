@@ -23,7 +23,9 @@ function clean(row,from,now){
     })
     return {type,ts,items}
   }
-  if(type==='food'){
+  if(['readyMilk','water','expressed'].includes(type)){
+    check(Number.isInteger(row.value)&&row.value>0&&row.value<=2000,'请核对毫升数')
+  }else if(type==='food'){
     check(typeof row.value==='string'&&row.value.trim()&&row.value.length<=500,'请核对辅食内容')
   }else if(type==='milk'){
     check(row.value===null||Number.isInteger(row.value)&&row.value>0&&row.value<=2000,'请核对奶量')

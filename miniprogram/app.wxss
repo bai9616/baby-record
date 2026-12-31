@@ -95,3 +95,12 @@ canvas{max-width:100%}
 
 /* Reserve the full line box for native iOS input text. */
 input.field { height: 92rpx; min-height: 44px; padding: 0 22rpx; line-height: normal; }
+
+/* Muse R052 — keep native input and established tap targets. */
+page{background:#FDFBF7}
+.wrap .card:not(.sheet){box-shadow:none;border-color:#eee6dc;border-radius:24rpx}
+.wrap .primary-btn,.members button.primary,.inviteWelcome button.primary{background:#A44230;color:#fff}
+.wrap .seg-btn.on{background:#F7E4DB;color:#823323;border-color:#A44230}
+.drinkKinds{display:flex;flex-wrap:wrap;gap:12rpx}
+.drinkKinds .seg-btn{flex:1 0 27%;white-space:nowrap}
+.wrap .field-label,.wrap .hint{overflow-wrap:anywhere}

@@ -18,10 +18,10 @@ function database(p){
     const d=post.day||day(post.at)
     const ts=post.time?Date.parse(d+'T'+post.time+':00+08:00'):Date.parse(d+'T00:00:00+08:00')+(post.at+28800000)%86400000
     const base={id:post.id,ts,own:post.own,name:post.name}
-    const note=post.kind!=='story'||!post.photo
+    const note=post.kind!=='story'||!(post.photo||post.hasPhoto)
     if(note)records.push({...base,type:post.kind==='growth'?'growth':'note',text:post.text,
       height:post.text.match(/([0-9.]+) cm/)?.[1]||'',weight:post.text.match(/([0-9.]+) kg/)?.[1]||''})
-    if(post.photo)records.push({...base,id:post.id+'-pic',type:'photo',photoPath:post.photo,photoDate:d,photoTime:post.time||'',
+    if(post.photo||post.hasPhoto)records.push({...base,id:post.id+'-pic',type:'photo',photoPath:post.photo||'moment:'+post.id+'-pic',photoDate:d,photoTime:post.time||'',
       sourceId:post.id,parentId:note?post.id:'',story:note?'':post.text})
   }
   const state=p.albumState
@@ -60,7 +60,8 @@ function database(p){
 }
 async function refresh(p,page){
   const s=p.albumState
-  if(!valid(p,s)||s.running)return
+  if(!valid(p,s))return
+  if(s.running){s.again=true;return}
   s.running=true
   try{
     const me=await auth.request('status')
@@ -88,14 +89,31 @@ async function refresh(p,page){
       s.care=[...cache.values()]
       s.cursor=cursor
     }
-    const r=await auth.request('moments',page===undefined?{scope:s.scope}:{scope:s.scope,page})
+    if(p.data.calendar)page=undefined
+    const r=await auth.request('moments',page===undefined?{scope:s.scope,...(p.data.calendar?{indexOnly:true}:{})}:{scope:s.scope,page})
     if(!valid(p,s))return
-    s.posts=r.posts
+    const indexed=Number.isInteger(r.bucket)
+    const posts=r.posts.map(post=>({...post,page:indexed?post.page:r.page}))
+    const full=!!p.data.calendar
+    if(indexed&&!full){s.again=true;return}
+    if(full&&r.revision!==undefined&&s.fullRevision===r.revision&&s.fullScope===s.scope&&s.posts.length){
+      posts.push(...s.posts.filter(post=>post.page<(indexed?r.bucket*16:r.page)))
+    }else if(full){
+      for(let n=(indexed?r.bucket:r.page)-1;n>=0;n--){
+        const chunk=await auth.request('moments',{scope:s.scope,...(indexed?{indexOnly:true,bucket:n}:{page:n})})
+        if(!valid(p,s)||!p.data.calendar)return
+        if(chunk.revision!==r.revision||(indexed?chunk.bucket:chunk.page)!==n||chunk.write!==r.write)throw Error('家庭权限有变化，请刷新')
+        posts.push(...chunk.posts.map(post=>({...post,page:indexed?post.page:n})))
+      }
+    }
+    s.fullRevision=full?r.revision:undefined
+    s.fullScope=s.scope
+    s.posts=posts
     s.page=r.page
-    s.requested=page
+    s.requested=full?undefined:page
     s.verified=Date.now()
     p.setData({archiveScope:s.scope,albumRange:me.startDay?me.startDay+' 至 '+(me.endDay||'不限'):'',albumWrite:r.write,
-      albumMore:r.page>0,albumOlder:page!==undefined,albumError:'',today:day(me.serverTime||Date.now())})
+      albumMore:!full&&r.page>0,albumOlder:!full&&page!==undefined,albumError:'',today:day(me.serverTime||Date.now())})
     p.draw()
   }catch(err){
     if(valid(p,s)){
@@ -103,7 +121,7 @@ async function refresh(p,page){
       p.setData({...empty,albumError:err.message})
       p.draw()
     }
-  }finally{s.running=false}
+  }finally{s.running=false;if(s.again&&valid(p,s)){s.again=false;refresh(p)}}
 }
 function poll(p,s){
   clearInterval(p.albumTimer)
@@ -133,7 +151,7 @@ function show(p){
     try{
       const db=require('../../utils/store').load()
       const current=require('../../utils/route').current(db)
-      if(db.records.length&&current>=0)p.setData({stop:current,current,scrollTo:'st'+current})
+      if((mode.familyOnly||db.records.length)&&current>=0)p.setData({stop:current,current,scrollTo:'st'+current})
     }catch(e){/* database reports read errors */}
     p.draw()
   }
@@ -174,20 +192,34 @@ function save(p){
   if(x.editId)return change(p,'editMoment',{target:x.editId,version:x.version,page:x.page,text})
   return change(p,'postMoment',{text,photo,day:x.date,stage:p.data.stop,kind:x.kind,opId:x.draftKey})
 }
-function edit(p,id){
+async function imageFor(s,post){
+  if(!post||!s||s.token!==auth.token())return ''
+  if(post.photo||!post.hasPhoto)return post.photo||''
+  const result=await auth.request('moments',{scope:s.scope,page:post.page})
+  if(result.revision!==s.fullRevision||auth.token()!==s.token)return ''
+  return result.posts.find(x=>x.id===post.id)?.photo||''
+}
+function edit(p,id,loaded){
   const s=p.albumState
   const post=s?.posts.find(x=>x.id===id)
   if(!post?.own||!p.data.albumWrite)return
+  if(post.hasPhoto&&!post.photo&&!loaded){
+    return imageFor(s,post).then(photo=>{
+      if(!valid(p,s)||!s.posts.includes(post))return
+      if(!photo)throw Error('照片已更新，请刷新后重试')
+      edit(p,id,photo)
+    }).catch(()=>{if(valid(p,s))p.setData({albumError:'照片加载失败，请刷新后重试'})})
+  }
   const kind=post.kind==='growth'?'growth':'diary'
-  p.setData({growthSheet:{kind,title:p.growthTitles[kind],editId:id,version:post.version,page:s.page,
+  p.setData({growthSheet:{kind,title:p.growthTitles[kind],editId:id,version:post.version,page:post.page??s.page,
     date:post.day||day(post.at),text:post.text,height:post.text.match(/([0-9.]+) cm/)?.[1]||'',
-    weight:post.text.match(/([0-9.]+) kg/)?.[1]||'',photos:post.photo?[{path:post.photo}]:[]}})
+    weight:post.text.match(/([0-9.]+) kg/)?.[1]||'',photos:loaded||post.photo?[{path:loaded||post.photo}]:[]}})
 }
 function remove(p,target){
   const s=p.albumState
   const post=s?.posts.find(x=>x.id===target)
   if(!valid(p,s)||!p.data.albumWrite||!post?.own)return
-  const page=s.page
+  const page=post.page??s.page
   wx.showModal({title:'删除这条时光？',content:'家人将无法继续查看，本机原图不受影响。',success:r=>{
     if(r.confirm&&valid(p,s))change(p,'withdrawMoment',{target,page,version:post.version})
   }})
@@ -353,4 +385,4 @@ function preview(p,id){
   const photo=database(p).records.find(r=>r.photoPath&&r.id===id)?.photoPath
   if(photo)wx.previewImage({urls:[photo],current:photo})
 }
-module.exports={pixels,batch,publishBatch,show,hide,refresh,database,save,edit,remove,pick,preview}
+module.exports={imageFor,pixels,batch,publishBatch,show,hide,refresh,database,save,edit,remove,pick,preview}

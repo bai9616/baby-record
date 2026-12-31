@@ -1,7 +1,7 @@
 const localScope=require('./localScope')
 // 数据层：与网页版相同的数据结构，全部存本机
 const KEY = "baby-record-v1";
-const VERSION = "1.0.6"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
+const VERSION = "1.0.8"; // 体验版版本号，反馈复制时自动带上，升版时同步改这里
 
 // P0 无损升级：未知/损坏格式停写，绝不当空库覆盖。空值才视为首次使用；
 // 已有对象保留全部未知字段，只补缺省字段，新增字段一律可选兼容缺省。
@@ -152,7 +152,7 @@ function recordTitle(r) {
   if (r.type==='feed' && !r.kind) r={...r,kind:'奶粉'};
   if(r.type==="photo")return r.story||"成长照片";
   if (r.type === "feed") return r.kind === "母乳" ? "母乳 " + (r.minutes || 0) + " 分钟"
-    : r.kind === "奶粉" ? (r.mlMissing || !(+r.ml > 0) ? "奶粉 · 奶量未记录" : "奶粉 " + r.ml + " ml") : "辅食 " + (r.food || "");
+    : require("./drinks").typeOf(r.kind) ? r.kind+" "+r.ml+" ml" : r.kind === "奶粉" ? (r.mlMissing || !(+r.ml > 0) ? "奶粉 · 奶量未记录" : "奶粉 " + r.ml + " ml") : "辅食 " + (r.food || "");
   if (r.type === "sleep") {
     const dur = fmtDuration(r.minutes || 0);
     if (r.startTs && r.endTs) return fmtTime(r.startTs) + "–" + fmtTime(r.endTs) + " · 睡了 " + dur;

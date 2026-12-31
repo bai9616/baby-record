@@ -25,7 +25,17 @@ Page({
     const db = S.load();
     this.loadStageTools(undefined,db)
     const familyFeeding=require('../../utils/feedingPage').familySelected()
-    this.setData({familyFeeding,feeding:!familyFeeding&&db.stage==='born'?require('../../utils/feeding').view(db,'local'):null});
+    const ticket=this.feedTicket={}
+    if(familyFeeding){
+      const auth=require('../../utils/session')
+      const token=auth.token()
+      auth.request('status').then(h=>{
+        if(this.feedTicket!==ticket||token!==auth.token()||!h.scope||!h.write)return
+        const box=require('../../utils/sharedLedger').open(h.scope).read()
+        this.setData({familyMode:require('../../utils/feeding').view(box,h.scope).mode||''})
+      }).catch(()=>{})
+    }
+    this.setData({familyMode:'',familyFeeding,feeding:!familyFeeding&&db.stage==='born'?require('../../utils/feeding').view(db,'local'):null});
     this.setData({
       stage: db.stage, lmp: db.lmp, cycle: db.cycle, due: db.due,
       name: db.baby.name, birth: db.baby.birth
@@ -48,7 +58,7 @@ Page({
     wx.showToast({ title: "已保存" });
   },
   clearFeedBackup(){this.setData({feedPassword:'',feedBackup:''});},
-  onHide(){this.stageContext=null;this.setData({stageTools:null});this.clearFeedBackup();},
+  onHide(){this.feedTicket=null;this.stageContext=null;this.setData({stageTools:null});this.clearFeedBackup();},
   async exportFeedBackup(){
     if(this.backupBusy) return; this.backupBusy=true;
     try {

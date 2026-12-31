@@ -1,5 +1,5 @@
 <block wx:if="{{accountMode}}">
-  <view class="hero-big" wx:if="{{profile}}">我的</view>
+  <view class="hero-big" wx:if="{{profile}}">{{familyTitle||'我的'}}</view><view class="hint" wx:if="{{familyCount}}">{{familyCount}} 位家人一起记</view>
   <view class="card">
     <view wx:if="{{checking}}">
       注销结果待确认
@@ -51,9 +51,10 @@
   </view>
   <view class="hint">登录不会上传本机日记、照片和记录。换机请使用原设备的完整备份恢复。</view>
   <view class="card">
-    <navigator url="/pages/settings/settings">设置 ›</navigator>
+
     <navigator url="/pages/vaccine/vaccine">接种计划 ›</navigator>
     <navigator url="/pages/vault/vault">备份与恢复 ›</navigator>
+    <navigator url="/pages/settings/settings">设置 ›</navigator>
     <button open-type="feedback">向开发者反馈</button>
   </view>
 </block>

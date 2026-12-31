@@ -25,7 +25,7 @@ async function test(){
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
  try{
    const page=await browser.newPage()
-   for(const width of [320,375,390,414,440]){
+   for(const width of [320,375,390,402,414,440]){
      await page.setViewportSize({width,height:820})
      for(const scale of [1,1.4]){
        const style=css.replace(/(font-size:\s*)?([\d.]+)rpx/g,(_,font,n)=>(font||'')+n*width/750*(font?scale:1)+'px')

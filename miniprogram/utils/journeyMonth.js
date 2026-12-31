@@ -7,10 +7,10 @@ function calendar(month,dates,groups,filter,selected){
   for(let i=1;i<=last;i++){
     const date=month+'-'+String(i).padStart(2,'0')
     const g=available.has(date)&&groups[date]
-    const flags=g?{todo:!!g.tasks?.length,photo:!!(g.pics.length||g.entries.some(e=>e.photos?.length)),
+    const flags=g?{watch:!!g.watch?.length,todo:!!g.tasks?.length,photo:!!(g.pics.length||g.entries.some(e=>e.photos?.length)),
       record:!!(g.entries.length||g.logs.length||g.milestones.length),plan:!!g.plans.length}:{}
     const show=g&&(!filter||flags[filter])
-    cells.push({date,num:i,marked:!!show,selected:date===selected,...(show?flags:{})})
+    cells.push({date,num:i,marked:!!show,selected:date===selected,...(show?(filter?{[filter]:true}:flags):{})})
     if(show&&(!selected||date===selected))matches.unshift(date)
   }
   return {cells,matches}

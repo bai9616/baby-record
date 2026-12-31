@@ -5,10 +5,10 @@ const day=ts=>stamp(ts).slice(0,10)
 const time=ts=>stamp(ts).slice(11,16)
 const dateTime=ts=>day(ts)+' '+time(ts)
 const start=date=>Date.parse(date+'T00:00:00+08:00')
-const types={feeding:'喂养',food:'辅食',milk:'奶粉',breast:'亲喂',diaper:'尿布',sleep:'睡眠'}
+const types={...require('./drinks').labels,feeding:'喂养',food:'辅食',milk:'奶粉',breast:'亲喂',diaper:'尿布',sleep:'睡眠'}
 function describe(r){
   if(r.type==='feeding')return require('./store').recordTitle({type:'feed',items:r.items})
-  const value=r.type==='milk'?(r.value===null?'未记奶量':r.value+' mL'):
+  const value=require('./drinks').labels[r.type]?r.value+' mL':r.type==='milk'?(r.value===null?'未记奶量':r.value+' mL'):
     r.type==='breast'?r.value+' 分钟':r.type==='sleep'?(r.end?'至 '+dateTime(r.end):'计时中'):r.value
   return types[r.type]+' · '+value
 }
@@ -24,7 +24,7 @@ function summary(rows,from,to){
     }else if(r.ts>=from&&r.ts<to){
       if(r.type==='diaper')s.diapers++
       else{
-        if(r.type==='food')continue
+        if(r.type==='food'||r.type==='water')continue
         s.feeds++
         if(r.type==='feeding'){
           const f=require('./feeding').summary([{type:'feed',items:r.items}])
@@ -43,7 +43,7 @@ function view(rows,date,me){
   const from=start(date),to=from+DAY
   const list=rows.filter(x=>!x.deleted).sort((a,b)=>b.ts-a.ts)
   const latest=type=>list.find(x=>!x.review&&type.includes(x.type))
-  const handover=[latest(['milk','breast','feeding']),latest(['diaper']),latest(['sleep'])].filter(Boolean)
+  const handover=[latest(['milk','readyMilk','expressed','breast','feeding']),latest(['diaper']),latest(['sleep'])].filter(Boolean)
     .map(x=>dateTime(x.ts)+' '+describe(x)+' · '+x.name)
   const details=list.filter(x=>x.ts<to&&(x.ts>=from||x.type==='sleep'&&x.legacyMinutes===undefined&&(!x.end||x.end>from)))
     .map(x=>({...x,when:dateTime(x.ts),text:describe(x),mine:x.author===me.member}))
@@ -111,6 +111,10 @@ async function sync(state,valid){
     for(const item of box.items){
       if(!valid()||queue.read().paused)return
       try{
+        if(!me.drinksV1&&require('./drinks').labels[item.row?.type]){
+          state.problem='家庭服务尚未更新，饮用记录已保留在待传列表'
+          break
+        }
         if(item.row?.type==='feeding'&&!me.feedingV1){
           state.problem='家庭服务尚未更新，喂养已保留在待传列表'
           break

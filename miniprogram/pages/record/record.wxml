@@ -10,12 +10,16 @@
     <block wx:if="{{type === 'feed'}}">
       <tj-feeding day="{{date}}" feeding="{{feeding}}" error="{{feedingError}}" saved="{{feedingSaved}}" edit="{{feedingEdit}}" bind:feeding="onFeeding"></tj-feeding>
       <view class="field-label">类型</view>
-      <view class="seg">
-        <view class="seg-btn {{feedKind === '母乳' ? 'on' : ''}}" bindtap="setSeg" data-k="feedKind" data-v="母乳">母乳</view>
+      <view class="seg drinkKinds">
+        <view wx:if="{{feeding.mode!=='formula'||feedKind==='母乳'}}" class="seg-btn {{feedKind === '母乳' ? 'on' : ''}}" bindtap="setSeg" data-k="feedKind" data-v="母乳">母乳</view>
         <view class="seg-btn {{feedKind === '奶粉' ? 'on' : ''}}" bindtap="setSeg" data-k="feedKind" data-v="奶粉">奶粉</view>
+        <view wx:for="{{['水奶','喝水','母乳瓶喂']}}" wx:key="*this" wx:if="{{item!=='母乳瓶喂'||feeding.mode!=='formula'||feedKind===item}}" class="seg-btn {{feedKind===item?'on':''}}" bindtap="setSeg" data-k="feedKind" data-v="{{item}}">{{item}}</view>
         <view class="seg-btn {{feedKind === '辅食' ? 'on' : ''}}" bindtap="setSeg" data-k="feedKind" data-v="辅食">辅食</view>
       </view>
-      <block wx:if="{{feedKind === '母乳'}}">
+      <block wx:if="{{feedKind==='水奶'||feedKind==='喝水'||feedKind==='母乳瓶喂'}}">
+        <input class="field" type="number" placeholder="{{feedKind}}（ml）" value="{{customMl}}" bindinput="mlCustom"/>
+      </block>
+      <block wx:elif="{{feedKind === '母乳'}}">
         <view class="field-label">时长（分钟）</view>
         <input class="field" type="number" placeholder="15" bindinput="onInput" data-k="minutes" value="{{minutes}}" />
       </block>

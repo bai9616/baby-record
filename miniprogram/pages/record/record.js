@@ -119,7 +119,7 @@ Page({
       if(!r){ wx.showToast({title:'记录不存在',icon:'none'}); return; }
       const dt=new Date(r.ts);
       this.captureBase(r);
-      this.setData({editId:r.id,feedKind:r.kind||"奶粉",minutes:r.minutes,ml:r.ml,mlMissing:!!r.mlMissing,food:r.food,note:r.note,
+      this.setData({editId:r.id,customMl:require('../../utils/drinks').typeOf(r.kind)?String(r.ml):'',feedKind:r.kind||"奶粉",minutes:r.minutes,ml:r.ml,mlMissing:!!r.mlMissing,food:r.food,note:r.note,
         date:dt.getFullYear()+'-'+S.pad(dt.getMonth()+1)+'-'+S.pad(dt.getDate()),time:S.fmtTime(r.ts)});
     }
   },
@@ -135,7 +135,10 @@ Page({
     if (this.unloaded) return;
     wx.navigateBack({ fail: () => wx.showToast({ title: '已保存，请手动返回', icon: 'none' }) });
   },
-  setSeg(e) { this.setData({ [e.currentTarget.dataset.k]: e.currentTarget.dataset.v }); },
+  setSeg(e) {
+    const {k,v}=e.currentTarget.dataset
+    this.setData({[k]:v,...(k==='feedKind'&&v!==this.data.feedKind?{customMl:'',mlMissing:false}:{})})
+  },
   mlPick(e){const i=+e.detail.value;this.setData({mlIndex:i,ml:this.data.mlOptions[i],customMl:'',mlMissing:false});},
   mlCustom(e){this.setData({customMl:e.detail.value,mlMissing:false});},
   mlMissingToggle(){this.setData({mlMissing:!this.data.mlMissing});},
@@ -167,7 +170,7 @@ Page({
     try {
       const d=this.data;
       const input={type:'feed',ts:X.parseDateTime(d.date,d.time),kind:d.feedKind,
-        minutes:Number(d.minutes),ml:d.customMl?Number(d.customMl):Number(d.ml),
+        minutes:Number(d.minutes),ml:d.customMl?Number(d.customMl):require('../../utils/drinks').typeOf(d.feedKind)?0:Number(d.ml),
         mlMissing:!!d.mlMissing,food:d.food||'',note:d.note||''};
       let err='';
       S.commitLatest(db=>{

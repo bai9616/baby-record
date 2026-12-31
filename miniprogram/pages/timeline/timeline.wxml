@@ -63,13 +63,14 @@
   <view data-id="sleep" style="{{quickStyle.sleep}}" class="quickSortable {{movingQuick==='sleep'?'dragActive':''}} card jarSleep">
     <view class="row top-line"><view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="sleep" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>快捷睡眠</view><text class="hint">{{sleeping ? '已睡 '+sleepingDur : lastWake}}</text></view>
     <view class="moon" wx:if="{{isToday}}" bindtap="toggleSleep" data-action="{{sleeping ? 'end' : 'start'}}">{{sleeping ? '☾　结束睡眠' : '☾　开始睡眠'}}</view>
-    <view class="moon" wx:else bindtap="openLate" data-tab="sleep">补录睡眠</view>
+    <view class="hint" wx:else>从顶部＋补录添加睡眠</view>
   </view>
   <view data-id="feed" style="{{quickStyle.feed}}" class="quickSortable {{movingQuick==='feed'?'dragActive':''}} card fast">
     <view class="row top-line">
       <view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="feed" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>🍼 快捷喂奶 <text class="unit">ml</text></view>
       <text class="hint">{{isToday?'今天':'当天'}} {{summary.feedCount}} 次</text>
     </view>
+    <view class="row" wx:if="{{!sharedMode||house.write}}"><view class="link" data-k="feedKind" data-v="喝水" bindtap="openDrink">💧 喝水</view><view class="link" data-k="feedKind" data-v="水奶" bindtap="openDrink">🍼 水奶</view></view>
     <view class="repeatMilk" wx:if="{{isToday && lastFeedMl > 0}}" data-ml="{{lastFeedMl}}" bindtap="quickMilk">按上次记 <text>上次奶粉 {{lastFeedMl}} ml</text></view>
     <view class="seg doses"><view wx:for="{{feedPresets}}" wx:key="*this" class="seg-btn {{pendingFeed === item ? 'on' : ''}}" bindtap="quickMilk" data-ml="{{item}}">{{item}}</view></view>
 
@@ -102,6 +103,7 @@
     </view>
   <view data-id="diaper" style="{{quickStyle.diaper}}" class="quickSortable {{movingQuick==='diaper'?'dragActive':''}} card fast jarDiaper">
     <view class="row top-line"><view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="diaper" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text>🧷 快捷尿布</view><text class="hint">{{isToday?'今天':'当天'}} {{summary.diaperTotal}} 次</text></view>
+    <view wx:if="{{lastDiaper}}" class="repeatMilk" bindtap="quickChange" data-kind="{{lastDiaper}}">按上次记 · {{lastDiaper==='尿'?'尿湿':lastDiaper==='便'?'便便':lastDiaper}}</view>
     <view class="seg">
       <view class="seg-btn {{pendingDiaper === '尿' ? 'on' : ''}}" bindtap="quickChange" data-kind="尿">尿湿</view>
       <view class="seg-btn {{pendingDiaper === '便' ? 'on' : ''}}" bindtap="quickChange" data-kind="便">便便</view>
@@ -117,12 +119,12 @@
   <view class="jarFoot"><view wx:if="{{!sharedMode||house.write}}" bindtap="openBatch">批量补录喂奶</view><view bindtap="toggleExtras">{{extras || panel ? '收起' : '更多'}} {{extras || panel ? '⌃' : '⌄'}}</view></view>
   <tj-feeding id="familyFeed" day="{{selectedDay}}" family="{{sharedMode}}" variant="full" feeding="{{feeding}}" error="{{feedingError}}" saved="{{feedingSaved}}" edit="{{feedingEdit}}" readonly="{{sharedMode && !(house && house.write)}}" bind:feeding="onFeeding"></tj-feeding>
   <block wx:if="{{extras || panel}}">
-    <view class="row jarLinks"><text wx:if="{{!sharedMode||house.write}}" class="link" bindtap="openLate" data-tab="sleep">补录睡眠</text><text class="link" bindtap="openFeedback">反馈</text><text class="link" bindtap="goSettings">设置</text></view>
+    <view class="row jarLinks"><text class="link" bindtap="openFeedback">反馈</text><text class="link" bindtap="goSettings">设置</text></view>
   <view wx:if="{{sharedMode&&house.write}}" class="link" bindtap="sharedExpand">同步管理</view>
   <view class="card toolbox">
     <block wx:if="{{!sharedMode||house.write}}">
     <view class="fold" data-panel="more" bindtap="togglePanel">
-      <text>更多记录</text><text class="fold-meta">睡眠补录、身高体重等 {{panel === 'more' ? '收起' : '展开'}}</text>
+      <text>更多记录</text><text class="fold-meta">身高体重等 {{panel === 'more' ? '收起' : '展开'}}</text>
     </view>
     <view class="detail" wx:if="{{panel === 'more'}}">
   <view class="quick">
@@ -282,11 +284,15 @@
         <view class="seg-btn {{late.tab === 'sleep' ? 'on' : ''}}" bindtap="lateTab" data-tab="sleep">睡眠</view>
       </view>
       <block wx:if="{{late.tab === 'feed'}}">
-        <view class="seg">
-          <view wx:if="{{feeding.mode!=='formula'||late.editId}}" class="seg-btn {{late.feedKind === '母乳' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="母乳">母乳</view>
+        <view class="seg drinkKinds">
+          <view wx:if="{{feeding.mode!=='formula'||late.feedKind==='母乳'}}" class="seg-btn {{late.feedKind === '母乳' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="母乳">母乳</view>
           <view class="seg-btn {{late.feedKind === '奶粉' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="奶粉">奶粉</view>
+          <view  class="seg-btn {{late.feedKind === '喝水' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="喝水">喝水</view>
+          <view  class="seg-btn {{late.feedKind === '水奶' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="水奶">水奶</view>
+          <view wx:if="{{feeding.mode!=='formula'||late.feedKind==='母乳瓶喂'}}" class="seg-btn {{late.feedKind === '母乳瓶喂' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="母乳瓶喂">母乳瓶喂</view>
           <view class="seg-btn {{late.feedKind === '辅食' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="辅食">辅食</view>
         </view>
+        <input wx:if="{{late.feedKind==='喝水'||late.feedKind==='水奶'||late.feedKind==='母乳瓶喂'}}" class="field" type="number" placeholder="{{late.feedKind}}（ml）" value="{{late.customMl}}" bindinput="lateCustomMl" />
         <block wx:if="{{late.feedKind === '奶粉'}}">
           <view class="field-label">奶量（常用优先，10–300 ml 每 10 ml 一档）</view>
           <picker mode="selector" range="{{late.mlOptions}}" value="{{late.mlIndex}}" bindchange="lateMlPick">

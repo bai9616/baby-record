@@ -22,7 +22,7 @@
     </block>
 
     <!-- 吸奶填写 -->
-    <view wx:if="{{panel === 'pump'}}" class="tj-card pump-form">
+    <view wx:if="{{!formula && panel === 'pump'}}" class="tj-card pump-form">
       <view class="tj-title">记吸奶 · {{formDay}}</view>
       <view class="tj-hint">仅个人可见，不计入宝宝喂养次数、奶量和间隔。</view>
       <view class="tj-fields">
@@ -46,7 +46,7 @@
   <view wx:if="{{variant === 'settings'}}" class="tj-card">
     <view class="tj-title">记录入口</view>
     <view class="tj-hint">可提前启用、保留、手动关闭和排序；不会按年龄自动隐藏。关闭后可在这里重开。</view>
-    <view wx:for="{{tools.entries}}" wx:key="id" class="tj-row tj-rowline">
+    <view wx:for="{{tools.entries}}" wx:key="id" wx:if="{{!formula||item.id!=='pump'}}" class="tj-row tj-rowline">
       <text>{{item.label || (item.id === 'pump' ? '吸奶' : '疫苗计划')}}{{item.id === 'pump' ? '（仅个人可见）' : ''}}</text>
       <view class="tj-ops">
         <text class="tj-op" bindtap="moveEntry" data-id="{{item.id}}" data-dir="-1">上移</text>

@@ -46,11 +46,11 @@ function sleepTrend(records, endDay, days) {
 }
 function daySummary(records, day, now) {
   const list = (records || []).filter(r => inDay(r.ts, day));
-  const feeds = list.filter(r => r.type === "feed" && r.kind !== "辅食");
+  const feeds = list.filter(r => r.type === "feed" && !["辅食","喝水"].includes(r.kind));
   const diapers = list.filter(r => r.type === "diaper");
   const counts = { "尿": 0, "便": 0, "混合": 0 };
   diapers.forEach(r => { const k = r.kind === "尿+便" ? "混合" : r.kind; if (counts[k] !== undefined) counts[k]++; });
-  const allFeeds = (records || []).filter(r => r.type === "feed" && r.kind !== "辅食").sort((a, b) => b.ts - a.ts);
+  const allFeeds = (records || []).filter(r => r.type === "feed" && !["辅食","喝水"].includes(r.kind)).sort((a, b) => b.ts - a.ts);
   const lastFeed = allFeeds[0] || null, prevFeed = allFeeds[1] || null;
   return {
     day, feedCount: feeds.length,
@@ -120,7 +120,7 @@ function reminderBuckets(items, today) {
 function report(records, startDay, endDay) {
   const from = dayStart(startDay), to = dayStart(endDay) + 864e5;
   const list = (records || []).filter(r => r.ts >= from && r.ts < to);
-  const feeds = list.filter(r => r.type === "feed" && r.kind !== "辅食"), diapers = list.filter(r => r.type === "diaper");
+  const feeds = list.filter(r => r.type === "feed" && !["辅食","喝水"].includes(r.kind)), diapers = list.filter(r => r.type === "diaper");
   let sleepMin = 0;
   for (let d = startDay; d <= endDay; d = addDays(d, 1)) sleepMin += sleepMinutes(records, d);
   const growth = growthSeries(list);

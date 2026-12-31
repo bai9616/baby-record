@@ -19,7 +19,7 @@ const titles={note:'成长日记',vaccine:'疫苗体检'}
 const emojis=['🌱','🤰','🎂','🍼','🧸','🎒']
 const range=R.stageRange
 Page({
-  data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:14,first:false,pendingCleanups:[],pendingCleanup:'',cleanupSaveFailed:false,growthSheet:null,growthList:[],hasDraft:false},
+  data:{watchCommon:require('../../utils/watch').common,reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:14,first:false,pendingCleanups:[],pendingCleanup:'',cleanupSaveFailed:false,growthSheet:null,growthList:[],hasDraft:false},
   onLoad(){wx.hideShareMenu();this.refreshCleanup()}, // R-021-01 重启读回待清理队列，提供重试入口
   // D-45 导入代次：切家人预览/取消/卸载都递增代次，旧导入/保存回调凭旧 token 一律失效，
   // 不得把含坐标/故事的私密草稿或诊断写回（尤其家人预览）。不是仅隐藏按钮。
@@ -43,8 +43,28 @@ Page({
   onShow(){
     return require('../../utils/resumeFamily')(this,()=>this.showRecords())
   },
+  joinFamily(){
+    if(!auth.token())return wx.switchTab({url:'/pages/me/me'})
+    wx.navigateTo({url:'/pages/family/family'})
+  },
   retryResume(){this.onShow()},
   showRecords(){
+    if(accountMode.familyOnly){
+      if(auth.token()&&!auth.invite){
+        try{
+          const db=S.load()
+          if(require('../../utils/onboarding').needed(db)){
+            album.hide(this)
+            this.setupToken=auth.token()
+            this.setData({first:true,needsFamily:false,stop:-1,current:-1,today:S.todayStr(),setup:null,birthday:false})
+            return
+          }
+        }catch(_){this.setData({resumeMessage:'无法读取本机档案，请重试',resumeRetry:true});return}
+      }
+      const needsFamily=!auth.token()||!auth.selected()
+      this.setData({needsFamily})
+      if(needsFamily){album.hide(this);return}
+    }
     if(accountMode.gate&&!auth.token())return wx.switchTab({url:'/pages/me/me'})
     if(accountMode.gate)auth.select(true)
     if(album.show(this))return
@@ -253,6 +273,13 @@ Page({
   },
   draw(){
     const db=this.data.album?album.database(this):S.load(),{stop,family,limit}=this.data
+    if(this.data.album){
+      for(const row of db.records){
+        if(row.type==='photo'&&!row.local&&String(row.photoPath).startsWith('data:image/')){
+          row.photoPath='moment:'+row.id
+        }
+      }
+    }
     const today=S.todayStr()
     // 复审整改 P1：家人面无选日详情（切换时已清理，这里再兜底），
     // 家人展示模型不带年龄/推导阶段/生日等未授权信息。
@@ -278,7 +305,7 @@ Page({
         // 缩略图仅同日子照片；跨日照片只在拍摄日照片墙展示，归属不随翻页改变
         photos:db.records.filter(x=>x.type==='photo'&&x.parentId===r.id&&(!family||x.family===true)
           &&(T.isDate(x.photoDate)?x.photoDate:R.dayOf(x.ts))===R.dayOf(r.ts))
-          .map(x=>({id:x.id,path:x.photoPath,archive:String(x.photoPath).startsWith('archive:')}))}));
+          .map(x=>({id:x.id,path:x.photoPath,archive:/^(archive|moment):/.test(x.photoPath)}))}));
     // R-045-T01 同日统一组装：照片按拍摄时间升序、日记/测量/体检/接种各一处、
     // 里程碑生成展示不写库、家人严格 family===true（逻辑在 photoTimeline 独立模块）。
     // 去重按实际展示集合：父日记不在当前成长列表页时子照片进照片墙，不漏显不重复。
@@ -293,7 +320,7 @@ Page({
       const localIds=new Set(db.records.filter(r=>r.local).map(r=>r.id))
       const [lo,hi]=db.personalRange||[]
       for(const [date,group] of Object.entries(groups)){
-        for(const pic of group.pics){pic.local=localIds.has(pic.id);pic.archive=String(pic.path).startsWith('archive:')}
+        for(const pic of group.pics){pic.local=localIds.has(pic.id);pic.archive=/^(archive|moment):/.test(pic.path)}
         if(lo&&(date<lo||date>hi)){
           group.milestones=[]
           if(!group.pics.length&&!group.logs.length&&!growthList.some(r=>r.day===date))delete groups[date]
@@ -308,6 +335,17 @@ Page({
       const local=db
       const inStage=date=>date&&date.startsWith(month)&&(!loMonth||date>=loMonth)&&(!hiMonth||date<=hiMonth)
       const daily=date=>groups[date]||(groups[date]={date,entries:[],pics:[],logs:[],plans:[],milestones:[]})
+      const watch=require('../../utils/watch')
+      for(const event of V.events(local)){
+        const info=watch.card(event)
+        if(!info)continue
+        for(const date of info.dates){
+          if(!inStage(date))continue
+          const g=daily(date)
+          if(!g.watch)g.watch=[]
+          g.watch.push(info)
+        }
+      }
       if(this.data.album&&local.personalRange){
         for(const e of V.events(local)){
           if(!inStage(e.date)||(!local.vaccinePlan&&e.kind!=='custom'))continue
@@ -332,11 +370,15 @@ Page({
     const win=sel?{dates:[],more:false}:T.pageWindow(dates,limit)
     const cards=win.dates.map(d=>{
       const c=groups[d]
+      if(grid){
+        c.tasks?.sort((a,b)=>String(a.time).localeCompare(String(b.time)))
+        c.entries.sort((a,b)=>Number(!!b.photos.length)-Number(!!a.photos.length))
+      }
       // 大事节点放大：有里程碑（出生/满月/周岁/体检/接种/旧里程碑）或接种计划那天
       const big=c.milestones.length>0||c.plans.length>0
       const open=this.data.openDays?.[d]??!this.data.foldAll
       const filter=grid&&this.data.legend
-      return {...c,big,open,tasks:filter&&filter!=="todo"?[]:c.tasks||[],...(filter&&filter!=='plan'?{plans:[]}:{}),
+      return {...c,big,open,watch:filter&&filter!=='watch'?[]:c.watch||[],tasks:filter&&filter!=="todo"?[]:c.tasks||[],...(filter&&filter!=='plan'?{plans:[]}:{}),
         ...(filter&&filter!=='record'?{logs:[],milestones:[],entries:filter==='photo'?c.entries.filter(x=>x.photos?.length):[]}:{}),
         ...(filter&&filter!=='photo'?{pics:[]}:{} )}
     })
@@ -380,7 +422,7 @@ Page({
     this.cancelTask();this.draw();tip('已加到 '+task.date)
   },
   toggleStages(){this.setData({stagesOpen:!this.data.stagesOpen})},
-  toggleCalendar(){this.setData({calendar:!this.data.calendar,selectedDay:'',calendarDate:'',legend:'',limit:14});this.draw()},
+  toggleCalendar(){this.setData({calendar:!this.data.calendar,selectedDay:'',calendarDate:'',legend:'',limit:14});this.draw();if(this.data.album)album.refresh(this)},
   selectMonth(e){this.setData({month:e.detail.value,calendarDate:'',limit:14});this.draw()},
   selectDate(e){this.setData({calendarDate:e.currentTarget.dataset.date||'',limit:14});this.draw()},
   filterMonth(e){
@@ -403,7 +445,7 @@ Page({
     if(this.data.first){
       const db=S.load()
       this.setData({pending:stop,birthday:true,picked:stop===1?db.due||'':db.baby.birth||'',
-        setup:{name:db.baby.name||'',relation:db.caregiver||'',gender:db.baby.gender||'',mode:''}})
+        setup:{name:db.baby.name||'',relation:db.caregiver||'',gender:db.baby.gender||'',mode:require('../../utils/feeding').view(db,'local','born').mode||''}})
       return
     }
     if(stop>=2&&!S.load().baby.birth){this.setData({pending:stop,birthday:true,picked:''});return}
@@ -422,7 +464,7 @@ Page({
       if(stop>0&&!picked)return tip(stop===1?'请选择预产期':'请选择出生日期')
       if(stop>=2&&(!x.mode||picked>S.todayStr()))return tip('请核对出生日期和喂养方式')
       const db=S.load()
-      if(R.current(db)>=0||this.data.album||auth.selected())return tip('档案已变化，请重新进入')
+      if(R.current(db)>=0||this.data.album||(accountMode.familyOnly?this.setupToken!==auth.token()||!auth.token():auth.selected()))return tip('档案已变化，请重新进入')
       db.baby.name=x.name.trim()
       db.caregiver=x.relation.trim()
       if(stop===1)db.due=picked
@@ -434,6 +476,7 @@ Page({
       db.stop=stop;db.stage=R.stage(stop)
       try{S.save(db)}catch(_){return tip('保存失败，填写内容已保留')}
       this.setData({birthday:false,setup:null,first:false,current:stop})
+      if(accountMode.familyOnly)return this.showRecords()
       return this.visit(stop)
     }
     if(!this.data.picked)return tip('请先选择出生日期')
