@@ -12,4 +12,18 @@ function guard(){
   }catch(_){wx.showToast({title:'暂时无法读取档案',icon:'none'})}
   return true
 }
-module.exports={needed,guard}
+// Secondary pages must not inherit the invite exception used by the join flow.
+function secondary(){
+  if(!mode.familyOnly)return false
+  let url='/pages/me/me'
+  if(auth.token()){
+    try{
+      const db=require('./store').load()
+      if(require('./route').current(db)>=0||db.baby?.birth||db.due||db.records.length)return false
+      url='/pages/journey/journey'
+    }catch(_){wx.showToast({title:'暂时无法读取档案',icon:'none'})}
+  }
+  wx.switchTab({url})
+  return true
+}
+module.exports={needed,guard,secondary}

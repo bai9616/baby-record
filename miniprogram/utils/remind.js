@@ -77,8 +77,11 @@ const vaccines = require('./vaccinePlan').events(db).filter(e=>!e.done &&
     title:(e.date<today?'待核对':e.date===today?'今日计划':'临近')+' · '+e.name+' '+e.date}))
   .filter(e=>!db.suggestionOff[e.key] && !db.suggestionOff[e.key.slice(0,-11)])
 return vaccines.concat(custom,suggestions(db, today).map(t => Object.assign({ date: today }, t)))
-.map(t => Object.assign({}, t, { done:!!done[today + "|" + t.key]}))
-.sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
+.map(t => {
+  const checked=!!done[today+'|'+t.key]
+  return {...t,done:checked,overdue:!!(t.custom&&!checked&&t.date<today)}
+})
+.sort((a, b) => Number(b.overdue)-Number(a.overdue) || (a.overdue?a.date.localeCompare(b.date):0) || (a.time || "99:99").localeCompare(b.time || "99:99"));
 }
 // 今日待办 = 统一来源中日期不晚于今天的（已延期自定义提醒不出现）
 function todayTodos(db, today) {

@@ -24,7 +24,7 @@ async function random(length){
 }
 Page({
  data:{pw:'',repeat:'',pwHint:'',busy:false,msg:'',preview:null},
- onShow(){
+ onShow(){if(require('../../utils/onboarding').secondary())return;
    this.visible=true
    try{
      const archives=Object.values(S.load().familyArchives||{})

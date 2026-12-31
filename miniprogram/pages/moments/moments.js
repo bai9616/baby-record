@@ -4,7 +4,7 @@ const PAGE = 12;
 Page({
   data: { groups: [], sharedOnly: false, milestoneOnly: false, shown: PAGE,
     keepsake: [], selectedPhoto: "", selectedId: "", monthAge: 0, cardReady: false, footprints: [] },
-  onShow() { this.refresh(); },
+  onShow() {if(require('../../utils/onboarding').secondary())return; this.refresh(); },
   refresh() {
     const db = S.load();
     const groups = I.monthGroups(db.records, { sharedOnly: this.data.sharedOnly, milestoneOnly: this.data.milestoneOnly })

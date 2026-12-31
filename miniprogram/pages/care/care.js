@@ -3,8 +3,8 @@ const M = require("../../utils/remind.js");
 const I = require("../../utils/insights.js");
 Page({
   data: { tab: "handover", handover: null, buckets: null, reportKind: "day", report: null, reportAnchor: "" },
-  onLoad(q) { if (q.tab) this.setData({ tab: q.tab }); },
-  onShow() { this.refresh(); },
+  onLoad(q) {if(require('../../utils/onboarding').secondary())return; if (q.tab) this.setData({ tab: q.tab }); },
+  onShow() {if(require('../../utils/onboarding').secondary())return; this.refresh(); },
   switchTab(e) { this.setData({ tab: e.currentTarget.dataset.tab }); this.refresh(); },
   refresh() {
     const db = S.load(), today = S.todayStr(), now = Date.now();
@@ -13,7 +13,7 @@ Page({
     // 第十轮5：统一待办来源（与记录首页/交接共用），改期后今天不再出现
     const items = M.reminderItems(db, today).map(t => ({ key: t.key, id: t.id || "",
       kind: t.custom ? "custom" : t.vaccine ? "vaccine" : "suggest",
-      title: t.title + (t.custom && t.time ? " " + t.time : ""), date: t.date || today, done: t.done }));
+      title: (t.overdue?"已逾期 · ":"")+t.title + (t.custom && t.time ? " " + t.time : ""), date: t.date || today, done: t.done }));
     const lastFeed = h.summary.lastFeed;
     const anchor = this.data.reportAnchor || today;
     const range = I.reportRange(this.data.reportKind, anchor);
@@ -29,7 +29,7 @@ Page({
           : "没在计时睡眠 · 今日已睡 " + S.fmtDuration(h.summary.sleepMin),
         summaryText: (h.summary.breastMin && !h.summary.feedMl ? "今日亲喂 "+h.summary.breastMin+" 分钟（" : "今日奶量 " + h.summary.feedMl + " ml（") + h.summary.feedCount + " 次）· 尿布 " +
           h.summary.diaperTotal + " 次 · 睡眠 " + S.fmtDuration(h.summary.sleepMin),
-        todos: h.todos.map(t => t.title)
+        todos: h.todos.map(t => (t.overdue?"已逾期 · ":"")+t.title)
       },
       buckets: I.reminderBuckets(items, today),
       report: Object.assign({}, rep, {

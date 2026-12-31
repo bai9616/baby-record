@@ -61,7 +61,7 @@ module.exports = {
       const restoring=!!r.session||!auth.token()
       if(restoring){
         this.session=r.session||this.session
-        auth.remember((!login||this.data.rememberLogin)?this.session:null)
+        if(login)auth.remember(this.data.rememberLogin?this.session:null,false,this.data.rememberLogin)
         auth.set(this.session,r.profile.number)
       }
       if(!auth.invite&&require('../../utils/onboarding').guard()){this.setData({busy:false});return}

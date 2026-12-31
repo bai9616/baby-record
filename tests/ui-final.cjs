@@ -25,7 +25,11 @@ assert.deepEqual([bars[0].a,bars[0].b],[1,1])
 const db={baby:{},records:[],reminders:[{id:'t',title:'test',onceDate:date}],suggestionOff:{},reminderDone:{},vaccines:{},checkupsDone:{}}
 for(const day of [other,date,'2024-03-01'])assert.equal(M.todayTodos(db,day).some(x=>x.id==='t'),day>=date)
 for(const back of [0,5,10,20]){
- const copy=structuredClone(db),before=Date.now()
+ const copy=structuredClone(db)
+ copy.reminders.push({id:'early',title:'today',time:'00:01',onceDate:'2024-03-01'})
+ const first=M.todayTodos(copy,'2024-03-01')[0]
+ assert.equal(first.id,'t')
+ assert.equal(first.overdue,true),before=Date.now()
  apply(copy,'local',{action:'start',side:'L',back})
  const actual=F.view(copy,'local').timer.start+([5,10].includes(back)?back*60000:0)
  assert(actual>=before&&actual<=Date.now())

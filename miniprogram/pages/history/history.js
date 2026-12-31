@@ -1,8 +1,8 @@
 const H=require('../../utils/history'),F=require('../../utils/familySync'),S=require('../../utils/store')
 Page({
  data:{rows:[],preview:null,busy:false,date:'',error:'',ready:false},
- onLoad(q){this.oldRoute=q.source==='old'&&!q.cut;this.epoch=q.epoch;this.day=Number(q.cut)||Date.parse(H.date(Date.now())+'T00:00:00+08:00')-H.DAY;this.setData({archive:!!q.cut,end:H.date(this.day)})},
- onShow(){this.visible=true;this.read();this.timer=setInterval(()=>{if(!this.data.busy&&!this.dialog)this.read()},60000)},
+ onLoad(q){if(require('../../utils/onboarding').secondary())return;this.oldRoute=q.source==='old'&&!q.cut;this.epoch=q.epoch;this.day=Number(q.cut)||Date.parse(H.date(Date.now())+'T00:00:00+08:00')-H.DAY;this.setData({archive:!!q.cut,end:H.date(this.day)})},
+ onShow(){if(require('../../utils/onboarding').secondary())return;this.visible=true;this.read();this.timer=setInterval(()=>{if(!this.data.busy&&!this.dialog)this.read()},60000)},
  onHide(){clearInterval(this.timer);this.visible=false;this.seq++;this.pending=null;this.setData({rows:[],preview:null,ready:false,busy:false})},
  onUnload(){this.onHide()},
  pick(e){this.day=Date.parse(e.detail.value+'T00:00:00+08:00');this.read()},

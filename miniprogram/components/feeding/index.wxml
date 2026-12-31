@@ -130,7 +130,7 @@
     <block wx:if="{{panel === 'direct'}}">
       <view class="tj-hint">同次补奶（可选，填了算同一次喂养）</view>
       <view class="tj-fields">
-        <input cursor-spacing="96" class="tj-field" type="number" placeholder="补奶粉 ml" value="{{ml}}" data-k="ml" bindinput="onInput" />
+        <input wx:if="{{feeding.mode!=='breast'}}" cursor-spacing="96" class="tj-field" type="number" placeholder="补奶粉 ml" value="{{ml}}" data-k="ml" bindinput="onInput" />
         <input cursor-spacing="96" class="tj-field" type="number" placeholder="补母乳瓶喂 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
       </view>
     </block>

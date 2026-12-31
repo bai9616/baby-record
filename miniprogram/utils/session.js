@@ -7,7 +7,7 @@ async function call(op,session,fields={}) {
     initialized = true
   }
   const {result} = await wx.cloud.callFunction({
-    name:'tinyFamily',config:{env:mode.env},data:{action:'account',op,session,...fields,...(['read','household'].includes(op)&&session&&stored()?.token===session?{remember:true}:{}),...(fields.command==='pull'?{careSchema:2}:{})}
+    name:'tinyFamily',config:{env:mode.env},data:{action:'account',op,session,...fields,...(['read','household'].includes(op)&&session&&stored()?.token===session&&stored()?.optIn===true?{remember:true}:{}),...(fields.command==='pull'?{careSchema:2}:{})}
   }).catch(()=>{throw Error('账号服务暂时不可用，请重试')})
   if (!result || result.error) throw Error(result?.error || '请重试')
   return result
@@ -22,10 +22,10 @@ function stored(){
   }catch(_){}
   return null
 }
-function remember(token,closing=false){
+function remember(token,closing=false,optIn=false){
   if(!wx.setStorageSync)return
   if(!token){if(wx.removeStorageSync)wx.removeStorageSync(memoryKey);else wx.setStorageSync(memoryKey,'');return}
-  wx.setStorageSync(memoryKey,{token,closing})
+  wx.setStorageSync(memoryKey,{token,closing,optIn:optIn===true})
 }
 function set(token,number){
   require('./localScope').identity(number)
@@ -75,9 +75,9 @@ function babySuggestion(family){
 const queueKey='tinyjar-revoke-outbox-v1'
 function pending(){
   const ids=wx.getStorageSync?.(queueKey)
-  if(!ids)return []
-  if(!Array.isArray(ids)||ids.some(id=>!/^[a-f0-9]{32}$/.test(id)))throw Error('退出记录异常')
-  return ids
+  // Malformed entries must not disable logout or discard valid pending requests.
+  const values=Array.isArray(ids)?ids:[ids]
+  return [...new Set(values.filter(id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id)))]
 }
 function queueLogout(token){
   if(token)wx.setStorageSync(queueKey,[...new Set([...pending(),token])])

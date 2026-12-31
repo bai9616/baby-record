@@ -13,7 +13,7 @@ Page({
     restorePw: "", fileName: "", fileSize: "",
     diff: null, progress: null, error: "", busy: false
   },
-  onLoad() {
+  onLoad() {if(require('../../utils/onboarding').secondary())return;
     if (wx.getAccountInfoSync?.()?.miniProgram?.envVersion !== "develop") {
       wx.reLaunch({url:"/pages/journey/journey"}); return;
     }

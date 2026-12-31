@@ -196,3 +196,5 @@
 .sheet .item button{flex-shrink:0}
 
 .sheet .summaryIcon.water{background:#bfe8f8}
+
+.overdueMark{color:#a44230;font-weight:600}.night .overdueMark{color:#ffab89}

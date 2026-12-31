@@ -4,7 +4,7 @@ Page({
   openFamilyFeeding:require('../../utils/feedingPage').openFamilyFeeding,
   onFeeding: require('../../utils/feedingPage').handle,
   data: {},
-  onShow() { this.refresh(); },
+  onShow() {if(require('../../utils/onboarding').secondary())return; this.refresh(); },
   refresh() {
     const db = S.load();
     const familyFeeding=require('../../utils/feedingPage').familySelected()

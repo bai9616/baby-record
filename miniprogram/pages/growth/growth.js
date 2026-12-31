@@ -5,7 +5,7 @@ function addMonths(d, m) { const x = new Date(d); x.setMonth(x.getMonth() + m); 
 
 Page({
   data: { months: [], born: false, series: [], latest: null },
-  onShow() {
+  onShow() {if(require('../../utils/onboarding').secondary())return;
     const db = S.load();
     const series = I.growthSeries(db.records);
     const maxH = Math.max(1, ...series.map(x => x.height || 0));

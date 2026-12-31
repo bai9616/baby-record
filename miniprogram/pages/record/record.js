@@ -43,13 +43,14 @@ Page({
     return this.dateInStation("date", d.date, db);
   },
   onFeeding: require('../../utils/feedingPage').handle,
-  onShow(){
-    if(this.data.type==='feed'&&!this.data.editId){
+  onShow(){if(require('../../utils/onboarding').secondary())return;
+    if(this.data.type==='feed'){
       const db=S.load()
-      this.setData({feeding:db.stage==='born'?require('../../utils/feeding').view(db,'local'):null})
+      const feeding=require('../../utils/feeding').view(db,'local')
+      this.setData({feeding,...(feeding.mode==='breast'&&this.data.feedKind==='奶粉'&&!this.data.editId?{feedKind:'母乳'}:{})})
     }
   },
-  onLoad(q) {
+  onLoad(q) {if(require('../../utils/onboarding').secondary())return;
     this.unloaded = false;
     this.sleepSaving = false;
     this.submitting = false; // 第五轮：全部保存入口统一防重入，成功后保持锁定只返回一次
@@ -137,6 +138,7 @@ Page({
   },
   setSeg(e) {
     const {k,v}=e.currentTarget.dataset
+    if(k==='feedKind'&&v==='奶粉'&&this.data.feeding?.mode==='breast')return
     this.setData({[k]:v,...(k==='feedKind'&&v!==this.data.feedKind?{customMl:'',mlMissing:false}:{})})
   },
   mlPick(e){const i=+e.detail.value;this.setData({mlIndex:i,ml:this.data.mlOptions[i],customMl:'',mlMissing:false});},
@@ -174,6 +176,9 @@ Page({
         mlMissing:!!d.mlMissing,food:d.food||'',note:d.note||''};
       let err='';
       S.commitLatest(db=>{
+        if(input.kind==='奶粉'&&(d.feeding?.mode==='breast'||require('../../utils/feeding').view(db,'local').mode==='breast')){
+          err='纯母乳模式不能补录奶粉，请先切换喂养方式';return false
+        }
         const old=d.editId&&db.records.find(r=>r.id===d.editId && r.type==='feed');
         if(old?.items){err='请从喂养详情编辑本次明细';return false;}
         if(d.editId&&!old){err='记录已被删除';return false;}

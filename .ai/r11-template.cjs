@@ -3,14 +3,16 @@ const ctx={window:{},console}
 vm.runInNewContext(fs.readFileSync('../.tj-r11-wxml.js','utf8'),ctx)
 const render=(name,data)=>ctx.$gwx('./pages/'+name+'/'+name+'.wxml')(data,{},{})
 const text=n=>typeof n==='string'?n:(n?.children||[]).map(text).join('')
-for(const mode of ['breast','formula','mixed']){
+for(const mode of [null,'breast','formula','mixed']){
  const tree=render('timeline',{feeding:{mode},summary:{},quickStyle:{},sharedMode:true,sharedView:{},house:{write:true},isToday:true,lastFeedMl:150,feedPresets:[150]})
  const body=text(tree)
  assert.ok(body.includes('今日待办')&&!body.includes('今日待办（个人）'))
- assert.equal(body.includes('上次奶粉'),mode!=='breast')
+ assert.equal(body.includes('上次奶粉'),['formula','mixed'].includes(mode))
  assert.ok(body.includes('喝水'))
- assert.equal(body.includes('批量补录喂奶'),mode!=='breast')
+ assert.equal(body.includes('批量补录喂奶'),['formula','mixed'].includes(mode))
 }
+const todo=text(render('timeline',{feeding:{},summary:{},quickStyle:{},panel:'todo',todos:[{title:'复测',overdue:true,date:'2024-02-29'}]}))
+assert.match(todo,/已逾期 · 2024-02-29/)
 const account=text(render('me',{accountMode:true}))
 assert.ok(account.includes('记住登录')&&account.includes('90 天'))
 assert.ok(text(render('me',{accountMode:true,profile:{},details:true})).includes('退出所有设备'))

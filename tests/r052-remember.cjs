@@ -14,13 +14,25 @@ async function test(){
  const old=await send('A','login','')
  const expired=await send('A','login','')
  const read={startup:'journey',remember:true}
+ const legacy=db.get('session:'+old.session)
+ delete legacy.remember
+ delete legacy.until
+ delete legacy.issuedAt
  await send('A','read',old.session,read)
+ assert.notEqual(legacy.remember,true)
+ assert.notEqual(db.get('session:'+old.session).remember,true)
+ legacy.until=now+91*day
+ await assert.rejects(send('A','read',old.session,read))
+ delete legacy.until
+ const huge=await send('A','login','',{remember:true})
+ db.get('session:'+huge.session).until=now+100*day
+ await assert.rejects(send('A','read',huge.session,read))
  now+=60*day
  await assert.rejects(send('B','read',session,read))
  await assert.rejects(send('A','read',expired.session,read))
  await assert.rejects(send('A','read',session))
  assert.equal((await send('A','read',session,read)).profile.number,profile.number)
- assert.equal((await send('A','read',old.session,read)).profile.number,profile.number)
+ await assert.rejects(send('A','read',old.session,read))
  assert.equal(db.get('session:'+session).expires,now+day)
  now+=2*day
  await send('A','logout',session)

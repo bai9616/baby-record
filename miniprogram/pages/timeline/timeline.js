@@ -495,6 +495,9 @@ Page(shared.bind({
     else input = { type: "feed", ts: X.parseDateTime(late.date, late.time), kind: late.feedKind,
       ml: late.customMl ? Number(late.customMl) : require("../../utils/drinks").typeOf(late.feedKind)?0:late.ml, mlMissing: late.mlMissing,
       minutes: Number(late.minutes), food: late.food, note: late.note };
+    if(input.type==='feed'&&input.kind==='奶粉'&&this.data.feeding?.mode==='breast'){
+      this.setData({late:{...late,error:'纯母乳模式不能补录奶粉，请先切换喂养方式'}});return
+    }
     let firstDb;
     try { firstDb=this.careData(true); }
     catch (_) { this.setData({late:{...late,error:"记录读取失败，已保留填写内容，请先核对存储"}}); return; }
@@ -506,6 +509,9 @@ Page(shared.bind({
     try {
       let err = "";
       S.commitLatest(db => {
+        if(rec.type==='feed'&&rec.kind==='奶粉'&&require('../../utils/feeding').view(db,'local').mode==='breast'){
+          err='喂养方式已变化，请重新打开补录';return false
+        }
         const again = X.validateCareEntry(input, db.records, Date.now(), undefined, { sleepingStart: db.sleepingStart }); // 最新库复验重复/重叠（含进行中睡眠）
         if (!again.ok) { err = again.error; return false; }
         db.records.push(rec);
@@ -556,7 +562,7 @@ Page(shared.bind({
       error: out.ok ? "" : out.error } });
   },
   confirmBatch() {
-    if (this.batchSaving || !this.data.batch) return;
+    if (this.batchSaving || !this.data.batch || this.data.feeding?.mode==='breast') return;
     const b = this.data.batch;
     let rows = X.validateBatchRows(b.rows, this.careData(true).records, Date.now());
     const todo = rows.filter(r => r.status === "待导入");
@@ -570,6 +576,7 @@ Page(shared.bind({
           minutes: 0, food: "", note: "手动批量补录", batchKey: X.batchKey(row) };
         let skipped = false;
         S.commitLatest(db => {
+          if(require('../../utils/feeding').view(db,'local').mode==='breast')throw Error('喂养方式已变化')
           if (db.records.some(r => r.batchKey === rec.batchKey)) { skipped = true; return false; }
           const again = X.validateBatchRows([row], db.records, Date.now())[0];
           if (again.status !== "待导入") { skipped = true; return false; }

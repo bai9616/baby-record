@@ -476,9 +476,14 @@ function beginEdit(p,r){
   if(rec.type==='sleep')Object.assign(late,{startDate:L.day(r.ts),startTime:S.fmtTime(r.ts),endDate:L.day(r.end),endTime:S.fmtTime(r.end)})
   p.setData({late})
 }
+function breastOnly(p){
+  const scope=p.ledger?.scope
+  return p.data.feeding?.mode==='breast'||!!(scope&&require('../../utils/feeding').view(L.open(scope).read(),scope).mode==='breast')
+}
 function saveCare(p,record,keep){
   const {late,house}=p.data
   const fail=error=>p.setData({late:{...late,error,savedMsg:''}})
+  if(record.kind==='奶粉'&&breastOnly(p))return fail('纯母乳模式不能补录奶粉')
   const row=asRow(record)
   if(!valid(p,p.ledger))return fail('请重新核对账号和家庭权限')
   if(!house?.write||row.ts<house.from||row.ts>clock(p)||row.end>clock(p))return fail('时间超出家庭可记录范围')
@@ -504,6 +509,7 @@ function saveCare(p,record,keep){
 function saveBatch(p,rows){
   const fail=error=>p.setData({batch:{...p.data.batch,error}})
   if(!valid(p,p.ledger))return fail('请重新核对账号和家庭权限')
+  if(breastOnly(p))return fail('纯母乳模式不能补录奶粉')
   if(!p.data.house?.write||rows.some(r=>r.ts<p.data.house.from||r.ts>clock(p)))return fail('含家庭可记录范围外的时间，请核对')
   if(!enqueue(p,rows.map(r=>({kind:'add',row:{type:'milk',value:r.ml,ts:r.ts}}))))return fail('请核对权限和待传记录')
   p.setData({batch:null})

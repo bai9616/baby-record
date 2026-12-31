@@ -44,7 +44,7 @@ async function test(){
  const snapshot=structuredClone(storage.get(old.KEY))
  const r=await a.call('register','',{confirm:true,remember:true})
  a.set(r.session,r.profile.number)
- a.remember(r.session)
+ a.remember(r.session,false,true)
  await a.request('create',{name:'A',confirm:true,startSharing:true,baby:'Sample',guardian:true})
  a.select(true)
  await open('timeline')
