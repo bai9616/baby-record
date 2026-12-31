@@ -75,6 +75,13 @@ async function refresh(p,page,status){
     const first=!s.scope&&page===undefined&&!p.data.calendar
     const me=status?.scope?status:await auth.request('status',first?{startup:'journey'}:{})
     if(!valid(p,s))return
+    if(me.role==='none'&&!me.member){
+      auth.select(false)
+      p.lastBrowse=null
+      hide(p)
+      p.setData({needsFamily:true,archiveScope:'',historyError:'',focus:'',todoCount:0})
+      return
+    }
     if(!me.member||!me.baby||me.stopped)throw Error('请先加入已开启共享的家庭')
     if(s.scope&&s.scope!==me.scope){
       s.posts=[]

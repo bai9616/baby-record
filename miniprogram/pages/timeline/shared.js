@@ -175,6 +175,14 @@ async function refresh(p,status){
     }
   }catch(err){
     if(!valid(p,s))return
+    if(err.removed){
+      auth.select(false)
+      p.returnState=null
+      p.lateDraft=null
+      hide(p)
+      p.setData({...quickBlank,needsFamily:true,historyError:'',todoCount:0})
+      return
+    }
     if(err.renewed)return show(p)
     if(err.setup){
       lock(p,'')

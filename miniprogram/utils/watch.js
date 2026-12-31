@@ -396,4 +396,6 @@ function confirmedCard(event){
   if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==event.date)return null
   return {name:event.name,date:event.date,dates:[event.date]}
 }
-module.exports={card,confirmedCard,common:data.common}
+// PF R4: Only the common reminder and the recorded date are approved for display.
+const genericHint='打完留意发热、接种处红肿，不舒服及时就医'
+module.exports={card,confirmedCard,common:data.common,genericHint}

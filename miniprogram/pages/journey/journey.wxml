@@ -196,7 +196,7 @@
       <view class="agendaSection" wx:for="{{agenda}}" wx:key="kind" wx:for-item="section">
         <view class="title">{{section.title}}</view>
         <view class="agendaItem" wx:for="{{section.rows}}" wx:key="index">{{item.date}} · {{item.text}}</view>
-        <view class="sub" wx:if="{{section.kind==='watch'}}">打完留意发热、接种处红肿，不舒服及时就医</view>
+        <view class="sub" wx:if="{{section.kind==='watch'}}">{{watchHint}}</view>
       </view>
       <view wx:if="{{cards.length}}" class="title">{{legend==='photo'?'照片':legend==='record'?'记录':'记录和照片'}}</view>
     </block>
@@ -208,7 +208,7 @@
       </view>
       <view class="foldGrid {{pinching?'dragging':''}}" style="grid-template-rows:{{card.open?1-(compression||0):(expansion||0)}}fr"><view class="foldBody" aria-hidden="{{!card.open}}"><block wx:if="{{!calendar}}"><view wx:for="{{card.tasks}}" wx:key="id">{{item.done?"✓ ":""}}{{item.time}} · {{item.title}}</view><view class="remind" wx:for="{{card.plans}}" wx:key="index">💉 {{item}}</view><view wx:if="{{card.watch.length}}" class="watchCard">
         <view class="title">接种后观察</view>
-        <view>打完留意发热、接种处红肿，不舒服及时就医</view>
+        <view>{{watchHint}}</view>
       </view>
       </block>
       <view wx:for="{{card.pics}}" wx:key="id" class="frame">

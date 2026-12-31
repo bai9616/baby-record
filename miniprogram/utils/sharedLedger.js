@@ -92,7 +92,7 @@ async function sync(state,valid,status){
       !me.member?({none:'请先在成员管理中创建或加入家庭',pending:'正在等待家人批准',offered:'请到成员管理确认加入',legacy:'请到成员管理核对旧家庭'}[me.role]||'请核对家庭身份'):
       !me.baby?(me.owner?'开启宝宝共享后即可记录':'请等待家庭所有者开启宝宝共享，开启后点刷新'):
       '家庭权限已更新，请刷新'
-    throw Object.assign(Error(message),{locked:true,
+    throw Object.assign(Error(message),{locked:true,removed:me.role==='none'&&!me.member,
       suggestion:me.owner&&!me.baby?auth.babySuggestion(me):'',
       setup:me.member&&me.owner&&!me.stopped&&!me.baby?me.scope:'',
       renewed:!!(me.member&&me.member===state.me?.member&&me.baby&&!me.stopped&&me.scope&&state.scope!==me.scope)})

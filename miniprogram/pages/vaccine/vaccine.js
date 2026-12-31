@@ -110,7 +110,7 @@ Page({
     else this.tapVaccine(e)
   },
 
-  data: { born: false, groups: [], customs: [], checkups: [], editing: null },
+  data:{watchHint:require('../../utils/watch').genericHint, born: false, groups: [], customs: [], checkups: [], editing: null },
   onLoad(query){if(require('../../utils/onboarding').secondary())return;
     if(/^\d{4}-\d{2}-\d{2}$/.test(query.day))this.setData({ym:query.day.slice(0,7),selected:query.day})
   },

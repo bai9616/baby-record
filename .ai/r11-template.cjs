@@ -17,3 +17,11 @@ const account=text(render('me',{accountMode:true}))
 assert.ok(account.includes('记住登录')&&account.includes('90 天'))
 assert.ok(text(render('me',{accountMode:true,profile:{},details:true})).includes('退出所有设备'))
 console.log('PASS compiled WXML: feeding modes, task label, remember disclosure, revoke button')
+
+const hint=require('../miniprogram/utils/watch').genericHint
+const shown=text(render('vaccine',{watchHint:hint,savedWatch:[{name:'样例'}]}))
+assert.ok(shown.includes(hint))
+assert.ok(!text(render('vaccine',{watchHint:hint,savedWatch:[]})).includes(hint))
+const calendar=text(render('journey',{watchHint:hint,calendar:true,agenda:[{kind:'watch',rows:[{date:'2026-12-29',text:'样例'}]}]}))
+assert.ok(calendar.includes(hint))
+console.log('PASS R4 vaccine and calendar use the same generic reminder')

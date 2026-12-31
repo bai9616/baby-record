@@ -172,6 +172,7 @@ async function household(tx,uid,owner,e,now){
     check(who&&who.role!=='owner'&&(who===m||manager(m)&&(own||!manager(who))))
     g.members=g.members.filter(x=>x!==who)
     if(g.offer===who.id)g.offer=''
+    // Membership removal revokes this household only. Personal sessions remain valid.
     await tx.remove(membership(who.uid))
   }else if(action==='dissolve'){
     check(own&&e.confirm===true&&g.stopped,'请先停止共享并确认解散')

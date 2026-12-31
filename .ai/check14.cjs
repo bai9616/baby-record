@@ -29,7 +29,8 @@ page.editLog(tap)
 assert.equal(modal,null)
 const xml=fs.readFileSync('miniprogram/pages/journey/journey.wxml','utf8')
 assert.ok(xml.includes('/pages/vaccine/vaccine?day={{(calendar?calendarDate:selectedDay)||today}}'))
-assert.ok(xml.includes('打完留意发热、接种处红肿，不舒服及时就医'))
+assert.ok(xml.includes('{{watchHint}}'))
+assert.equal(require('../miniprogram/utils/watch').genericHint,'打完留意发热、接种处红肿，不舒服及时就医')
 const confirmed=require('../miniprogram/utils/watch').confirmedCard
 for(const date of ['2024-02-29','2026-12-31','2027-01-01']){
  const event={date,done:true,name:'样例'}
