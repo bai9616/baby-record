@@ -27,7 +27,7 @@ console.log('journey menu and date grouping OK')
 
 // R-052: allow calendar creation, keep the daily checklist on the record tab.
 assert.doesNotMatch(xml,/goTodos|todoCount|今日待办/)
-assert.match(xml,/bindtap="startTask">＋ 待办/)
+assert.match(xml,/bindtap="startTask">📋 待办<\/text>/)
 assert.match(xml,/bindtap="saveTask"/)
 page.data.calendarDate='2026-12-12'
 page.startTask()

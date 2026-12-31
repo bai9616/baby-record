@@ -4,7 +4,7 @@ function resetViews(){
   if(typeof wx.reLaunch==='function')wx.reLaunch({url:'/pages/me/me'})
 }
 const {call}=auth
-const empty = {familyTitle:"",familyCount:0,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
+const empty = {feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
 module.exports = {
   data:{...empty,accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
   onShow(){
@@ -19,6 +19,7 @@ module.exports = {
   },
   onHide(){
     this.active=false
+    this.copyTicket=null
     this.quick=false
     this.ticket=null
     this.setData(empty)
@@ -92,6 +93,24 @@ module.exports = {
       }
       this.run(op,{confirm:true,version:this.data.profile?.version||0})
     }})
+  },
+  openFeedback(){this.setData({feedbackOpen:true})},
+  keepFeedback(){},
+  feedbackInput(e){this.setData({feedbackText:e.detail.value})},
+  dismissFeedback(){this.copyTicket=null;this.setData({feedbackOpen:false,feedbackText:'',copying:false})},
+  copyFeedback(){
+    if(!this.active||!this.data.feedbackOpen||this.data.copying)return
+    const ticket=this.copyTicket={}
+    const text=this.data.feedbackText.trim()||'（没写内容）'
+    this.setData({copying:true})
+    const finish=ok=>{
+      if(!this.active||this.copyTicket!==ticket)return
+      if(ok)this.dismissFeedback()
+      else this.setData({copying:false})
+      wx.showToast({title:ok?'反馈已复制，发给开发者就行':'复制失败，请重试',icon:'none'})
+    }
+    try{wx.setClipboardData({data:'【小陶罐反馈】'+text+'\n页面：我的',success:()=>finish(true),fail:()=>finish(false)})}
+    catch(_){finish(false)}
   },
   toggleDetails(){this.setData({details:!this.data.details})},
   startLogin(){this.quick=true;return this.run('login',{confirm:true})},

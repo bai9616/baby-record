@@ -7,12 +7,8 @@ function day(t){
 function range(base,period){
   const start=new Date(base+'T00:00:00')
   const end=new Date(start)
-  if(period==='week'){
-    start.setDate(start.getDate()-(start.getDay()+6)%7)
-    end.setTime(start.getTime());end.setDate(end.getDate()+6)
-  }else if(period==='month'){
-    start.setDate(1);end.setMonth(end.getMonth()+1,0)
-  }
+  // Include the selected date and preceding 6 or 29 calendar days.
+  if(period==='week'||period==='month')start.setDate(start.getDate()-(period==='week'?6:29))
   return {period,fromDate:day(start),toDate:day(end),fromTime:'00:00',toTime:'23:59',expanded:false}
 }
 // Use the same half-open intervals as the detail rows, including partial sleep.

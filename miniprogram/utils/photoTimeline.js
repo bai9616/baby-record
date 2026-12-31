@@ -189,7 +189,7 @@ function dayGroups(db, opts) {
       day.pics.push(pic);
     }
     if (!family && CARE_LOG_TYPES.includes(r.type)) {
-      get(dayOfTs(r.ts)).logs.push({ ts: r.ts, text: fmtTime(r.ts) + "  " + title(r) });
+      get(dayOfTs(r.ts)).logs.push({ id:r.id,type:r.type,ts: r.ts, text: fmtTime(r.ts) + "  " + title(r) });
     }
   }
   if (!family) {
@@ -205,6 +205,10 @@ function dayGroups(db, opts) {
     // 排序内部字段不进展示对象（家人面不得带出拍摄时刻等元数据）
     day.pics.forEach(p => { delete p.sortTime; delete p.ts; });
     day.logs.sort((a, b) => a.ts - b.ts);
+    if(o.linkLogs){
+      day.logs.reverse()
+      day.logLinks=day.logs.map(l=>['feed','sleep','diaper'].includes(l.type)&&l.id?{id:l.id,type:l.type}:null)
+    }
     day.logs = day.logs.map(l => l.text);
     day.age = day.ageInfo ? day.ageInfo.label : "";
   }
@@ -228,5 +232,12 @@ function importSummary(appliedDrafts) {
   return { count: list.length, dates, days: dates.length,
     latestDate: dates.length ? dates[dates.length - 1] : "" };
 }
-module.exports = { STAGE_LABELS, isDate, addDays, addMonths, fullMonths, stageOf,
+// Count visible records and photos only. Linked photos are omitted from pics by dayGroups.
+function visibleCount(day,filter){
+  const entries=day.entries||[]
+  const records=filter==='photo'?0:entries.length+day.logs.length
+  const attached=filter==='record'?0:entries.reduce((n,r)=>n+(r.photos?.length||0),0)
+  return records+day.pics.length+attached
+}
+module.exports = { visibleCount, STAGE_LABELS, isDate, addDays, addMonths, fullMonths, stageOf,
   ageInfo, draftLabel, milestones, dayGroups, orderDates, pageWindow, importSummary };

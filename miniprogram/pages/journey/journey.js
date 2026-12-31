@@ -19,7 +19,7 @@ const titles={note:'成长日记',vaccine:'疫苗体检'}
 const emojis=['🌱','🤰','🎂','🍼','🧸','🎒']
 const range=R.stageRange
 Page({
-  data:{watchCommon:require('../../utils/watch').common,reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:14,first:false,pendingCleanups:[],pendingCleanup:'',cleanupSaveFailed:false,growthSheet:null,growthList:[],hasDraft:false},
+  data:{reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:14,first:false,pendingCleanups:[],pendingCleanup:'',cleanupSaveFailed:false,growthSheet:null,growthList:[],hasDraft:false},
   onLoad(){wx.hideShareMenu();this.refreshCleanup()}, // R-021-01 重启读回待清理队列，提供重试入口
   // D-45 导入代次：切家人预览/取消/卸载都递增代次，旧导入/保存回调凭旧 token 一律失效，
   // 不得把含坐标/故事的私密草稿或诊断写回（尤其家人预览）。不是仅隐藏按钮。
@@ -309,7 +309,7 @@ Page({
     // R-045-T01 同日统一组装：照片按拍摄时间升序、日记/测量/体检/接种各一处、
     // 里程碑生成展示不写库、家人严格 family===true（逻辑在 photoTimeline 独立模块）。
     // 去重按实际展示集合：父日记不在当前成长列表页时子照片进照片墙，不漏显不重复。
-    const groups=T.dayGroups(db,{family,today,events:this.data.album?[]:V.events(db),
+    const groups=T.dayGroups(db,{linkLogs:true,family,today,events:this.data.album?[]:V.events(db),
       shownParentIds:growthPage.map(r=>r.id),
       vaccineNames:Object.fromEntries(S.VACCINES.map(v=>[v[0],v[2]])),
       checkupNames:Object.fromEntries(S.CHECKUP_NODES.map(v=>[v[0],v[2]])),
@@ -337,7 +337,7 @@ Page({
       const daily=date=>groups[date]||(groups[date]={date,entries:[],pics:[],logs:[],plans:[],milestones:[]})
       const watch=require('../../utils/watch')
       for(const event of V.events(local)){
-        const info=watch.card(event)
+        const info=watch.confirmedCard(event)
         if(!info)continue
         for(const date of info.dates){
           if(!inStage(date))continue
@@ -378,16 +378,18 @@ Page({
       const big=c.milestones.length>0||c.plans.length>0
       const open=this.data.openDays?.[d]??!this.data.foldAll
       const filter=grid&&this.data.legend
-      return {...c,big,open,watch:filter&&filter!=='watch'?[]:c.watch||[],tasks:filter&&filter!=="todo"?[]:c.tasks||[],...(filter&&filter!=='plan'?{plans:[]}:{}),
+      const visible={...c,big,open,watch:filter&&filter!=='watch'?[]:c.watch||[],tasks:filter&&filter!=="todo"?[]:c.tasks||[],...(filter&&filter!=='plan'?{plans:[]}:{}),
         ...(filter&&filter!=='record'?{logs:[],milestones:[],entries:filter==='photo'?c.entries.filter(x=>x.photos?.length):[]}:{}),
         ...(filter&&filter!=='photo'?{pics:[]}:{} )}
+      visible.itemCount=T.visibleCount(visible,filter)
+      return visible
     })
     const actions=family||this.data.album?[]:(types[stop]||[]).map(k=>({k,title:titles[k]||S.TYPES[k].label}))
     const pending=family||this.data.album?[]:M.todayTodos(db,S.todayStr()).filter(t=>!t.done)
     const focus=pending.find(t=>t.vaccine) || pending[0]
     const selGroup=sel?groups[sel]:null
     const selDetail=sel?{date:sel,entries:selGroup?.entries||[],age:selGroup?selGroup.age:T.draftLabel(sel,db.baby.birth,db.due),
-      pics:selGroup?selGroup.pics:[],logs:selGroup?selGroup.logs:[],plans:selGroup?selGroup.plans:[],
+      pics:selGroup?selGroup.pics:[],logLinks:selGroup?.logLinks||[],logs:selGroup?selGroup.logs:[],plans:selGroup?selGroup.plans:[],
       milestones:selGroup?selGroup.milestones:[]}:null
     // R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（如未来阶段）禁用实际补录
     const hist=family?null:this.histRange(db,stop)
@@ -452,8 +454,10 @@ Page({
     this.visit(stop)
   },
   setupField(e){
+    if(!this.data.first||!this.data.setup)return
     const {field,value}=e.currentTarget.dataset
-    this.setData({setup:{...this.data.setup,[field]:value??e.detail.value}})
+    const clear=field==='mode'&&this.data.pending===1&&this.data.setup.mode===value
+    this.setData({setup:{...this.data.setup,[field]:clear?'':(value??e.detail.value)}})
   },
   birthChange(e){this.setData({picked:e.detail.value})},
   cancelBirth(){this.setData({birthday:false})},
@@ -467,7 +471,10 @@ Page({
       if(R.current(db)>=0||this.data.album||(accountMode.familyOnly?this.setupToken!==auth.token()||!auth.token():auth.selected()))return tip('档案已变化，请重新进入')
       db.baby.name=x.name.trim()
       db.caregiver=x.relation.trim()
-      if(stop===1)db.due=picked
+      if(stop===1){
+        db.due=picked
+        if(x.mode)require('../../utils/feeding').configure(db,'local','born',x.mode)
+      }
       if(stop>=2){
         db.baby.birth=picked
         if(x.gender)db.baby.gender=x.gender
@@ -531,6 +538,27 @@ Page({
     this.keepBrowse=true
     // R-029-01（第二次整改）把浏览站点（非持久当前站）传给表单，表单内改日期/保存都按该站重算拦截
     wx.navigateTo({url:'/pages/record/record?type='+k+'&day='+day+'&stop='+this.data.stop})
+  },
+  goRecord(){wx.switchTab({url:'/pages/timeline/timeline'})},
+  editLog(e){
+    if(this.data.family)return
+    const {date,index}=e.currentTarget.dataset
+    const group=this.data.selDetail?.date===date?this.data.selDetail:this.data.cards?.find(c=>c.date===date)
+    const link=group?.logLinks?.[index]
+    if(!link)return
+    if(this.data.album){
+      const state=this.albumState
+      if(!this.data.albumWrite||!state||state.token!==auth.token()||!link.id.startsWith('shared:'))return tip('此记录仅供查看')
+      return require('../../utils/journeyEdit').open(link.id.slice(7),state)
+    }
+    if(auth.selected()||accountMode.familyOnly)return tip('请重新核对家庭权限')
+    try{
+      const row=S.load().records.find(r=>r.id===link.id&&r.type===link.type)
+      if(!row||R.dayOf(row.ts)!==date)return tip('记录已变化，请刷新')
+      if(row.items||row.ongoing)return tip('请在记录页查看这笔记录')
+      this.keepBrowse=true
+      wx.navigateTo({url:'/pages/record/record?type='+row.type+'&id='+encodeURIComponent(row.id)})
+    }catch(_){tip('记录读取失败，请重试')}
   },
   goSettings(){this.keepBrowse=true;wx.navigateTo({url:'/pages/settings/settings'})}, // 78 返回保留回看站/选中日
   toggleDay(e){

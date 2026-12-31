@@ -122,3 +122,16 @@ page{background:#FDFBF7}
 .circle{width:60rpx;height:60rpx;border-width:3rpx;font-size:30rpx}
 .rail:before{top:44rpx}
 .jarTools .jarPhoto,.jarTools .jarWrite{background:transparent;color:#4A302B;text-align:left}
+
+.compactDay .title,.compactDay .age{white-space:nowrap;font-size:22rpx;font-weight:500}
+.compactDay .age{font-size:21rpx}
+
+.welcome .stagebtn{display:flex;justify-content:center;align-items:center;height:112rpx;padding:0}
+.stageemoji,.stageTrigger,.calendarTool{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;width:80rpx;height:80rpx;background:#f6e5d9}
+.stageTrigger{margin-left:16rpx;width:62rpx;height:62rpx;font-size:32rpx;border:2rpx solid #a44230}
+.stage0{background:#d5ecde}.stage1{background:#fae1e1}.stage2{background:#faedd7}.stage4{background:#f4e2c9}.stage5{background:#e4ebfc}
+.page .jarTools{gap:10rpx;flex-wrap:nowrap;justify-content:flex-end}
+.page .jarTools>view{flex:0 0 auto;font-size:25rpx}
+.page .jarTools .pill{font-size:24rpx;padding:14rpx 10rpx;white-space:nowrap}
+.jarTools .jarWrite{margin-right:auto}
+.calendarTool{font-size:30rpx;flex-shrink:0}

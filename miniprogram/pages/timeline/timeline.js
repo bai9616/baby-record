@@ -84,14 +84,17 @@ Page(shared.bind({
     const r=require('../../utils/careReference').review(this.careData())
     this.setData({milkReview:this.data.milkReview?null:r})
   },
-  toggleExtras() { this.setData({ extras: !(this.data.extras || this.data.panel), panel: "" }); },
+  toggleExtras() { this.setData({ extras: !(this.data.extras || (this.data.panel && this.data.panel!=='todo')), panel: "" }); },
   togglePanel(e) {
     const key = e.currentTarget.dataset.panel;
     this.setData({ panel: this.data.panel === key ? "" : key });
   },
   toggleCustom() { this.setData({ showCustom: !this.data.showCustom }); },
   onShow(){
-    if(this.data.night)this.paintNight(true)
+    let night=!!this.data.night
+    try{night=wx.getStorageSync('tinyjar-record-night-v1')===true}catch(_){}
+    if(night!==this.data.night)this.setData({night})
+    if(night)this.paintNight(true)
     return require('../../utils/resumeFamily')(this,()=>this.showRecords())
   },
   retryResume(){this.onShow()},
@@ -180,7 +183,7 @@ Page(shared.bind({
   },
   clearSleepTimer() { if (this.sleepTimer) { clearInterval(this.sleepTimer); this.sleepTimer = null; } },
   onHide(){if(this.data.night)this.paintNight(false);this.stageContext=null;this.setData({stageTools:null});this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
-  onUnload(){this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
+  onUnload(){if(this.data.night)this.paintNight(false);this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
   toggleSleep(e) {
     if (this.data.selectedDay && this.data.selectedDay !== S.todayStr()) {
       wx.showToast({ title: "补录日不能实时计时，回今天再操作", icon: "none" }); return; }
@@ -335,6 +338,8 @@ Page(shared.bind({
   // R-045 分类详情：汇总三列点开，自定义跨天起止，只统计交集。
   toggleNight(){
     const night=!this.data.night
+    try{wx.setStorageSync('tinyjar-record-night-v1',night)}
+    catch(_){wx.showToast({title:'开关未保存，仅本次生效',icon:'none'})}
     this.setData({night})
     this.paintNight(night)
   },

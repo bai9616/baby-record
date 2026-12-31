@@ -148,6 +148,13 @@ async function refresh(p){
     if(!valid(p,s))return
     render(p)
     p.setData({sharedError:s.problem||''})
+    const ticket=s.editTicket
+    s.editTicket=null
+    if(ticket){
+      if(require('../../utils/journeyEdit').allowed(ticket,s)&&detailInfo(p,ticket.id).canChange){
+        changeDetail(p,ticket.id,'edit')
+      }else wx.showToast({title:'记录已变化或无编辑权限',icon:'none'})
+    }
   }catch(err){
     if(!valid(p,s))return
     if(err.renewed)return show(p)
@@ -180,7 +187,7 @@ function show(p){
   p.loadQuickOrder?.()
   p.localQuick={}
   for(const k of Object.keys(quickBlank))p.localQuick[k]=p.data[k]??quickBlank[k]
-  const s=p.ledger={started:Date.now(),rows:new Map(),cursor:0,token:auth.token()}
+  const s=p.ledger={editTicket:require('../../utils/journeyEdit').take(auth.token()),started:Date.now(),rows:new Map(),cursor:0,token:auth.token()}
   const sharedOrder=require('../../utils/quickOrder').read().map(k=>({key:k==='feed'?'milk':k,title:({feed:'喂奶',sleep:'睡眠',diaper:'尿布'})[k]}))
   const order=require('../../utils/quickOrder')
   p.setData({...blank,...quickBlank,quickStyle:order.layout(order.read()),sharedOrder,familyLoading:true,sharedMode:true,selectedDay:L.day(Date.now()),sharedDay:L.day(Date.now()),sharedToday:L.day(Date.now())})

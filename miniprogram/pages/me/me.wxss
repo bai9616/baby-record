@@ -12,3 +12,21 @@ navigator+navigator{border-top:1rpx solid #f6e2d9}
 text{color:#a44230;font-size:28rpx;font-weight:400;max-width:50%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 
 .card .familyEntry{background:#a44230;color:white;border-radius:28rpx;padding:26rpx 32rpx;margin-top:32rpx;align-items:center}
+
+.feedbackMask{position:fixed;inset:0;z-index:90;background:rgba(44,29,21,.32);display:flex;align-items:flex-end}
+.feedbackPanel{width:100%;box-sizing:border-box;background:#fdfbf7;border-radius:40rpx 40rpx 0 0;padding:36rpx 32rpx calc(32rpx + env(safe-area-inset-bottom))}
+.feedbackPanel .hint{margin:20rpx 0}
+.feedbackTitle{display:flex;justify-content:space-between;font-weight:700;font-size:36rpx}
+.feedbackPanel textarea{box-sizing:border-box;width:100%;padding:20rpx;margin-top:14rpx;background:white;border-radius:20rpx;height:200rpx}
+.feedbackPanel button{background:#a44230;color:white;border-radius:24rpx}
+
+.wrap .hero-big{font-size:52rpx;font-weight:750}
+.wrap .card{margin-top:30rpx;border-radius:36rpx;padding:36rpx}
+.familyName{font-size:38rpx;font-weight:700;overflow-wrap:anywhere}
+.familyCard .familyEntry{justify-content:center;font-size:30rpx;height:96rpx;padding:0}
+.wrap .mineList{padding:0 36rpx}
+.mineList navigator,.mineAccount{font-size:30rpx;font-weight:400;display:flex;align-items:center;justify-content:space-between;min-height:104rpx;padding:0}
+.wrap .mineAccount{padding:0 36rpx;overflow-wrap:anywhere}
+.mineList text,.mineAccount text{color:#a59b90;font-size:36rpx}
+.mineFeedback{margin:34rpx auto;background:transparent;font-size:26rpx;color:#82756b}
+.mineFeedback::after{border:0}

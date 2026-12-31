@@ -1,11 +1,6 @@
 <view class="card" wx:if="{{savedWatch.length}}">
   <view class="card-title">接种后观察</view>
-  <view>{{watchCommon.onSite}}</view>
-  <view style="color:#982916;font-weight:bold">{{watchCommon.emergency}}</view>
-  <view wx:for="{{savedWatch}}" wx:key="index" style="color:#982916">{{item.urgent}}</view>
-  <view>{{watchCommon.urgent}}</view>
-  <view wx:for="{{savedWatch}}" wx:key="index">{{item.name}} · {{item.watch}} {{item.possible}} {{item.action}}</view>
-  <view>{{watchCommon.home}} {{watchCommon.consult}} {{watchCommon.context}}</view>
+  <view>打完留意发热、接种处红肿，不舒服及时就医</view>
   <button bindtap="dismissWatch">知道了</button>
 </view>
 <view class="wrap" wx:if="{{inherited}}">
@@ -108,10 +103,7 @@
     style="position:fixed;left:0;right:0;bottom:0;background:#fff;z-index:11;border-radius:40rpx 40rpx 0 0;padding:40rpx 40rpx calc(40rpx + env(safe-area-inset-bottom));max-height:85vh;overflow-y:auto;">
     <view style="font-size:34rpx;font-weight:700;">{{editing.title}}</view>
     <view wx:if="{{editing.watch}}" class="hint">
-      <view style="color:#982916;font-weight:bold">接种后观察 · {{watchCommon.emergency}} {{editing.watch.urgent}}</view>
-      <view>{{watchCommon.urgent}}</view><view>{{watchCommon.historySite}}</view>
-      <view>{{editing.watch.watch}} {{editing.watch.possible}} {{editing.watch.action}}</view>
-      <view>{{watchCommon.home}} {{watchCommon.consult}} {{watchCommon.context}}</view>
+      <view>打完留意发热、接种处红肿，不舒服及时就医</view>
     </view>
     <block wx:if="{{editing.kind === 'custom'}}">
       <view class="field-label">疫苗名称</view>

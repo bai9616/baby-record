@@ -1,6 +1,11 @@
 <block wx:if="{{accountMode}}">
-  <view class="hero-big" wx:if="{{profile}}">{{familyTitle||'我的'}}</view><view class="hint" wx:if="{{familyCount}}">{{familyCount}} 位家人一起记</view>
-  <view class="card">
+  <view class="hero-big" wx:if="{{profile}}">我的</view>
+  <view class="card familyCard" wx:if="{{profile&&!checking}}">
+    <view class="familyName">{{familyTitle||'宝宝与家庭'}}</view>
+    <view class="hint" wx:if="{{familyCount}}">{{familyCount}} 位家人</view>
+    <navigator class="familyEntry" url="/pages/family/family">宝宝与家庭</navigator>
+  </view>
+  <view class="card accountActions" wx:if="{{!profile||details||editing||security||checking||error}}">
     <view wx:if="{{checking}}">
       注销结果待确认
       <button disabled="{{busy}}" bindtap="progress">查询注销进度</button>
@@ -26,8 +31,6 @@
         <button disabled="{{busy}}" bindtap="cancel">返回</button>
       </view>
       <block wx:else>
-        <navigator class="familyEntry" url="/pages/family/family">宝宝与家庭 <view>›</view></navigator>
-        <button bindtap="toggleDetails">{{details?'收起设置':'账号设置'}}</button>
         <block wx:if="{{details}}">
         <button bindtap="edit">编辑资料</button>
         <button wx:if="{{!bound||ownLocal}}" bindtap="bindLocal">{{ownLocal?'解除本机档案保护':'关联本机档案'}}</button>
@@ -49,12 +52,24 @@
     </block>
     <view wx:if="{{error}}" class="notice">{{error}}</view>
   </view>
-  <view class="hint">登录不会上传本机日记、照片和记录。换机请使用原设备的完整备份恢复。</view>
-  <view class="card">
-
-    <navigator url="/pages/vaccine/vaccine">接种计划 ›</navigator>
-    <navigator url="/pages/vault/vault">备份与恢复 ›</navigator>
-    <navigator url="/pages/settings/settings">设置 ›</navigator>
-    <button open-type="feedback">向开发者反馈</button>
+  <view wx:if="{{!profile||details}}" class="hint">登录不会上传本机日记、照片和记录。换机请使用原设备的完整备份恢复。</view>
+  <view class="card mineList">
+    <navigator url="/pages/growth/growth">成长记录<text>›</text></navigator>
+    <navigator url="/pages/vaccine/vaccine">接种计划<text>›</text></navigator>
+    <navigator url="/pages/care/care">交接提醒报告<text>›</text></navigator>
+    <navigator url="/pages/vault/vault">备份与恢复<text>›</text></navigator>
+    <navigator url="/pages/settings/settings">档案与设置<text>›</text></navigator>
+  </view>
+  <view wx:if="{{profile&&!checking}}" class="card mineAccount" bindtap="toggleDetails">账号：{{profile.nickname}}<text>{{details?'⌃':'›'}}</text></view>
+  <button class="mineFeedback" bindtap="openFeedback">向开发者反馈</button>
+  <view class="feedbackMask" wx:if="{{feedbackOpen}}" bindtap="dismissFeedback">
+    <view class="feedbackPanel" catchtap="keepFeedback">
+      <view class="feedbackTitle">向开发者反馈<text bindtap="dismissFeedback" aria-label="关闭">✕</text></view>
+      <view class="hint">写下哪里不好用，复制后发给开发者就行。</view>
+      <view>想说的话</view>
+      <textarea maxlength="-1" value="{{feedbackText}}" bindinput="feedbackInput" placeholder="比如：半夜喂奶时按钮太小……" cursor-spacing="90"/>
+      <view class="hint">复制时会带上：当前页面「我的」</view>
+      <button disabled="{{copying}}" bindtap="copyFeedback">复制反馈</button>
+    </view>
   </view>
 </block>

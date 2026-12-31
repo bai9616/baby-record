@@ -110,7 +110,7 @@ Page({
     else this.tapVaccine(e)
   },
 
-  data: { watchCommon:require("../../utils/watch").common, born: false, groups: [], customs: [], checkups: [], editing: null },
+  data: { born: false, groups: [], customs: [], checkups: [], editing: null },
   onLoad(query){
     if(/^\d{4}-\d{2}-\d{2}$/.test(query.day))this.setData({ym:query.day.slice(0,7),selected:query.day})
   },
@@ -174,8 +174,8 @@ Page({
     const db = S.load(); const id = e.currentTarget.dataset.id;
     const v = V.catalog.find(x => x[0] === id);
     const rec = db.vaccines[id] || {};
-    this.setData({ watchCommon:require("../../utils/watch").common, editing: {
-      watch:require('../../utils/watch').card({id,date:rec.date,done:!!rec.date,name:v[2]}),
+    this.setData({ editing: {
+      watch:require('../../utils/watch').confirmedCard({id,date:rec.date,done:!!rec.date,name:v[2]}),
       kind: "vaccine", id, title: "💉 " + v[2],
       plan:V.rows(db).find(o=>o.id===id).date || '', date: rec.date || '', place: rec.place || "", note: rec.note || "",
       marked: !!db.vaccines[id]
@@ -186,7 +186,7 @@ Page({
     const db = S.load(); const id = e.currentTarget.dataset.id || "";
     const c = db.customVaccines.find(x => x.id === id) || {};
     this.setData({ editing: {
-      watch:require('../../utils/watch').card({kind:'custom',id,date:c.date,done:!!c.date,name:c.name}),
+      watch:require('../../utils/watch').confirmedCard({kind:'custom',id,date:c.date,done:!!c.date,name:c.name}),
       kind: "custom", id, title: "💉 " + (id ? "自定义疫苗" : "添加自定义疫苗"),
       name: c.name || "", plan: c.plan || "", date: c.date || "", note: c.note || "",
       marked: !!id
@@ -238,7 +238,7 @@ Page({
     this.setData({ym:(ed.date||ed.plan||S.todayStr()).slice(0,7),selected:""}); this.refresh();
     if(ed.kind==='vaccine'&&!ed.marked&&ed.atSite&&ed.date===S.todayStr()){
       const watch=require('../../utils/watch')
-      this.setData({watchCommon:watch.common,savedWatch:V.events(db).filter(x=>x.done&&x.date===ed.date).map(watch.card).filter(Boolean)})
+      this.setData({savedWatch:V.events(db).filter(x=>x.done&&x.date===ed.date).map(watch.confirmedCard).filter(Boolean)})
       wx.pageScrollTo?.({scrollTop:0,duration:0})
     }
   },

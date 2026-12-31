@@ -72,6 +72,24 @@ async function test(){
    assert.equal(timeline.data.summary.feedCount,1)
    assert.equal(timeline.careData().records.find(x=>x.kind==='喝水').ml,20)
    const scopeId=timeline.data.house.scope
+   const row=[...timeline.ledger.rows.values()].find(r=>r.type==='readyMilk')
+   assert.ok(row)
+   const state={token:auth.token(),scope:scopeId}
+   const links=require('../miniprogram/utils/photoTimeline').dayGroups({baby:{},records:require('../miniprogram/utils/pastView').care([row])},{linkLogs:true})
+   const day=Object.values(links).find(d=>d.logLinks?.length)
+   assert.ok(day)
+   timeline.onHide()
+   journey.albumState=state
+   journey.setData({cards:[day],album:true,albumWrite:true})
+   let routed=false
+   wx.switchTab=o=>{assert.equal(o.url,'/pages/timeline/timeline');routed=true}
+   journey.editLog(event({date:day.date,index:0}))
+   assert.ok(routed)
+   timeline.onShow()
+   await wait()
+   assert.equal(timeline.data.late?.editId,row.id)
+   assert.equal(timeline.data.late.customMl,'110')
+   timeline.setData({late:null})
    const old=await handle(tx,user,{action:'account',op:'household',session:auth.token(),command:'pull',scope:scopeId,cursor:0})
    assert.deepEqual(old.rows.map(r=>r.type),['food','milk'])
    assert.equal(old.rows[0].value,'喝水 20 ml')
