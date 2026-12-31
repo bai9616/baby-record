@@ -160,3 +160,14 @@ page{background:#FDFBF7}
 .icon-diaper{background:#f8edc8}.icon-sleep{background:#e9e6fc}
 .tl .log{display:flex;align-items:center;gap:12rpx;font-size:26rpx;padding:18rpx 0}
 .logText{flex:1}
+
+.monthNav{display:flex;align-items:center;justify-content:space-between;width:100%}
+.monthNav picker{color:#402b24;font-size:31rpx;font-weight:650}
+.monthNav text{display:flex;align-items:center;justify-content:center;width:76rpx;height:68rpx;border-radius:40rpx;background:#f6ede5;color:#a44230;font-size:37rpx}
+.monthGrid .cell{box-sizing:border-box;border:3rpx solid transparent;padding:13rpx 0}
+.monthGrid .chosen{background:transparent;border-color:#a44230;border-radius:22rpx}
+.monthGrid .legend{padding:16rpx 0;gap:4rpx;justify-content:space-between;flex-wrap:nowrap}
+.legend text{font-size:21rpx;color:#513b30;border:1rpx solid #ebe1da;border-radius:40rpx;white-space:nowrap;padding:15rpx 8rpx}
+.legend text:before{content:"●";font-size:17rpx;color:#a44230;margin-right:4rpx}
+.legend .keyRecord:before{color:#ce9773}.legend .keyPhoto:before{color:#397768}.legend .keyTodo:before{color:#8351a1}.legend .keyWatch:before{color:#c85a10}
+.legend .picked{border-color:#a44230;background:#faeee6}

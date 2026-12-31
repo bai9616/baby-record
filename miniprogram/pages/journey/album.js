@@ -129,6 +129,7 @@ async function refresh(p,page){
     p.setData({archiveScope:s.scope,albumRange:me.startDay?me.startDay+' 至 '+(me.endDay||'不限'):'',albumWrite:r.write,
       albumMore:!full&&r.page>0,albumOlder:!full&&page!==undefined,albumError:'',today:day(me.serverTime||Date.now())})
     p.draw()
+    p.consumeGrowth?.(s.scope)
   }catch(err){
     if(valid(p,s)){
       s.posts=[];s.care=[];s.cursor=0;s.history=null

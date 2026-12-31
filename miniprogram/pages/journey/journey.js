@@ -86,6 +86,7 @@ Page({
     this.setData({current,stop,today,first,scrollTo:'st'+Math.max(stop,0),
       month:keep?this.data.month:'',calendarDate:keep?this.data.calendarDate:'',selectedDay:keep?this.data.selectedDay:''})
     this.draw()
+    if(!first)this.consumeGrowth()
   },
 
   // R-045 成长记录：日记/身高体重/里程碑/独立体检，草稿单独保存，切换不丢。
@@ -111,11 +112,20 @@ Page({
     const day=e.currentTarget.dataset.day
     this.setData({growthDays:this.data.growthDays.map(g=>g.day===day?{...g,open:!g.open}:g)})
   },
+  consumeGrowth(scope=''){
+    const ticket=require('../../utils/growthHandoff').take(scope)
+    if(!ticket)return
+    if(this.data.family||this.data.first||this.data.album&&!this.data.albumWrite||this.data.hasDraft||this.data.growthSheet){
+      tip(this.data.hasDraft?'请先处理已有成长草稿':'暂时不能新增成长记录')
+      return
+    }
+    this.openGrowth({currentTarget:{dataset:{kind:ticket.kind}},day:ticket.day})
+  },
   openGrowth(e){
     if(this.data.jarPanel)this.setData({jarPanel:""})
     if(this.data.family)return;
     const kind=e.currentTarget.dataset.kind;
-    const day=this.data.selectedDay||S.todayStr();
+    const day=e.day||this.data.selectedDay||S.todayStr();
     const sheet={kind,title:this.growthTitles[kind],date:day,text:'',height:'',weight:'',
       photos:[],removedIds:[],shared:false,error:'',editId:'',base:'',origTs:null,photoBase:{}};
     if(this.data.album){
@@ -370,7 +380,7 @@ Page({
     dates=T.orderDates(dates,today)
     // 复审整改 P2：选日与全部视图互斥——选日时不渲染全部卡片，
     // 照片/里程碑/日志只在选日详情出现一次；回到全部恢复分页。
-    const grid=this.data.calendar&&!family?require('../../utils/journeyMonth')(month,dates,groups,this.data.legend,this.data.calendarDate):null
+    const grid=this.data.calendar&&!family?require('../../utils/journeyMonth')(month,dates,groups,this.data.legend,this.data.calendarDate,today):null
     if(grid)dates=grid.matches
     if(grid)dates=dates.filter(d=>{
       const g=groups[d],f=this.data.legend
@@ -414,7 +424,7 @@ Page({
       if(prev)group.open=prev.open
     }
     const historyAvailable=!!(!family&&db.baby.birth&&T.addMonths(db.baby.birth,72)&&T.addMonths(db.baby.birth,72)<=today)
-    this.setData({historyAvailable,month,agenda,cells:grid?.cells||[],growthList:shownGrowth,growthDays,hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,
+    this.setData({historyAvailable,month,monthTitle:month.replace('-', ' 年 ')+' 月',agenda,cells:grid?.cells||[],growthList:shownGrowth,growthDays,hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,
       more:!sel&&win.more,birth:family?'':db.baby.birth,selectedDay:sel,
       futureStage:!!(loMonth&&loMonth>today),empty:!sel&&!cards.length&&!agenda?.length&&(!!grid||!growthList.length),stageName:family?'':(R.labels[stop]||''),selDetail,
       rangeFrom:hist?hist[0]:'',rangeTo:hist?hist[1]:today,canAdd:!!hist,
@@ -448,6 +458,14 @@ Page({
     const calendar=!this.data.calendar
     const axisDate=calendar?this.data.selectedDay:this.data.axisDate
     this.setData({calendar,axisDate:axisDate||'',selectedDay:calendar?'':axisDate||'',limit:14});this.draw();if(this.data.album)album.refresh(this)},
+  shiftMonth(e){
+    const [year,month]=this.data.month.split('-').map(Number)
+    const delta=Number(e.currentTarget.dataset.step)
+    if(![-1,1].includes(delta))return
+    const next=new Date(year,month-1+delta,1)
+    if(next.getFullYear()<1900||next.getFullYear()>2099)return
+    this.selectMonth({detail:{value:R.dayOf(next).slice(0,7)}})
+  },
   selectMonth(e){this.setData({month:e.detail.value,calendarDate:'',limit:14});this.draw()},
   selectDate(e){this.setData({calendarDate:e.currentTarget.dataset.date||'',limit:14});this.draw()},
   filterMonth(e){

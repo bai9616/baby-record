@@ -192,7 +192,7 @@ Page(shared.bind({
         batch:s.me.write&&batch?{...batch}:null}
     }else this.returnState=null
     if(this.data.night)this.paintNight(false);this.stageContext=null;this.setData({stageTools:null});this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
-  onUnload(){this.returnState=null;if(this.data.night)this.paintNight(false);this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
+  onUnload(){this.lateDraft=null;this.returnState=null;if(this.data.night)this.paintNight(false);this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
   toggleSleep(e) {
     if (this.data.selectedDay && this.data.selectedDay !== S.todayStr()) {
       wx.showToast({ title: "补录日不能实时计时，回今天再操作", icon: "none" }); return; }
@@ -395,8 +395,15 @@ Page(shared.bind({
       fromDate: day, fromTime: "00:00", toDate: day, toTime: "23:59", rows: [], stats: null, error: "" };
     this.setData({ detail }); this.refreshDetail();
   },
+  switchDetail(e){
+    const type=e.currentTarget.dataset.type
+    const title={feed:'喂奶详情',diaper:'尿布详情',sleep:'睡眠详情'}[type]
+    if(!title||!this.data.detail)return
+    this.setData({detail:{...this.data.detail,type,title,expanded:false}})
+    this.refreshDetail()
+  },
   closeDetail() { this.setData({ detail: null }); },
-  detailInput(e) { const d = { ...this.data.detail, [e.currentTarget.dataset.k]: e.detail.value };
+  detailInput(e) { const d = { ...this.data.detail, period:'custom',expanded:false,[e.currentTarget.dataset.k]: e.detail.value };
     this.setData({ detail: d }); this.refreshDetail(); },
   refreshDetail() {
     const d = this.data.detail; if (!d) return;
@@ -416,7 +423,9 @@ Page(shared.bind({
           (r.clippedMin !== r.durationMin ? "（本段 " + S.fmtDuration(r.clippedMin) + "）" : ""),
       sub: d.type === "feed" && r.intervalMin !== null ? "距上次 " + S.fmtDuration(r.intervalMin)
         : d.type === "sleep" && r.awakeBeforeMin !== null ? "睡前清醒 " + S.fmtDuration(r.awakeBeforeMin) : "" }));
-    this.setData({ detail: { ...d, rows, visibleRows:d.expanded?rows:rows.slice(0,10),trend:d.period==='day'?[]:Period.trend(this.careData().records,d.type,from,to),stats: out.stats, error: "" } });
+    const chronological=rows.slice().sort((a,b)=>a.ts-b.ts)
+    const water=rows.filter(x=>x.kind==='喝水')
+    this.setData({ detail: { ...d, waterMl:water.reduce((sum,x)=>sum+(Number(x.ml)||0),0),waterCount:water.length,rows, visibleRows:d.expanded?chronological:chronological.slice(0,10),trend:d.period==='day'?[]:Period.trend(this.careData().records,d.type,from,to),stats: out.stats, error: "" } });
   },
   editDetail(e) { const { id } = e.currentTarget.dataset;
     if(this.data.sharedMode)return shared.changeDetail(this,id,"edit");
@@ -434,6 +443,12 @@ Page(shared.bind({
     this.lateSeg(e)
   },
   openLate(e) {
+    const draft=this.lateDraft
+    this.lateDraft=null
+    if(draft&&draft.scope===this.ledger?.scope&&draft.token===require('../../utils/session').token()&&draft.owner===require('../../utils/localScope').current()&&(!this.data.sharedMode||this.data.house?.write)&&draft.form.date===this.data.selectedDay&&(!e?.currentTarget?.dataset?.tab||e.currentTarget.dataset.tab===draft.form.tab)&&!(this.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(draft.form.feedKind))){
+      this.setData({late:draft.form})
+      return
+    }
     const tab = (e && e.currentTarget && e.currentTarget.dataset.tab) || "feed";
     const db = this.careData(), day = this.data.selectedDay || S.todayStr();
     const now = new Date();
@@ -444,7 +459,18 @@ Page(shared.bind({
       customMl: "", mlMissing: false, minutes: "", food: "", diaperKind: X.normalizeDiaperKind(db.records.filter(r=>r.type==="diaper").sort((a,b)=>b.ts-a.ts)[0]?.kind||"尿"),
       startDate: day, startTime: "12:00", endDate: day, endTime: "13:00", note: "", error: "", savedMsg: "" } });
   },
-  closeLate() { this.setData({ late: null }); },
+  backfillGrowth(e){
+    const {late,sharedMode,house}=this.data
+    if(!late||late.editId||sharedMode&&(!house?.write||!this.ledger?.scope))return
+    const kind=e.currentTarget.dataset.kind
+    if(!['growth','diary'].includes(kind))return
+    require('../../utils/growthHandoff').open(kind,late.date,sharedMode?this.ledger.scope:'')
+  },
+  closeLate() {
+    const {late}=this.data
+    if(late&&!late.editId)this.lateDraft={form:late,scope:this.ledger?.scope,token:require('../../utils/session').token(),owner:require('../../utils/localScope').current()}
+    this.setData({late:null})
+  },
   lateTab(e) { this.setData({ late: { ...this.data.late, tab: e.currentTarget.dataset.tab, error: "" } }); },
   lateInput(e) { this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.detail.value, error: "" } }); },
   lateSeg(e) { const {k,v}=e.currentTarget.dataset;

@@ -103,3 +103,15 @@ assert.equal(saved.vaccines.a.oldField,42)
 assert.equal(saved.vaccines.a.date,'2024-03-05')
 S.load=oldLoad;S.save=oldSave
 console.log('PASS 6+ history, formula visibility, read-only, account sheet and rescheduling')
+
+const tabs=xml.slice(xml.indexOf('class="backfillTabs"'),xml.indexOf('<block wx:if="{{late.tab'))
+assert.equal((tabs.match(/bindtap="backfillGrowth"/g)||[]).length,2)
+assert.equal((xml.match(/bindtap="backfillGrowth"/g)||[]).length,2)
+const handoff=require('../miniprogram/utils/growthHandoff')
+wx.switchTab=()=>{}
+handoff.open('diary',date,'scope')
+assert.equal(handoff.take('other'),undefined)
+handoff.open('growth',date,'scope')
+assert.equal(handoff.take('scope').day,date)
+assert.equal(handoff.take('scope'),undefined)
+assert.equal(month('2026-12',[],{},'','').cells[1].num,1)

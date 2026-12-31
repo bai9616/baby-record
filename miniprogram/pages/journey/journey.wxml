@@ -124,7 +124,11 @@
       <text class="link" bindtap="makeCurrent">设为当前阶段</text>
     </view>
     <view wx:if="{{!family}}" class="daybar">
-      <picker wx:if="{{calendar}}" mode="date" fields="month" value="{{month}}" bindchange="selectMonth">{{month}} ⌄</picker>
+      <view class="monthNav" wx:if="{{calendar}}">
+        <text bindtap="shiftMonth" data-step="-1" aria-label="上个月">‹</text>
+        <picker mode="date" fields="month" value="{{month}}" bindchange="selectMonth">{{monthTitle}}</picker>
+        <text bindtap="shiftMonth" data-step="1" aria-label="下个月">›</text>
+      </view>
       <text wx:if="{{calendarDate&&calendar}}" bindtap="selectDate">看全月</text>
       <picker wx:if="{{!calendar&&!olderHistory}}" mode="date" value="{{selectedDay||today}}" start="{{rangeFrom}}" end="{{rangeTo}}" bindchange="pickDay">
         <text class="link">{{selectedDay?('已选 '+selectedDay):album&&!albumWrite?'按日期查看':'按日期查看或补录'}} ›</text>
@@ -132,13 +136,19 @@
       <text wx:if="{{selectedDay}}" class="link" bindtap="clearDay">回到全部</text>
     </view>
     <view wx:if="{{calendar&&!family}}" class="monthGrid">
-      <view class="cell" wx:for="{{['日','一','二','三','四','五','六']}}" wx:key="*this">{{item}}</view>
-      <view class="cell {{item.selected?'chosen':''}}" wx:for="{{cells}}" wx:key="date">
+      <view class="cell" wx:for="{{['一','二','三','四','五','六','日']}}" wx:key="*this">{{item}}</view>
+      <view class="cell {{item.selected||item.today?'chosen':''}}" wx:for="{{cells}}" wx:key="date">
         <view wx:if="{{item.num}}" data-date="{{item.date}}" bindtap="selectDate">{{item.num}}
-          <view class="dots"><text wx:if="{{item.watch}}" style="color:#c85a10">●</text><text wx:if="{{item.todo}}" style="color:#8351a1">●</text><text wx:if="{{item.plan}}">●</text><text wx:if="{{item.record}}" style="color:#397768">●</text><text wx:if="{{item.photo}}" style="color:#6269ac">●</text></view>
+          <view class="dots"><text wx:if="{{item.watch}}" style="color:#c85a10">●</text><text wx:if="{{item.todo}}" style="color:#8351a1">●</text><text wx:if="{{item.plan}}">●</text><text wx:if="{{item.record}}" style="color:#ce9773">●</text><text wx:if="{{item.photo}}" style="color:#397768">●</text></view>
         </view>
       </view>
-      <view class="row legend"><text data-value="todo" bindtap="filterMonth">{{legend==='todo'?'✓':''}}待办</text><text data-value="plan" bindtap="filterMonth">{{legend==='plan'?'✓':''}}接种计划</text><text data-value="record" bindtap="filterMonth">{{legend==='record'?'✓':''}}有记录</text><text data-value="photo" bindtap="filterMonth">{{legend==='photo'?'✓':''}}有照片</text><text data-value="watch" bindtap="filterMonth">{{legend==='watch'?'✓':''}}观察期</text></view>
+      <view class="row legend">
+        <text data-value="plan" class="keyPlan {{legend==='plan'?'picked':''}}" bindtap="filterMonth">疫苗</text>
+        <text data-value="record" class="keyRecord {{legend==='record'?'picked':''}}" bindtap="filterMonth">有记录</text>
+        <text data-value="photo" class="keyPhoto {{legend==='photo'?'picked':''}}" bindtap="filterMonth">有照片</text>
+        <text data-value="todo" class="keyTodo {{legend==='todo'?'picked':''}}" bindtap="filterMonth">待办</text>
+        <text data-value="watch" class="keyWatch {{legend==='watch'?'picked':''}}" bindtap="filterMonth">打完观察期</text>
+      </view>
     </view>
     <view wx:if="{{selDetail}}" class="card daydetail">
       <view class="row dh"><text class="title">{{selDetail.date}}</text><text class="age">{{selDetail.age}}</text></view>
