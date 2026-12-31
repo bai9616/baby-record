@@ -42,3 +42,7 @@
 - Node 26.15，TINYJAR_104 指向 .tj-audit104/miniprogram，TINYJAR_OLD 指向 .tj-v3-4695/miniprogram，NODE_PATH 使用 .tj-issue5-tools/node_modules，CHROMIUM_PATH 指向本机 Edge。node scripts/regression.cjs 72/72。虚构双端、只读、重试、隔离、备份、旧包升级及家庭水奶跨页编辑回填。未使用真实生产数据。无双机、真实断网、真实旧包原地升级或云端实测证据。
 - 微信 wcc/wcsc 本地编译 22 WXML、19 WXSS。工作区运行 node .ai/render.cjs 读取上级 .tj-business-wxml.js 编译产物。screenshots/business 下四页两档各一对，-m 为原型。小程序为浏览器模拟模板，样本不同，原生栏、图片、组件内部、弹窗与手势不作通过。未完成同数据视觉验收。
 - 下一批优先阶段飞回、账号弹层、日历及日卡、历史与复合编辑、弹窗逐屏状态和同数据回归。私人备注不得通过同步、备份以外的对外入口自动发送。未完成不得签收。
+
+## R-052 2027-01-01 微信开发版 1.0.9
+PF 确认此前无正式版，实际使用 1.0.8 体验版。f233358，dual-candidate 构建，现有环境 tinyFamily 部署成功，回读一致 Active。76/76 模拟通过，微信上传成功 990134 字节。真机待验，未提审、未发布。GitHub 说明 codex/release-notes-109 523edf2。
+上传备注：家庭记录与时光联动，优化登录恢复、家庭加载和断网重试。修复喂养编辑、逾期待办和异常待传记录。请用测试账号双机核对同步、只读权限与退出。构建 f233358。
