@@ -110,7 +110,9 @@ async function test(){
   }
   const state={rows:new Map(),cursor:0}
   q.pause(now)
+  memory.get(L.prefix()+scopes.B).items.splice(1,0,null,{kind:'add',opId:'broken_01'})
   await L.sync(state,()=>true)
+  assert.equal(q.inspect().isolated.length,2)
   assert.equal(q.read().items.length,3)
   q.pause(0)
   await L.sync(state,()=>true)
@@ -144,6 +146,7 @@ async function test(){
   await assert.rejects(run('A','pull',{scope:priorScope}))
   assert.deepEqual(isolated.read(),beforeRemoval)
   assert.equal(L.open(scopes.B).read().items.length,0)
+  assert.equal(q.inspect().isolated.length,2)
   assert.ok((await pull('B')).length)
   const codeAgain=(await run('B','invite')).code
   await run('A','join',{code:codeAgain,name:'样例成员',confirm:true})

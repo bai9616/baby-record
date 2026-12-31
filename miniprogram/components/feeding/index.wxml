@@ -111,7 +111,6 @@
       </view>
       <view class="tj-hint">母乳瓶喂（ml）</view>
       <input cursor-spacing="96" class="tj-field" type="number" placeholder="母乳瓶喂 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
-      <view class="tj-hint">奶粉（ml）</view>
     </block>
 
     <block wx:if="{{panel === 'bottle'}}">
@@ -120,6 +119,7 @@
     </block>
 
     <block wx:if="{{panel === 'formula' || panel === 'edit'&&(originalFormula||feeding.mode==='mixed'||feeding.mode==='formula')}}">
+      <view wx:if="{{panel === 'edit'}}" class="tj-hint">奶粉（ml）</view>
       <view class="tj-seg">
         <view wx:for="{{[60,90,120,150]}}" wx:key="*this" class="tj-seg-btn {{ml == item ? 'on' : ''}}" bindtap="pickMl" data-ml="{{item}}">{{item}}</view>
       </view>

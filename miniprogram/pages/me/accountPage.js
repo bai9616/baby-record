@@ -156,7 +156,12 @@ module.exports = {
     try{
       const ledger=require('../../utils/sharedLedger'),prefix=ledger.prefix()
       const count=wx.getStorageInfoSync().keys.filter(k=>k.startsWith(prefix))
-        .reduce((n,k)=>n+ledger.open(k.slice(prefix.length)).read().items.length,0)
+        .reduce((n,k)=>{
+          try{
+            const {box,isolated}=ledger.open(k.slice(prefix.length)).inspect()
+            return n+box.items.length+isolated.length
+          }catch(_){return n+1}
+        },0)
       this.setData({pendingCount:count})
     }catch(_){this.setData({pendingCount:-1})}
   },
@@ -168,7 +173,18 @@ module.exports = {
       this.pendingItems=[]
       for(const key of wx.getStorageInfoSync().keys.filter(k=>k.startsWith(prefix))){
         const scope=key.slice(prefix.length)
-        for(const item of ledger.open(scope).read().items){
+        let result
+        try{result=ledger.open(scope).inspect()}catch(_){
+          pending.push({index:pending.length,blocked:true,text:'该组待传无法读取，已保留本机原件'})
+          this.pendingItems.push(null)
+          continue
+        }
+        for(const isolated of result.isolated){
+          pending.push({index:pending.length,blocked:isolated.blocked,
+            text:'第 '+(isolated.index+1)+' 笔'+(isolated.blocked?'编号重复':'数据异常')+'，已隔离，未上传'})
+          this.pendingItems.push(isolated.blocked?null:{scope,isolated,owner:local.current(),session:auth.token()})
+        }
+        for(const item of result.box.items){
           const text=item.kind==='add'?ledger.dateTime(item.row.ts)+' · '+ledger.describe(item.row):
             '未确认的更正、接力或撤销操作'
           const label=scope===this.currentScope?'当前家庭':this.currentScope===null?'未确认当前授权':'旧授权'
@@ -185,7 +201,12 @@ module.exports = {
     if(!item||!session||item.owner!==local.current()||item.session!==session)return
     wx.showModal({title:'放弃待传项？',content:'仅移除本机这次提交。不会撤销已同步的内容，未发送的输入无法找回。',success:r=>{
       if(!r.confirm||!this.active||session!==auth.token()||item.owner!==local.current())return
-      try{require('../../utils/sharedLedger').open(item.scope).drop(item.id);this.security()}
+      try{
+        const queue=require('../../utils/sharedLedger').open(item.scope)
+        if(item.isolated)queue.discardIsolated(item.isolated)
+        else queue.drop(item.id)
+        this.security()
+      }
       catch(_){this.setData({error:'操作未确认，请刷新待传清单'})}
     }})
   },

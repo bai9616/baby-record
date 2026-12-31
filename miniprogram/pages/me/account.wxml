@@ -27,7 +27,7 @@
         <view>本人待传 · {{pending.length}} 笔</view>
         <view class="hint">被移除后仍可逐笔放弃本机待传。重新加入家庭不会补发旧授权下的记录，也不需要先删除它们。</view>
         <view wx:for="{{pending}}" wx:key="index">{{item.text}}
-          <button bindtap="discardPending" data-index="{{item.index}}">放弃本机待传</button>
+          <button wx:if="{{!item.blocked}}" bindtap="discardPending" data-index="{{item.index}}">放弃本机待传</button>
         </view>
         <button disabled="{{busy}}" bindtap="close">注销小陶罐账号</button>
         <button disabled="{{busy}}" bindtap="cancel">返回</button>

@@ -65,6 +65,8 @@ console.log('PASS login gate, readonly, double tap, distinct actions and histori
 
 {
  const copy=structuredClone(db)
+ copy.reminderDone['2024-02-27|custom-t']=true
+ assert.ok(M.todayTodos(copy,'2024-02-29').some(x=>x.id==='t'&&!x.done))
  copy.reminderDone['2024-03-01|custom-t']=true
  assert.ok(M.todayTodos(copy,'2024-03-01').find(x=>x.id==='t')?.done)
  assert.ok(!M.todayTodos(copy,'2024-03-02').some(x=>x.id==='t'))

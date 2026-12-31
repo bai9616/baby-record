@@ -53,36 +53,75 @@ function view(rows,date,me){
 function prefix(){
   return 'tj-outbox:'+require('./localScope').current()+':'
 }
+// Keep malformed rows in the original box. Never replay them, or rewrite
+// an unreadable box as empty. Only an explicit, matching discard removes one.
+function usable(item){
+  if(!item||typeof item.opId!=='string'||!/^[a-zA-Z0-9_-]{8,90}$/.test(item.opId))return false
+  const {kind,row,target,version}=item
+  if(kind!=='add'&&(!target||!Number.isSafeInteger(version)))return false
+  if(kind!=='add'&&kind!=='edit')return !row&&(['undo','same','distinct'].includes(kind)||kind==='finish'&&Number.isSafeInteger(item.end))
+  if(!row||!Number.isSafeInteger(row.ts)||!Number.isFinite(new Date(row.ts+28800000).getTime()))return false
+  if(row.familyNote!==undefined&&(typeof row.familyNote!=='string'||row.familyNote.length>500))return false
+  const {type,value}=row
+  if(type==='feeding'){
+    try{require('./feeding').clean(row.items);return true}catch(_){return false}
+  }
+  if(type==='sleep')return row.end===null||Number.isSafeInteger(row.end)&&row.end>row.ts
+  if(type==='food')return typeof value==='string'&&!!value.trim()&&value.length<=500
+  if(type==='diaper')return ['尿湿','便便','混合'].includes(value)
+  if(type==='milk'&&value===null)return true
+  return ['milk','breast','readyMilk','water','expressed'].includes(type)&&Number.isInteger(value)&&value>0&&value<=(type==='breast'?720:2000)
+}
 function open(scope){
   const key=prefix()+scope
-  function read(){
+  function raw(){
     const box=wx.getStorageSync(key)
     if(box===''||box===undefined)return {items:[],paused:0}
-    if(!box||!Array.isArray(box.items)||box.items.some(x=>!x||!x.opId))throw Error('待传数据异常，已停止写入')
+    if(!box||!Array.isArray(box.items))throw Error('待传数据异常，已停止写入')
     return box
+  }
+  function inspect(){
+    const box=raw(),items=[],isolated=[],ids=new Set(),duplicates=new Set()
+    for(const item of box.items){
+      if(ids.has(item?.opId))duplicates.add(item?.opId)
+      ids.add(item?.opId)
+    }
+    box.items.forEach((item,index)=>{
+      if(usable(item)&&!duplicates.has(item.opId))items.push(item)
+      else isolated.push({index,blocked:!!item?.opId&&duplicates.has(item.opId),snapshot:JSON.stringify(item)})
+    })
+    return {box:{...box,items},isolated}
+  }
+  function read(){return inspect().box}
+  function discardIsolated(entry){
+    const box=raw()
+    if(!entry||!inspect().isolated.some(e=>!e.blocked&&e.index===entry.index)||entry.index>=box.items.length||JSON.stringify(box.items[entry.index])!==entry.snapshot)
+      throw Error('待传项已变化，请刷新')
+    box.items.splice(entry.index,1)
+    save(box)
   }
   function save(box){
     wx.setStorageSync(key,box)
-    if(JSON.stringify(read())!==JSON.stringify(box))throw Error('待传保存未确认')
+    if(JSON.stringify(raw())!==JSON.stringify(box))throw Error('待传保存未确认')
     return box
   }
   function add(batch){
-    const box=read()
+    const box=raw()
     for(const row of batch)box.items.push({...row,opId:Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+'_'+box.items.length})
     return save(box)
   }
   function drop(id){
-    const box=read()
-    box.items=box.items.filter(x=>x.opId!==id)
+    const box=raw()
+    box.items=box.items.filter(x=>x?.opId!==id)
     return save(box)
   }
   function updateFeeding(fn){
-    const box=JSON.parse(JSON.stringify(read()))
+    const box=JSON.parse(JSON.stringify(raw()))
     const item=fn(box)
     if(item)box.items.push({...item,opId:Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+'_'+box.items.length})
     save(box)
   }
-  return {read,add,drop,updateFeeding,pause:paused=>save({...read(),paused})}
+  return {read,inspect,discardIsolated,add,drop,updateFeeding,pause:paused=>save({...raw(),paused})}
 }
 async function sync(state,valid,status){
   const me=status?.scope?status:await auth.request('status')

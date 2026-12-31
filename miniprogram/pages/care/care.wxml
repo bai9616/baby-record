@@ -20,7 +20,7 @@
   </block>
 
   <block wx:if="{{tab === 'reminders'}}">
-    <view class="hint" style="margin-bottom:20rpx;">仅应用内提醒，不开通推送。疫苗/体检来自接种计划，自定义提醒可完成或改到明天。</view>
+    <view class="hint" style="margin-bottom:20rpx;">仅在小程序内提醒。接种计划提前 7 天显示，逾期后继续保留。点完成不能代替接种登记。一次性待办提前点完成只隐藏当天提醒，到期仍会出现。完成后延期的，按新日期提醒。</view>
     <view class="card"><view class="card-title">逾期</view>
       <view wx:for="{{buckets.overdue}}" wx:key="key" class="check-row">
         <text style="flex:1;">{{item.date}} · {{item.title}}</text>

@@ -33,3 +33,9 @@ const legend=text(render('journey',{calendar:true,agenda:[]}))
 assert.ok(legend.includes('接种当天')&&!legend.includes('打完观察期'))
 assert.ok(text(render('me',{accountMode:true,profile:{},pendingCount:1})).includes('处理本人待传'))
 console.log('PASS same-day legend, pending action and ready milk modes')
+
+for(const [mode,originalFormula,visible] of [[null,false,false],['breast',false,false],['breast',true,true],['mixed',false,true],['formula',false,true]]){
+ const tree=ctx.$gwx('./components/feeding/index.wxml')({feeding:{mode,amounts:{},status:'done'},panel:'edit',originalFormula},{},{})
+ assert.equal(text(tree).includes('奶粉（ml）'),visible,mode+' label')
+ assert.equal(JSON.stringify(tree).includes('奶粉 ml'),visible,mode+' input')
+}
