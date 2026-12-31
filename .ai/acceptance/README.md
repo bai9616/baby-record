@@ -1,3 +1,5 @@
+最新复测见 .ai/acceptance/r11-round2.md，业务 4a24906，五项待复测，R11 移除成员口径和 R4 待定。
+
 最新复测见 r11.md 和 r11-suites.txt。
 
 原始107项归档 muse-original.json。当前118行见 results.json，规则和进度见 ../handover/alignment.md。真机待验见 device.md，双尺寸模拟见 ../screenshots/business/index.html。

@@ -1,3 +1,5 @@
+最新复测见 .ai/acceptance/r11-round2.md，业务 4a24906，五项待复测，R11 移除成员口径和 R4 待定。
+
 # 当前轮 codex/r052-muse-r11 @ 5e1aa281b2af880b1accc9e87f7c3d8d69e599e6
 
 先读 ../acceptance/r11.md。R1–R3、R5–R11 已实现待验证，R4 待 PF。旧轮记录如下。
