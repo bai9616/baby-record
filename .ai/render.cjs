@@ -51,11 +51,11 @@ function html(x){if(!x?.tag)return esc(x)
  const variants={
   journey:[['stages','[data-x2="rail-toggle"]',()=>p.toggleStages()],['calendar','[data-x2="view"]',()=>p.toggleCalendar()],['todo','[data-cal-add-todo]',()=>p.startTask()],['onboarding','',()=>{}]],
   me:[['account','[data-x="account"]',()=>p.toggleDetails()],['feedback','[data-action="向开发者反馈"]',()=>p.openFeedback()]],
-  timeline:[['night','[data-night-pill]',()=>p.toggleNight()],['backfill','[data-open-sheet="backfill"]',()=>p.openLate()],['feed','[data-open-sheet="detail"][data-tab="feed"]',()=>p.openDetail({currentTarget:{dataset:{type:'feed'}}})]]
+  timeline:[...['diaper','sleep'].map(type=>[type,'[data-open-sheet="detail"][data-tab="'+type+'"]',()=>p.openDetail({currentTarget:{dataset:{type}}})]),['night','[data-night-pill]',()=>p.toggleNight()],['backfill','[data-open-sheet="backfill"]',()=>p.openLate()],['feed','[data-open-sheet="detail"][data-tab="feed"]',()=>p.openDetail({currentTarget:{dataset:{type:'feed'}}})]]
  }
  for(const [variant,selector,apply] of [[k,'',()=>{}],...variants[k]]){
  p.data=structuredClone(base)
- if(k==='timeline'&&['backfill','feed'].includes(variant))p.data.sharedMode=false
+ if(k==='timeline'&&['backfill','feed','diaper','sleep'].includes(variant))p.data.sharedMode=false
  const first=variant==='onboarding'
  apply()
  if(first)Object.assign(p.data,{first:true,needsFamily:false,resumeMessage:'',family:false,drafts:[],reports:[]})
@@ -71,7 +71,7 @@ function html(x){if(!x?.tag)return esc(x)
    require('assert').deepEqual(tabs.map(t=>t.slice(0,2)),['喂奶','尿布','睡眠','身高','日记'])
  }
  if(label==='timeline')require('assert').match(await ui.locator('.metrics').innerText(),/11\s*小时\s*5\s*分钟/)
- if(label==='feed')require('assert').equal(await ui.locator('.categoryTabs>div').count(),3)
+ if(['feed','diaper','sleep'].includes(label))require('assert').equal(await ui.locator('.categoryTabs>div').count(),3)
  await muse.goto(url+'?variant='+variant+'&page='+dest+'&device='+(w===402?'17':'pm')+'&night=0')
  await muse.locator('[data-device="'+(w===402?'17':'pm')+'"]').click()
  if(first)await muse.selectOption('#pageDir',dest,{timeout:2000})
@@ -80,7 +80,14 @@ function html(x){if(!x?.tag)return esc(x)
  await muse.waitForTimeout(320)
  const m=muse.locator('#phone')
  const r=await m.boundingBox()
+ if(label==='journey'||label==='stages'){
+   const assert=require('assert/strict')
+   assert.equal(await ui.locator('.station:visible').count(),label==='stages'?6:0)
+   assert.equal(await ui.locator('.stageTrigger:visible').count(),1)
+   assert.equal(await ui.locator('.logIcon.icon-water').first().textContent({timeout:1500}),'💧')
+ }
  const info=await ui.evaluate(()=>[document.body.scrollWidth,document.body.innerText.slice(0,130)])
+ require('assert').equal(info[0],w,label+' overflow')
  results.push([label,w,...info,r?.width,(await m.innerText()).slice(0,100)])
  await ui.screenshot({path:out+'/'+w+label+'.jpg'})
  await muse.screenshot({clip:{x:r.x+10,y:r.y+10,width:w,height:h},path:out+'/'+w+label+'-m.jpg',timeout:3000})

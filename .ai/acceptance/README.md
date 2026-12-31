@@ -1,1 +1,5 @@
+最新复测见 r11.md 和 r11-suites.txt。
+
 原始107项归档 muse-original.json。当前118行见 results.json，规则和进度见 ../handover/alignment.md。真机待验见 device.md，双尺寸模拟见 ../screenshots/business/index.html。
+
+最新14项与启动复测见 muse-retest.md。suites、startup、combo 分别为业务、启动原工作区和组合模拟记录。

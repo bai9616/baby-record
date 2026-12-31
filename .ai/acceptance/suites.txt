@@ -16,6 +16,7 @@
 === family-onboarding.cjs ===
 === family-page.cjs ===
 === family-restart.cjs ===
+upgrade, create, restart, selection recovery OK
 === family-sharing.cjs ===
 === family.cjs ===
 === feeding-ui.cjs ===
