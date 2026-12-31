@@ -63,10 +63,13 @@ async function check(){
  assert.equal(page.data.cards.length,0)
  assert.ok(page.data.selDetail&&page.data.selDetail.pics.length>=1)
  page.clearDay()
- // R-045-T01 里程碑生成展示：出生/满月/周岁即使无同日记录也成卡（2 记录日+3 里程碑日）
- assert.equal(page.data.cards.length,5)
+ // R-045-T01 生日当天归新阶段，婴儿期含出生和满月。
+ assert.equal(page.data.cards.length,4)
  assert.deepEqual(page.data.cards.filter(c=>c.milestones.length).map(c=>c.date).sort(),
-   ['2025-10-12','2025-11-12','2026-10-12'])
+   ['2025-10-12','2025-11-12'])
+ page.visit(4)
+ assert(page.data.cards.some(c=>c.date==='2026-10-12'&&c.milestones.length))
+ page.visit(3)
  assert(page.data.cards.some(c=>c.pics.length&&c.logs.length))
  assert(page.data.cards.some(c=>c.plans.length))
  page.switchRole()

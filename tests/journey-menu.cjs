@@ -29,6 +29,7 @@ console.log('journey menu and date grouping OK')
 assert.doesNotMatch(xml,/goTodos|todoCount|今日待办/)
 assert.match(xml,/bindtap="startTask">📋 待办<\/text>/)
 assert.match(xml,/bindtap="saveTask"/)
+page.data.calendar=true
 page.data.calendarDate='2026-12-12'
 page.startTask()
 assert.equal(page.data.task.date,'2026-12-12')

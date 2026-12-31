@@ -112,6 +112,11 @@ module.exports = {
     try{wx.setClipboardData({data:'【小陶罐反馈】'+text+'\n页面：我的',success:()=>finish(true),fail:()=>finish(false)})}
     catch(_){finish(false)}
   },
+  closeAccount(){
+    if(!this.data.profile||this.data.busy||this.data.checking)return
+    if(this.data.editing||this.data.security)return this.cancel()
+    this.setData({details:false,error:''})
+  },
   toggleDetails(){this.setData({details:!this.data.details})},
   startLogin(){this.quick=true;return this.run('login',{confirm:true})},
   login(){

@@ -152,8 +152,8 @@ async function main() {
   // ---------- R-028 阶段边界 ----------
   const range = (birth, stop) => R.stageRange({ baby: { birth } }, stop)
   assert.deepEqual(range('2026-10-12', 2), ['2026-10-12', '2026-10-12']) // 出生当天
-  assert.deepEqual(range('2026-10-12', 3), ['2026-10-12', '2027-10-12']) // 婴儿期到周岁
-  assert.equal(range('2026-10-12', 4)[0], '2027-10-13')                  // 幼儿期周岁次日
+  assert.deepEqual(range('2026-10-12', 3), ['2026-10-12', '2027-10-11']) // 周岁前一天
+  assert.equal(range('2026-10-12', 4)[0], '2027-10-12')                  // 周岁当天进入幼儿期
   assert.equal(S.addMonths('2026-01-31', 1).getDate(), 28)               // 月底出生满月钳制
   assert.equal(R.dayOf(S.addMonths('2024-02-29', 12)), '2025-02-28')     // 闰日周岁
   assert.equal(R.dayOf(S.addMonths('2026-10-12', 1)), '2026-11-12')      // 满月

@@ -1,3 +1,4 @@
+<view class="{{night?'nightSurface':''}}">
 <!-- tj-feeding R-052：feeding 属性 + bind:feeding="onFeeding"，只发事件不写数据 -->
 <block wx:if="{{feeding}}">
   <view wx:if="{{error && !readonly}}" class="tj-error">{{error}}</view>
@@ -141,3 +142,5 @@
     </view>
   </view>
 </block>
+
+</view>

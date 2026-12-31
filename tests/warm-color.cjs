@@ -13,13 +13,13 @@ const timelineWxss = read('miniprogram/pages/timeline/timeline.wxss')
 const timelineWxml = read('miniprogram/pages/timeline/timeline.wxml')
 
 // 页面/导航/下拉背景与标签色
-assert.strictEqual(app.window.backgroundColor, '#FFF8EF')
-assert.strictEqual(app.window.navigationBarBackgroundColor, '#FFF8EF')
+assert.strictEqual(app.window.backgroundColor, '#FDFBF7')
+assert.strictEqual(app.window.navigationBarBackgroundColor, '#FDFBF7')
 assert.strictEqual(app.window.navigationBarTextStyle, 'black')
-assert.strictEqual(app.tabBar.backgroundColor, '#FFF8EF')
+assert.strictEqual(app.tabBar.backgroundColor, '#FDFBF7')
 assert.strictEqual(app.tabBar.color, '#795E56')
 assert.strictEqual(app.tabBar.selectedColor, '#A44230')
-assert.strictEqual(journeyJson.navigationBarBackgroundColor, '#FFF8EF', '时光页不得绿色顶栏覆盖')
+assert.strictEqual(journeyJson.navigationBarBackgroundColor, '#FDFBF7', '时光页不得绿色顶栏覆盖')
 
 // 主按钮杏桃底配暖棕字，不用白字；次按钮/待办浅杏底配陶土红字
 assert.ok(/\.primary-btn \{[^}]*background: #FF9870; color: #4A302B/.test(appWxss))
@@ -31,7 +31,7 @@ assert.ok(/\.remind\{color:#A44230;background:#FFE7DC/.test(journeyWxss))
 assert.ok(appWxss.includes('.primary-btn[disabled]{background:#FFE7DC;color:#795E56}'))
 assert.ok(journeyWxss.includes('.orange[disabled]{background:#FFE7DC;color:#795E56'))
 // 正文/辅助/链接/当前站/选中分段
-assert.ok(/page \{\s*background: #FFF8EF;\s*color: #4A302B/.test(appWxss))
+assert.ok(/page \{\s*background: #FDFBF7;\s*color: #4A302B/.test(appWxss))
 assert.ok(appWxss.includes('#795E56') && !appWxss.includes('#9a7f78'))
 assert.ok(journeyWxss.includes('.link,picker{color:#A44230'))
 assert.ok(journeyWxss.includes('.station.active{color:#A44230}'))

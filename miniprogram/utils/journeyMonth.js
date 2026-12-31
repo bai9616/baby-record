@@ -16,3 +16,19 @@ function calendar(month,dates,groups,filter,selected){
   return {cells,matches}
 }
 module.exports=calendar
+
+// Only dates already allowed by the stage and date selection enter this list.
+module.exports.agenda=function agenda(dates,groups,filter){
+  const result=[]
+  for(const [kind,title,key] of [['todo','待办','tasks'],['plan','疫苗','plans'],['watch','打完观察','watch']]){
+    if(filter&&filter!==kind)continue
+    const rows=[]
+    for(const date of dates.slice().sort()){
+      const source=(groups[date][key]||[]).slice()
+      if(kind==='todo')source.sort((a,b)=>String(a.time).localeCompare(String(b.time)))
+      for(const item of source)rows.push({date,text:kind==='todo'?(item.done?'✓ ':'')+(item.time||'')+' '+item.title:kind==='watch'?item.name:item})
+    }
+    if(rows.length)result.push({kind,title,rows})
+  }
+  return result
+}

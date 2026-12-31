@@ -2,7 +2,7 @@
    底 #FFF8EF · 主按钮 #FF9870 配 #4A302B 字 · 次按钮/待办 #FFE7DC 配 #A44230 字
    标题正文关键数字 #4A302B · 链接/当前站/选中 #A44230 · 辅助说明 #795E56 */
 page {
-  background: #FFF8EF;
+  background: #FDFBF7;
   color: #4A302B;
   font-family: -apple-system, "PingFang SC", sans-serif;
   font-size: 30rpx;

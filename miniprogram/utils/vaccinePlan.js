@@ -33,4 +33,16 @@ function events(db) {
     id:c.id, name:c.name, date:c.date || c.plan, done:!!c.date, kind:'custom'
   }))).filter(e=>e.date).sort((a,b)=>a.date.localeCompare(b.date))
 }
-module.exports = {catalog,due,rows,events}
+// Read-only projection. Never synthesize the default plan for a V3 archive.
+function calendarEvents(db){
+  const ledger=db.immunization
+  if(!ledger)return events(db).filter(e=>e.done||db.vaccinePlan||e.kind==='custom')
+  const list=xs=>Array.isArray(xs)?xs.filter(Boolean):[]
+  const linked=new Set(list(ledger.links).filter(x=>x.state==='active').map(x=>x.planId))
+  const dated=(x,date,done)=>({id:x.id,name:x.displayName||'未命名记录',date,done})
+  return [
+    ...list(ledger.plans).filter(x=>x.state!=='cancelled'&&!linked.has(x.id)).map(x=>dated(x,x.appointmentDate||x.manualDate,false)),
+    ...list(ledger.events).filter(x=>x.status==='active').map(x=>dated(x,x.actualDate,true))
+  ].filter(x=>require('./photoTimeline').isDate(x.date)).sort((a,b)=>a.date.localeCompare(b.date))
+}
+module.exports = {catalog,due,rows,events,calendarEvents}

@@ -108,7 +108,7 @@ function render(p){
   const minutes=n=>Math.floor(n/60)+'小时'+n%60+'分'
   const last=rows.filter(x=>!x.deleted&&!x.review&&['milk','breast','feeding','expressed','readyMilk'].includes(x.type)&&x.ts<=clock(p)).sort((a,b)=>b.ts-a.ts)[0]
   const timer=sharedView.timer
-  const dur=minutes(sharedView.today.sleep)
+  const dur=minutes(require('../../utils/liveSleep')(sharedView.today.sleep,timer&&!timer.review?timer.ts:null,p.data.sharedDay,clock(p),Date.parse(p.data.sharedDay+'T00:00:00+08:00')))
   p.setData({familyLoading:false,selectedDay:p.data.sharedDay,isToday:p.data.sharedDay===today,
     feedPresets:presets,lastFeedMl:recent,daySleep:dur,sleepToday:dur,sleeping:!!timer,
     sleepingDur:timer?minutes(Math.max(0,Math.floor((clock(p)-timer.ts)/60000))):'',
@@ -146,7 +146,17 @@ async function refresh(p){
   try{
     await L.sync(s,()=>valid(p,s))
     if(!valid(p,s))return
+    const back=p.returnState
+    p.returnState=null
+    const same=back&&back.token===s.token&&back.scope===s.scope&&back.member===s.me?.member&&!s.editTicket&&!s.problem
+    if(same&&back.sharedDay&&(!s.me.startDay||back.sharedDay>=s.me.startDay)&&(!s.me.endDay||back.sharedDay<=s.me.endDay)&&back.sharedDay<=L.day(clock(p))){
+      p.setData({sharedDay:back.sharedDay})
+    }
     render(p)
+    if(same&&s.me.write&&!p.data.late&&!p.data.batch){
+      const blocked=p.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(back.late?.feedKind)
+      if(!blocked)p.setData({late:back.late,batch:back.batch})
+    }
     p.setData({sharedError:s.problem||''})
     const ticket=s.editTicket
     s.editTicket=null

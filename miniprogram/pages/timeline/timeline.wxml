@@ -1,3 +1,4 @@
+<page-meta page-style="{{night?'background:#1E1713':'background:#FDFBF7'}}" />
 <view wx:if="{{resumeMessage}}" class="card">
   <view>{{resumeMessage}}</view>
   <button wx:if="{{resumeRetry}}" bindtap="retryResume">重试</button>
@@ -7,7 +8,7 @@
 <view class="wrap paper {{night?'night':''}}">
 
   <view class="headrow jarTop">
-    <view><view class="brand">记录</view><picker mode="date" disabled="{{familyLoading}}" value="{{selectedDay}}" start="1900-01-01" end="{{sharedMode?sharedToday:'2099-12-31'}}" bindchange="pickDay"><view class="hint">{{isToday?'今天':'记录日'}} · {{selectedDay}} ﹀</view></picker></view>
+    <view><view class="brand">记录</view><picker mode="date" disabled="{{familyLoading}}" value="{{selectedDay}}" start="1900-01-01" end="{{sharedMode?sharedToday:'2099-12-31'}}" bindchange="pickDay"><view class="hint recordDate">{{isToday?'今天':'记录日'}} · {{selectedDay}} <text>⌄</text></view></picker></view>
     <view class="headbtns"><view class="nightPill" aria-label="{{night?'回到日间':'夜间模式'}}" bindtap="toggleNight">{{night?"☀️":"🌙"}}</view><view wx:if="{{!sharedMode||(house.write&&!sharedForm)}}" class="lateBtn" bindtap="openLate" data-tab="feed">＋ 补录</view></view>
   </view>
   <view class="row hint" wx:if="{{accountFeature&&!familyLoading&&(sharedMode||historyError)}}">
@@ -26,7 +27,7 @@
   <view class="card entrybox" wx:if="{{canStartSharing}}">
     <view>给宝宝开启家庭记录</view>
     <view class="hint">家人会看到这个昵称。开启后即可按各自权限记录或查看。</view>
-    <view class="amount"><input maxlength="12" placeholder="宝宝昵称" value="{{sharedBabyName}}" bindinput="sharedBabyInput"/></view>
+    <view class="amount"><input cursor-spacing="96" maxlength="12" placeholder="宝宝昵称" value="{{sharedBabyName}}" bindinput="sharedBabyInput"/></view>
     <button class="mainAction" disabled="{{sharedBusy||!sharedBabyName}}" bindtap="startSharing">开启共享并开始记录</button>
   </view>
   <block wx:if="{{house&&sharedView}}">
@@ -63,7 +64,7 @@
     <view class="row"><view class="card-title" style="margin:0;">提醒管理</view>
       <text class="link" bindtap="addReminder">＋ 自定义提醒</text></view>
     <block wx:if="{{adding}}">
-      <input class="field" placeholder="比如：吃 AD" value="{{newTitle}}" data-k="newTitle" bindinput="onInput" style="margin-top:20rpx;" />
+      <input cursor-spacing="96" class="field" placeholder="比如：吃 AD" value="{{newTitle}}" data-k="newTitle" bindinput="onInput" style="margin-top:20rpx;" />
       <picker mode="time" value="{{newTime}}" data-k="newTime" bindchange="onInput">
         <view class="field" style="margin-top:16rpx;">每天 {{newTime}}</view>
       </picker>
@@ -114,11 +115,11 @@
     </view>
     <view class="hint" wx:if="{{showCustom && lastFeedMl}}">上次成功奶量 {{lastFeedMl}} ml<text class="link" bindtap="chooseFeed" data-ml="{{lastFeedMl}}"> 用这个</text></view>
     <view wx:if="{{showCustom}}" class="row custom">
-      <input class="field" type="number" placeholder="输入奶量（ml）" value="{{customFeed}}" data-k="customFeed" bindinput="onInput" bindconfirm="chooseCustomFeed" />
+      <input cursor-spacing="96" class="field" type="number" placeholder="输入奶量（ml）" value="{{customFeed}}" data-k="customFeed" bindinput="onInput" bindconfirm="chooseCustomFeed" />
       <text class="link" bindtap="chooseCustomFeed">选用</text>
     </view>
     <block wx:if="{{editingPresets}}">
-      <input class="field" placeholder="如 60,90,120,150" value="{{presetText}}" data-k="presetText" bindinput="onInput" style="margin-top:16rpx;" />
+      <input cursor-spacing="96" class="field" placeholder="如 60,90,120,150" value="{{presetText}}" data-k="presetText" bindinput="onInput" style="margin-top:16rpx;" />
       <view class="row" style="margin-top:16rpx;"><text class="link" bindtap="resetPresets">恢复默认</text>
         <view class="primary-btn" style="margin:0;padding:16rpx 48rpx;" bindtap="savePresets">保存预设</view></view>
       <view class="hint">改预设不改变已记的旧记录。</view>
@@ -145,7 +146,7 @@
   </view>
   </view>
   <view class="jarFoot"><view wx:if="{{!sharedMode||house.write}}" bindtap="openBatch">批量补录喂奶</view><view bindtap="toggleExtras">{{extras || (panel && panel !== 'todo') ? '收起' : '更多'}} {{extras || (panel && panel !== 'todo') ? '⌃' : '⌄'}}</view></view>
-  <tj-feeding id="familyFeed" day="{{selectedDay}}" family="{{sharedMode}}" variant="full" feeding="{{feeding}}" error="{{feedingError}}" saved="{{feedingSaved}}" edit="{{feedingEdit}}" readonly="{{sharedMode && !(house && house.write)}}" bind:feeding="onFeeding"></tj-feeding>
+  <tj-feeding night="{{night}}" id="familyFeed" day="{{selectedDay}}" family="{{sharedMode}}" variant="full" feeding="{{feeding}}" error="{{feedingError}}" saved="{{feedingSaved}}" edit="{{feedingEdit}}" readonly="{{sharedMode && !(house && house.write)}}" bind:feeding="onFeeding"></tj-feeding>
   <block wx:if="{{extras || (panel && panel !== 'todo')}}">
     <view class="row jarLinks"><text class="link" bindtap="openFeedback">反馈</text><text class="link" bindtap="goSettings">设置</text></view>
   <view wx:if="{{sharedMode&&house.write}}" class="link" bindtap="sharedExpand">同步管理</view>
@@ -233,11 +234,11 @@
     </block>
     <view class="hint" style="text-align:center;margin-top:20rpx;" wx:if="{{!sharedMode||house.write}}">{{sharedMode?'长按可编辑的记录可以撤销':'长按一条记录可以删除'}}</view>
   </block>
-  <view class="card" wx:else><view class="empty">还没有记录，点上方按钮记第一笔吧</view></view>
+  <view class="card" wx:else><view class="empty">{{sharedMode&&!house.write?'这一天还没有记录':'还没有记录，点上方按钮记第一笔吧'}}</view></view>
 
 
   </block>
-  <tj-stage-tools id="privateTools" variant="record" tools="{{stageTools}}" formula="{{feeding.mode==='formula'}}" error="{{stageError}}" saved="{{stageSaved}}" bind:stage="onStage"></tj-stage-tools>
+  <tj-stage-tools night="{{night}}" id="privateTools" variant="record" tools="{{stageTools}}" formula="{{feeding.mode==='formula'}}" error="{{stageError}}" saved="{{stageSaved}}" bind:stage="onStage"></tj-stage-tools>
   <include src="shared.wxml"/>
   <view class="shade" wx:if="{{detail}}">
     <scroll-view scroll-y class="card sheet">
@@ -287,30 +288,30 @@
       </view>
       <block wx:if="{{late.tab === 'feed'}}">
         <view class="seg drinkKinds">
-          <view wx:if="{{feeding.mode!=='formula'||late.feedKind==='母乳'}}" class="seg-btn {{late.feedKind === '母乳' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="母乳">母乳</view>
+          <view wx:if="{{feeding.mode!=='formula'||late.feedKind==='母乳'}}" class="seg-btn {{late.feedKind === '母乳' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="母乳">亲喂</view>
           <view class="seg-btn {{late.feedKind === '奶粉' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="奶粉">奶粉</view>
           <view  class="seg-btn {{late.feedKind === '喝水' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="喝水">喝水</view>
           <view  class="seg-btn {{late.feedKind === '水奶' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="水奶">水奶</view>
           <view wx:if="{{feeding.mode!=='formula'||late.feedKind==='母乳瓶喂'}}" class="seg-btn {{late.feedKind === '母乳瓶喂' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="母乳瓶喂">母乳瓶喂</view>
           <view class="seg-btn {{late.feedKind === '辅食' ? 'on' : ''}}" bindtap="lateSeg" data-k="feedKind" data-v="辅食">辅食</view>
         </view>
-        <input wx:if="{{late.feedKind==='喝水'||late.feedKind==='水奶'||late.feedKind==='母乳瓶喂'}}" class="field" type="number" placeholder="{{late.feedKind}}（ml）" value="{{late.customMl}}" bindinput="lateCustomMl" />
+        <input cursor-spacing="96" wx:if="{{late.feedKind==='喝水'||late.feedKind==='水奶'||late.feedKind==='母乳瓶喂'}}" class="field" type="number" placeholder="{{late.feedKind}}（ml）" value="{{late.customMl}}" bindinput="lateCustomMl" />
         <block wx:if="{{late.feedKind === '奶粉'}}">
           <view class="field-label">奶量（常用优先，10–300 ml 每 10 ml 一档）</view>
           <picker mode="selector" range="{{late.mlOptions}}" value="{{late.mlIndex}}" bindchange="lateMlPick">
             <view class="field">{{late.mlMissing ? '奶量未记录' : late.ml + ' ml'}} ›</view>
           </picker>
-          <input class="field" type="number" placeholder="自定义奶量，如 125" value="{{late.customMl}}" bindinput="lateCustomMl" style="margin-top:14rpx;" />
+          <input cursor-spacing="96" class="field" type="number" placeholder="自定义奶量，如 125" value="{{late.customMl}}" bindinput="lateCustomMl" style="margin-top:14rpx;" />
           <view class="row" style="margin-top:10rpx;"><text class="hint">不知道喝了多少时选未记录，不按 0 计算</text>
             <text class="link" bindtap="lateMissing">{{late.mlMissing ? '取消未记录' : '奶量未记录'}}</text></view>
         </block>
         <block wx:if="{{late.feedKind === '母乳'}}">
           <view class="field-label">时长（分钟）</view>
-          <input class="field" type="number" placeholder="15" value="{{late.minutes}}" data-k="minutes" bindinput="lateInput" />
+          <input cursor-spacing="96" class="field" type="number" placeholder="15" value="{{late.minutes}}" data-k="minutes" bindinput="lateInput" />
         </block>
         <block wx:if="{{late.feedKind === '辅食'}}">
           <view class="field-label">吃了什么</view>
-          <input class="field" placeholder="比如：米粉、南瓜泥" value="{{late.food}}" data-k="food" bindinput="lateInput" />
+          <input cursor-spacing="96" class="field" placeholder="比如：米粉、南瓜泥" value="{{late.food}}" data-k="food" bindinput="lateInput" />
         </block>
       </block>
       <block wx:if="{{late.tab === 'diaper'}}">
@@ -339,7 +340,7 @@
         </view>
       </block>
       <view class="field-label">备注（可选）{{sharedMode?' · 家庭成员可见':''}}</view>
-      <input class="field" value="{{late.note}}" data-k="note" bindinput="lateInput" />
+      <input cursor-spacing="96" class="field" value="{{late.note}}" data-k="note" bindinput="lateInput" />
       <view class="err" wx:if="{{late.error}}">{{late.error}}</view>
       <view class="okmsg" wx:if="{{late.savedMsg}}">{{late.savedMsg}}</view>
       <view class="row" style="margin-top:24rpx;">
@@ -366,7 +367,7 @@
       <block wx:if="{{batch.rows.length}}">
         <view class="field-label">按勾选顺序批改奶量</view>
         <view class="row custom">
-          <input class="field" placeholder="一个统一，或多个按勾选顺序" value="{{batch.applyMls}}" data-k="applyMls" bindinput="batchInput" />
+          <input cursor-spacing="96" class="field" placeholder="一个统一，或多个按勾选顺序" value="{{batch.applyMls}}" data-k="applyMls" bindinput="batchInput" />
           <text class="link" bindtap="batchApplyMilk">应用到勾选</text>
         </view>
         <view class="check-row" wx:for="{{batch.rows}}" wx:key="key">

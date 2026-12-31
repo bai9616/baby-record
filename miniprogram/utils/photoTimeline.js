@@ -40,16 +40,15 @@ function fullMonths(birth, date) {
   if (addMonths(birth, n) > date) n--;
   return Math.max(0, n);
 }
-// 日期所属阶段（与 route.stageRange 同边界）：出生当日=出生，次日到周岁=婴儿期，
-// 周岁次日到3岁=幼儿期，其后学龄前；出生前 280 天内孕期，更早备孕。
+// 生日当天进入新阶段，出生当天也在婴儿期视图内。
 function stageOf(date, birth, due) {
   if (!isDate(date)) return null;
   if (isDate(birth)) {
     if (date === birth) return 2;
     if (date > birth) {
-      if (date <= addMonths(birth, 12)) return 3;
-      if (date <= addMonths(birth, 36)) return 4;
-      return 5;
+      if (date < addMonths(birth, 12)) return 3;
+      if (date < addMonths(birth, 36)) return 4;
+      return date < addMonths(birth,72) ? 5 : null;
     }
     return date >= addDays(birth, -280) ? 1 : 0;
   }
@@ -189,7 +188,7 @@ function dayGroups(db, opts) {
       day.pics.push(pic);
     }
     if (!family && CARE_LOG_TYPES.includes(r.type)) {
-      get(dayOfTs(r.ts)).logs.push({ id:r.id,type:r.type,ts: r.ts, text: fmtTime(r.ts) + "  " + title(r) });
+      get(dayOfTs(r.ts)).logs.push({ id:r.id,type:r.type,ts: r.ts, text: o.linkLogs&&r.type==='sleep'&&title(r).startsWith(fmtTime(r.ts))?title(r):fmtTime(r.ts) + '  ' + title(r) });
     }
   }
   if (!family) {

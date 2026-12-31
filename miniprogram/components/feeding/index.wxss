@@ -16,3 +16,9 @@
 .tj-field{flex:1;background:#FFF8EF;border:1rpx solid #f3e2d8;border-radius:20rpx;padding:24rpx;font-size:32rpx;box-sizing:border-box;min-height:88rpx;margin-top:16rpx;width:100%}
 .tj-fields .tj-field{margin-top:0;width:auto}
 .tj-error{margin-top:20rpx;background:#FFF1E8;border:1rpx solid #f3c6c0;border-radius:20rpx;padding:20rpx 24rpx;color:#A44230;font-size:26rpx;line-height:1.7}
+
+.nightSurface .tj-card,.nightSurface .tj-sheet,.nightSurface .tj-panel{background:#1e1713;color:#f4e1d2;border-color:#48362b}
+.nightSurface .tj-title,.nightSurface .tj-label{color:#f4e1d2}
+.nightSurface .tj-hint,.nightSurface .tj-link{color:#e8c6ad}
+.nightSurface .tj-field,.nightSurface .tj-btn,.nightSurface .tj-seg-btn,.nightSurface input,.nightSurface textarea{background:#392b24;color:#f4e1d2}
+.nightSurface .tj-btn.primary,.nightSurface .tj-seg-btn.on{background:#994937;color:#fff8ef}

@@ -3,7 +3,7 @@
 // 属性 tools={day,entries:[{id,label,enabled}],pump:{...rows},vaccine:{configured,region,mode}}
 // 事件 triggerEvent('stage',detail)：savePump/entries/vaccine。只发事件，不写存储。
 Component({
-  properties:{formula:Boolean,
+  properties:{night:Boolean,formula:Boolean,
     tools: { type: Object, value: null },
     error: { type: String, value: '' },
     saved: { type: String, value: '' },

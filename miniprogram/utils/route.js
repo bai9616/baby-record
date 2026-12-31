@@ -53,12 +53,13 @@ function addDays(d,n){const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+n);r
 function stageRange(db,stop){
   const b=db.baby.birth
   if(stop===2)return b?[b,b]:[null,null]
-  if(!b)return stop===0?['0000-01-01',db.due?addDays(db.due,-280):'9999-12-31']:['0000-01-01','9999-12-31']
+  if(!b)return stop===0?['0000-01-01',db.due?addDays(db.due,-281):'9999-12-31']:[db.due?addDays(db.due,-280):'0000-01-01','9999-12-31']
   if(stop===0)return ['0000-01-01',addDays(b,-281)]
   if(stop===1)return [addDays(b,-280),addDays(b,-1)]
-  if(stop===3)return [b,dayOf(S.addMonths(b,12))]
-  if(stop===4)return [addDays(dayOf(S.addMonths(b,12)),1),dayOf(S.addMonths(b,36))]
-  return [addDays(dayOf(S.addMonths(b,36)),1),'9999-12-31']
+  const at=m=>dayOf(S.addMonths(b,m))
+  if(stop===3)return [b,addDays(at(12),-1)]
+  if(stop===4)return [at(12),addDays(at(36),-1)]
+  return [at(36),addDays(at(72),-1)]
 }
 // R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（未来阶段）返回 null。
 // stop 是浏览站点（非持久当前站），时光页与记录表单共用同一口径重算。

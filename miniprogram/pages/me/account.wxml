@@ -5,7 +5,9 @@
     <view class="hint" wx:if="{{familyCount}}">{{familyCount}} 位家人</view>
     <navigator class="familyEntry" url="/pages/family/family">宝宝与家庭</navigator>
   </view>
-  <view class="card accountActions" wx:if="{{!profile||details||editing||security||checking||error}}">
+  <view wx:if="{{!profile||details||editing||security||checking||error}}" class="{{profile?'feedbackMask':''}}" bindtap="closeAccount">
+  <scroll-view scroll-y class="card accountActions {{profile?'accountSheet':''}}" catchtap="keepFeedback">
+    <view class="feedbackTitle" wx:if="{{profile}}">当前账号<text aria-label="关闭" bindtap="closeAccount">✕</text></view>
     <view wx:if="{{checking}}">
       注销结果待确认
       <button disabled="{{busy}}" bindtap="progress">查询注销进度</button>
@@ -14,7 +16,7 @@
       <view class="identity">{{profile.avatar}} {{profile.nickname}}</view>
       <view class="hint">小陶罐号 {{profile.number}}</view>
       <view wx:if="{{editing}}">
-        <input maxlength="24" value="{{nickname}}" bindinput="input" placeholder="填写昵称" disabled="{{busy}}" />
+        <input cursor-spacing="96" maxlength="24" value="{{nickname}}" bindinput="input" placeholder="填写昵称" disabled="{{busy}}" />
         <view class="avatars">
           <button wx:for="{{avatars}}" wx:key="*this" data-avatar="{{item}}" bindtap="choose" disabled="{{busy}}" class="{{avatar===item?'selected':''}}">{{item}}</button>
         </view>
@@ -51,6 +53,7 @@
       </view>
     </block>
     <view wx:if="{{error}}" class="notice">{{error}}</view>
+  </scroll-view>
   </view>
   <view wx:if="{{!profile||details}}" class="hint">登录不会上传本机日记、照片和记录。换机请使用原设备的完整备份恢复。</view>
   <view class="card mineList">
@@ -60,7 +63,7 @@
     <navigator url="/pages/vault/vault">备份与恢复<text>›</text></navigator>
     <navigator url="/pages/settings/settings">档案与设置<text>›</text></navigator>
   </view>
-  <view wx:if="{{profile&&!checking}}" class="card mineAccount" bindtap="toggleDetails">账号：{{profile.nickname}}<text>{{details?'⌃':'›'}}</text></view>
+  <view wx:if="{{profile&&!checking}}" class="card mineAccount" bindtap="toggleDetails">账号：{{profile.nickname}}<text>›</text></view>
   <button class="mineFeedback" bindtap="openFeedback">向开发者反馈</button>
   <view class="feedbackMask" wx:if="{{feedbackOpen}}" bindtap="dismissFeedback">
     <view class="feedbackPanel" catchtap="keepFeedback">

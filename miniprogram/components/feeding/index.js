@@ -9,7 +9,7 @@ function fields(ts){
   return {formTs:ts,formDay:iso.slice(0,10),formTime:iso.slice(11,16)}
 }
 Component({
-  properties: {
+  properties:{night:Boolean,
     day: String,
     family: Boolean,
     feeding: { type: Object, value: null },

@@ -215,13 +215,20 @@ Page({
   saveEdit() {
     if (this.editSaving || !this.data.editing) return; // 第五轮：连点只保存一次（自定义疫苗不重复新增）
     const db = S.load(); const ed = this.data.editing;
+    if(db.immunization)return wx.showToast({title:'分省档案只读',icon:'none'})
+    if([ed.date,ed.plan].some(d=>d&&!require('../../utils/photoTimeline').isDate(d)))return wx.showToast({title:'请核对日期',icon:'none'})
     if(ed.date && (ed.date> S.todayStr() || ed.date<db.baby.birth))return wx.showToast({title:'实际日期超出范围',icon:'none'})
     if(ed.plan && ed.plan<db.baby.birth)return wx.showToast({title:'计划早于出生日期',icon:'none'})
     if(ed.kind==='vaccine' && !ed.date){
       if(!ed.plan)return wx.showToast({title:'请选择计划日期',icon:'none'})
-      db.vaccinePlan.dates[ed.id]=ed.plan
+      if(!db.vaccinePlan||typeof db.vaccinePlan!=='object'||Array.isArray(db.vaccinePlan)||db.immunization)return wx.showToast({title:'请先核对接种计划',icon:'none'})
+      const dates=db.vaccinePlan.dates
+      if(dates!==undefined&&(!dates||typeof dates!=='object'||Array.isArray(dates)))return wx.showToast({title:'计划格式异常，未保存',icon:'none'})
+      if(dates)dates[ed.id]=ed.plan
+      else if(Array.isArray(db.vaccinePlan.ids))db.vaccinePlan.dates={[ed.id]:ed.plan}
+      else db.vaccinePlan[ed.id]=ed.plan
     } else if (ed.kind === "vaccine") {
-      db.vaccines[ed.id] = { date: ed.date || S.todayStr(), place: ed.place, note: ed.note };
+      db.vaccines[ed.id] = { ...db.vaccines[ed.id], date: ed.date || S.todayStr(), place: ed.place, note: ed.note };
     } else if (ed.kind === "checkup") {
       db.checkupsDone[ed.id] = { date: ed.date || S.todayStr(), note: ed.note };
     } else {

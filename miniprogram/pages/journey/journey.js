@@ -30,7 +30,11 @@ Page({
     if(wx.hideLoading)wx.hideLoading()
   },
   onUnload(){this.resumeTicket=null;album.hide(this);this.invalidateImport()},
-  onHide(){this.resumeTicket=null;this.setData({task:null,cells:[]});
+  onHide(){this.resumeTicket=null;this.span=this.delta=0;clearTimeout(this.flightTimer)
+    this.setData({flight:null,pinching:false,compression:0,expansion:0})
+    if(this.albumState&&this.data.album)this.lastBrowse={token:this.albumState.token,scope:this.albumState.scope,stop:this.data.stop,calendar:this.data.calendar,month:this.data.month,legend:this.data.legend,calendarDate:this.data.calendarDate,selectedDay:this.data.selectedDay,limit:this.data.limit,openDays:this.data.openDays,foldAll:this.data.foldAll}
+    else if(!this.data.first&&!this.data.family)this.keepBrowse=true
+    this.setData({task:null,cells:[]});
     if(this.albumPicking){clearInterval(this.albumTimer);this.setData({cards:[],growthDays:[],growthList:[],selDetail:null});return}
     album.hide(this)
   },
@@ -283,10 +287,11 @@ Page({
     const today=S.todayStr()
     // 复审整改 P1：家人面无选日详情（切换时已清理，这里再兜底），
     // 家人展示模型不带年龄/推导阶段/生日等未授权信息。
-    const sel=family?'':(this.data.selectedDay||'')
-    const [from,to]=this.data.album?[]:range(db,stop)
+    const sel=family||this.data.calendar?'':(this.data.selectedDay||'')
+    const [from,to]=this.data.album&&!db.baby.birth?[]:range(db,stop)
     const [loMonth,hiMonth]=db.baby.birth?range(db,stop):[from,to]
-    const month=this.data.month||((loMonth&&loMonth>today?loMonth:hiMonth&&hiMonth<today?hiMonth:today).slice(0,7))
+    const anchor=loMonth&&loMonth>today?loMonth:hiMonth&&hiMonth<today?hiMonth:today
+    const month=this.data.month||anchor.slice(0,7)
     // 复审整改 P1 分页：成长记录与卡片共用 limit 翻页（older 同步扩两处），
     // 不再固定 30 条漏显；选日视图成长记录全量显示当天，不被全部视图 limit 截断。
     // 成长列表只放日记/测量；体检与旧里程碑在里程碑处展示一次。家人严格 family===true，
@@ -296,20 +301,24 @@ Page({
       &&(family||!from||(R.dayOf(r.ts)>=from&&R.dayOf(r.ts)<=to))
       &&(!sel||R.dayOf(r.ts)===sel))
       .slice().sort((a,b)=>b.ts-a.ts)
-    const growthPage=sel?growthAll:this.data.calendar&&!family?growthAll.filter(r=>R.dayOf(r.ts).startsWith(month)):growthAll.slice(0,limit)
-    const growthMore=!sel&&growthAll.length>limit
+    const growthPage=sel?growthAll:this.data.calendar&&!family?growthAll.filter(r=>R.dayOf(r.ts).startsWith(month)):growthAll
+    const attached=new Map()
+    for(const x of db.records){
+      if(x.type!=='photo'||!x.parentId||(family&&x.family!==true))continue
+      const key=x.parentId+'@'+(T.isDate(x.photoDate)?x.photoDate:R.dayOf(x.ts))
+      if(!attached.has(key))attached.set(key,[])
+      attached.get(key).push({id:x.id,path:x.photoPath,archive:/^(archive|moment):/.test(x.photoPath)})
+    }
     const growthList=growthPage
       .map(r=>({id:r.id,own:!!r.own,local:!!r.local,type:r.type,day:R.dayOf(r.ts),time:family?'':S.fmtTime(r.ts),
         title:r.type==='growth'?('📏 '+S.recordTitle(r))
           :'📖 成长日记 · '+(r.text||'照片'),
         // 缩略图仅同日子照片；跨日照片只在拍摄日照片墙展示，归属不随翻页改变
-        photos:db.records.filter(x=>x.type==='photo'&&x.parentId===r.id&&(!family||x.family===true)
-          &&(T.isDate(x.photoDate)?x.photoDate:R.dayOf(x.ts))===R.dayOf(r.ts))
-          .map(x=>({id:x.id,path:x.photoPath,archive:/^(archive|moment):/.test(x.photoPath)}))}));
+        photos:attached.get(r.id+'@'+R.dayOf(r.ts))||[]}));
     // R-045-T01 同日统一组装：照片按拍摄时间升序、日记/测量/体检/接种各一处、
     // 里程碑生成展示不写库、家人严格 family===true（逻辑在 photoTimeline 独立模块）。
     // 去重按实际展示集合：父日记不在当前成长列表页时子照片进照片墙，不漏显不重复。
-    const groups=T.dayGroups(db,{linkLogs:true,family,today,events:this.data.album?[]:V.events(db),
+    const groups=T.dayGroups(db,{linkLogs:true,family,today,events:this.data.album||this.data.calendar?[]:V.calendarEvents(db),
       shownParentIds:growthPage.map(r=>r.id),
       vaccineNames:Object.fromEntries(S.VACCINES.map(v=>[v[0],v[2]])),
       checkupNames:Object.fromEntries(S.CHECKUP_NODES.map(v=>[v[0],v[2]])),
@@ -336,7 +345,9 @@ Page({
       const inStage=date=>date&&date.startsWith(month)&&(!loMonth||date>=loMonth)&&(!hiMonth||date<=hiMonth)
       const daily=date=>groups[date]||(groups[date]={date,entries:[],pics:[],logs:[],plans:[],milestones:[]})
       const watch=require('../../utils/watch')
-      for(const event of V.events(local)){
+      const calendarEvents=this.data.album&&!local.personalRange?[]:V.calendarEvents(local)
+      for(const event of calendarEvents){
+        if(inStage(event.date))daily(event.date).plans.push((event.done?'已接种 · ':'待接种 · ')+event.name)
         const info=watch.confirmedCard(event)
         if(!info)continue
         for(const date of info.dates){
@@ -344,12 +355,6 @@ Page({
           const g=daily(date)
           if(!g.watch)g.watch=[]
           g.watch.push(info)
-        }
-      }
-      if(this.data.album&&local.personalRange){
-        for(const e of V.events(local)){
-          if(!inStage(e.date)||(!local.vaccinePlan&&e.kind!=='custom'))continue
-          daily(e.date).plans.push((e.done?'已接种 · ':'待接种 · ')+e.name)
         }
       }
       for(const r of local.reminders||[]){
@@ -367,6 +372,12 @@ Page({
     // 照片/里程碑/日志只在选日详情出现一次；回到全部恢复分页。
     const grid=this.data.calendar&&!family?require('../../utils/journeyMonth')(month,dates,groups,this.data.legend,this.data.calendarDate):null
     if(grid)dates=grid.matches
+    if(grid)dates=dates.filter(d=>{
+      const g=groups[d],f=this.data.legend
+      const pics=g.pics.length||g.entries.some(x=>x.photos?.length)
+      const records=g.logs.length||g.entries.length||g.milestones.length
+      return !f?pics||records:f==='photo'?pics:f==='record'&&records
+    })
     const win=sel?{dates:[],more:false}:T.pageWindow(dates,limit)
     const cards=win.dates.map(d=>{
       const c=groups[d]
@@ -384,6 +395,7 @@ Page({
       visible.itemCount=T.visibleCount(visible,filter)
       return visible
     })
+    const agenda=grid?require('../../utils/journeyMonth').agenda(grid.matches,groups,this.data.legend):null
     const actions=family||this.data.album?[]:(types[stop]||[]).map(k=>({k,title:titles[k]||S.TYPES[k].label}))
     const pending=family||this.data.album?[]:M.todayTodos(db,S.todayStr()).filter(t=>!t.done)
     const focus=pending.find(t=>t.vaccine) || pending[0]
@@ -392,23 +404,25 @@ Page({
       pics:selGroup?selGroup.pics:[],logLinks:selGroup?.logLinks||[],logs:selGroup?selGroup.logs:[],plans:selGroup?selGroup.plans:[],
       milestones:selGroup?selGroup.milestones:[]}:null
     // R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（如未来阶段）禁用实际补录
-    const hist=family?null:this.histRange(db,stop)
+    const hist=family||loMonth>today?null:this.histRange(db,stop)
     let hasDraft=false; try{hasDraft=!this.data.album&&!family&&!!wx.getStorageSync(require("../../utils/localScope").key(DRAFT_KEY))}catch(e){}
-    const growthDays=this.groupGrowthDays(growthList)
+    const shownDates=new Set(win.dates)
+    const shownGrowth=sel?growthList:growthList.filter(g=>shownDates.has(g.day))
+    const growthDays=this.groupGrowthDays(shownGrowth)
     if(this.data.album)for(const group of growthDays){
       const prev=this.data.growthDays?.find(g=>g.day===group.day)
       if(prev)group.open=prev.open
     }
-    this.setData({month,cells:grid?.cells||[],growthList,growthDays,hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,
-      more:!sel&&(win.more||(!grid&&growthMore)),birth:family?'':db.baby.birth,selectedDay:sel,
-      empty:!sel&&!cards.length&&(!!grid||!growthList.length),stageName:family?'':(R.labels[stop]||''),selDetail,
+    this.setData({month,agenda,cells:grid?.cells||[],growthList:shownGrowth,growthDays,hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,
+      more:!sel&&win.more,birth:family?'':db.baby.birth,selectedDay:sel,
+      futureStage:!!(loMonth&&loMonth>today),empty:!sel&&!cards.length&&!agenda?.length&&(!!grid||!growthList.length),stageName:family?'':(R.labels[stop]||''),selDetail,
       rangeFrom:hist?hist[0]:'',rangeTo:hist?hist[1]:today,canAdd:!!hist,
       browsing:!family&&stop!==this.data.current})
   },
   startTask(){
     if(this.data.family||accountMode.gate||this.data.album&&!this.data.albumWrite)return
     this.taskOwner=auth.token()
-    this.setData({task:{date:this.data.calendarDate||this.data.selectedDay||S.todayStr(),time:'09:00',title:''}})
+    this.setData({task:{date:(this.data.calendar?this.data.calendarDate:this.data.selectedDay)||S.todayStr(),time:'09:00',title:''}})
   },
   taskField(e){this.setData({task:{...this.data.task,[e.currentTarget.dataset.field]:e.detail.value}})},
   cancelTask(){this.setData({task:null})},
@@ -424,24 +438,59 @@ Page({
     this.cancelTask();this.draw();tip('已加到 '+task.date)
   },
   toggleStages(){this.setData({stagesOpen:!this.data.stagesOpen})},
-  toggleCalendar(){this.setData({calendar:!this.data.calendar,selectedDay:'',calendarDate:'',legend:'',limit:14});this.draw();if(this.data.album)album.refresh(this)},
+  toggleCalendar(){
+    const calendar=!this.data.calendar
+    const axisDate=calendar?this.data.selectedDay:this.data.axisDate
+    this.setData({calendar,axisDate:axisDate||'',selectedDay:calendar?'':axisDate||'',limit:14});this.draw();if(this.data.album)album.refresh(this)},
   selectMonth(e){this.setData({month:e.detail.value,calendarDate:'',limit:14});this.draw()},
   selectDate(e){this.setData({calendarDate:e.currentTarget.dataset.date||'',limit:14});this.draw()},
   filterMonth(e){
     const value=e.currentTarget.dataset.value
     this.setData({legend:this.data.legend===value?'':value,limit:14});this.draw()
   },
-  pinchStart(e){this.span=this.distance(e)},
+  pinchStart(e){
+    if(this.data.calendar||e.touches.length!==2)return
+    this.span=this.distance(e)
+    this.delta=0
+  },
   distance(e){const [a,b]=e.touches;return a&&b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0},
-  pinchEnd(){if(this.zoom){this.setData({foldAll:this.zoom<1,openDays:{},scale:1});this.draw()}this.span=this.zoom=0},
+  pinchEnd(e){
+    if(!this.span||e?.touches?.length>=2)return
+    const delta=this.delta
+    this.span=this.delta=0
+    const patch={pinching:false,compression:0,expansion:0}
+    if(Math.abs(delta)>.03)this.ignoreTapUntil=Date.now()+400
+    if(e?.type!=='touchcancel'&&Math.abs(delta)>=.22){
+      patch.foldAll=delta<0
+      patch.openDays={}
+    }
+    this.setData(patch)
+    this.draw()
+  },
   pinchMove(e){
     const width=this.distance(e)
     if(!this.span||!width)return
-    const ratio=width/this.span
-    if(Math.abs(ratio-1)>.1){this.zoom=ratio;this.setData({scale:Math.min(1.08,Math.max(.85,ratio))})}
+    const raw=(width/this.span-1)*2.1
+    this.delta=Math.sign(raw)*Math.max(0,Math.abs(raw)-.015)
+    this.setData({pinching:true,compression:Math.min(1,Math.max(0,-this.delta)),expansion:Math.min(1,Math.max(0,this.delta))})
+  },
+  flyStage(stop){
+    if(!this.data.stagesOpen||typeof this.createSelectorQuery!=='function')return
+    const q=this.createSelectorQuery()
+    q.select('#st'+stop+' .circle').boundingClientRect()
+    q.select('.stageTrigger').boundingClientRect()
+    q.exec(([a,b])=>{
+      if(!a||!b||stop!==this.data.stop)return
+      this.setData({flight:{stop,x:a.left,y:a.top,size:a.width,dx:b.left-a.left,dy:b.top-a.top,ratio:b.width/a.width}},()=>{
+        this.animate?.('.stageFlight',[{translateX:0,translateY:0,scale:1},{translateX:b.left-a.left,translateY:b.top-a.top,scale:b.width/a.width,ease:'ease-out'}],430)
+        clearTimeout(this.flightTimer)
+        this.flightTimer=setTimeout(()=>this.setData({flight:null}),450)
+      })
+    })
   },
   station(e){
-    this.setData({stagesOpen:false,month:'',calendarDate:'',legend:''})
+    this.flyStage(+e.currentTarget.dataset.i)
+    this.setData({stagesOpen:false,month:'',calendarDate:'',legend:'',axisDate:''})
     const stop=+e.currentTarget.dataset.i
     if(this.data.album)return this.visit(stop)
     if(this.data.first){
@@ -541,6 +590,7 @@ Page({
   },
   goRecord(){wx.switchTab({url:'/pages/timeline/timeline'})},
   editLog(e){
+    if(Date.now()<this.ignoreTapUntil)return
     if(this.data.family)return
     const {date,index}=e.currentTarget.dataset
     const group=this.data.selDetail?.date===date?this.data.selDetail:this.data.cards?.find(c=>c.date===date)
@@ -562,6 +612,7 @@ Page({
   },
   goSettings(){this.keepBrowse=true;wx.navigateTo({url:'/pages/settings/settings'})}, // 78 返回保留回看站/选中日
   toggleDay(e){
+    if(Date.now()<this.ignoreTapUntil)return
     const d=e.currentTarget.dataset.date, openDays={...(this.data.openDays||{})}
     openDays[d]=!(openDays[d]??!this.data.foldAll); this.setData({openDays}); this.draw()
   },

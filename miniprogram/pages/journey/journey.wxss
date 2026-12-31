@@ -135,3 +135,28 @@ page{background:#FDFBF7}
 .page .jarTools .pill{font-size:24rpx;padding:14rpx 10rpx;white-space:nowrap}
 .jarTools .jarWrite{margin-right:auto}
 .calendarTool{font-size:30rpx;flex-shrink:0}
+
+.foldGrid{display:grid;transition:grid-template-rows .24s ease-out}
+.foldGrid.dragging{transition:none}
+.foldBody{min-height:0;overflow:hidden}
+.stageFlight{position:fixed;display:flex;align-items:center;justify-content:center;transform-origin:0 0;border-radius:50%;z-index:99;pointer-events:none}
+.railwrap{transition:max-height .24s ease;margin:0}
+.railClosed{max-height:0;overflow:hidden;visibility:hidden}
+.railOpen{max-height:200rpx}
+.railwrap .rail{width:100%;box-sizing:border-box;display:flex;justify-content:space-between;gap:0;padding:16rpx 0}
+.rail .station{flex:1;min-width:0;font-size:22rpx}
+.rail .circle{margin:auto}
+
+.agendaSection{padding:24rpx 0;border-bottom:1rpx solid #eee5dc;margin-bottom:20rpx}
+.agendaItem{font-size:28rpx;line-height:1.6;padding-top:14rpx;overflow-wrap:anywhere}
+
+.tl .dh{position:relative;flex-direction:column;align-items:flex-start;gap:8rpx;padding-right:58rpx}
+.tl .dh .age{font-size:24rpx;color:#82756b;font-weight:400}
+.tl .compactDay{flex-direction:row;align-items:center;justify-content:flex-start;gap:10rpx}
+.tl .compactDay .age{font-size:20rpx;letter-spacing:-.3rpx}
+.foldArrow,.logIcon{display:inline-flex;justify-content:center;align-items:center;border-radius:50%;background:#faeee6;color:#a44230;flex-shrink:0}
+.foldArrow{position:absolute;right:0;top:0;width:54rpx;height:54rpx}
+.logIcon{width:56rpx;height:56rpx;font-size:28rpx;background:#f9ded4}
+.icon-diaper{background:#f8edc8}.icon-sleep{background:#e9e6fc}
+.tl .log{display:flex;align-items:center;gap:12rpx;font-size:26rpx;padding:18rpx 0}
+.logText{flex:1}

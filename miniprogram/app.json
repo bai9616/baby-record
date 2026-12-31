@@ -19,7 +19,7 @@
   "sitemapLocation": "sitemap.json",
   "style": "v2",
   "tabBar": {
-    "backgroundColor": "#FFF8EF",
+    "backgroundColor": "#FDFBF7",
     "borderStyle": "white",
     "color": "#795E56",
     "list": [
@@ -45,8 +45,8 @@
     "selectedColor": "#A44230"
   },
   "window": {
-    "backgroundColor": "#FFF8EF",
-    "navigationBarBackgroundColor": "#FFF8EF",
+    "backgroundColor": "#FDFBF7",
+    "navigationBarBackgroundColor": "#FDFBF7",
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "小陶罐"
   }

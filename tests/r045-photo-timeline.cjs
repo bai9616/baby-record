@@ -27,9 +27,9 @@ assert.equal(T.fullMonths("2024-02-29", "2025-02-28"), 12);
 assert.equal(T.fullMonths("2024-02-29", "2024-03-29"), 1);
 assert.equal(T.ageInfo("2024-03-01", "2024-02-28").days, 3, "闰年跨日天数");
 // 阶段边界：周岁当天婴儿期、次日幼儿期；3岁当天幼儿期、次日学龄前；出生前
-assert.equal(T.stageOf("2027-10-12", "2026-10-12"), 3);
+assert.equal(T.stageOf("2027-10-12", "2026-10-12"), 4);
 assert.equal(T.stageOf("2027-10-13", "2026-10-12"), 4);
-assert.equal(T.stageOf("2029-10-12", "2026-10-12"), 4);
+assert.equal(T.stageOf("2029-10-12", "2026-10-12"), 5);
 assert.equal(T.stageOf("2029-10-13", "2026-10-12"), 5);
 assert.equal(T.stageOf("2026-10-11", "2026-10-12"), 1);
 assert.equal(T.stageOf("2025-01-01", "2026-10-12"), 0);

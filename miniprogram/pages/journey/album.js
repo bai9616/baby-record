@@ -5,7 +5,7 @@ const valid=(p,s)=>!!s&&p.albumState===s&&s.token===auth.token()
 const day=t=>new Date(t+28800000).toISOString().slice(0,10)
 const empty={growthList:[],growthDays:[],cards:[],selDetail:null,actions:[],growthSheet:null,jarPanel:'',hasDraft:false,
   albumWrite:false,albumError:'',albumMore:false,albumOlder:false,albumRange:'',albumBusy:false,empty:false,selectedDay:'',openDays:{},family:false,
-  drafts:[],reports:[],pendingCleanups:[],feedback:false,birthday:false,birth:'',first:false,limit:14,cells:[],month:"",calendarDate:"",legend:"",calendar:false,setup:null,task:null}
+  drafts:[],reports:[],pendingCleanups:[],feedback:false,birthday:false,birth:'',first:false,limit:14,cells:[],month:"",agenda:null,axisDate:"",calendarDate:"",legend:"",calendar:false,setup:null,task:null}
 function hide(p){
   clearInterval(p.albumTimer)
   p.albumState=null
@@ -14,8 +14,12 @@ function hide(p){
 function database(p){
   const records=[]
   for(const post of p.albumState?.posts||[]){
-    if((post.stage??3)!==p.data.stop)continue
     const d=post.day||day(post.at)
+    const birth=p.albumState?.history?.birth
+    if(birth){
+      const [start,end]=require('../../utils/route').stageRange({baby:{birth}},p.data.stop)
+      if(d<start||d>end)continue
+    }else if((post.stage??3)!==p.data.stop)continue
     const ts=post.time?Date.parse(d+'T'+post.time+':00+08:00'):Date.parse(d+'T00:00:00+08:00')+(post.at+28800000)%86400000
     const base={id:post.id,ts,own:post.own,name:post.name}
     const note=post.kind!=='story'||!(post.photo||post.hasPhoto)
@@ -73,6 +77,12 @@ async function refresh(p,page){
       page=undefined
     }
     if(s.scope!==me.scope){s.care=[];s.cursor=0;s.history=null}
+    const browse=p.lastBrowse
+    p.lastBrowse=null
+    if(browse&&browse.scope===me.scope&&browse.token===s.token){
+      const {stop,calendar,month,legend,calendarDate,selectedDay,limit,openDays,foldAll}=browse
+      p.setData({stop,calendar,month,legend,calendarDate,selectedDay,limit,openDays,foldAll,scrollTo:'st'+stop})
+    }
     s.scope=me.scope
     await require('../../utils/pastView').load(s,me,()=>valid(p,s))
     if(!valid(p,s))return

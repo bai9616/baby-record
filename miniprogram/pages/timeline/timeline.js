@@ -162,7 +162,7 @@ Page(shared.bind({
       groups,
       todos, todoCount: todos.filter(t => !t.done).length,
       daySleep: S.fmtDuration(summary.sleepMin),
-      sleepToday: S.fmtDuration(S.sleepMinutesOnDay(db.records, today)),
+      sleepToday: S.fmtDuration(require('../../utils/liveSleep')(S.sleepMinutesOnDay(db.records,today),db.sleepingStart,today)),
       sleeping: db.sleepingStart ? S.fmtTime(db.sleepingStart) : "",
       sleepingDur: db.sleepingStart ? S.fmtDuration((Date.now() - db.sleepingStart) / 6e4) : "",
       lastFeed: lastFeed ? S.fmtDay(lastFeed.ts) + " " + S.fmtTime(lastFeed.ts) + " · " + S.recordTitle(lastFeed) : "还没记过"
@@ -177,13 +177,22 @@ Page(shared.bind({
     this.sleepTimer = setInterval(() => {
       const cur = S.load();
       if (!cur.sleepingStart) { this.clearSleepTimer(); return; }
-      this.setData({ sleeping: S.fmtTime(cur.sleepingStart),
+      const today=S.todayStr()
+      this.setData({sleepToday:S.fmtDuration(require('../../utils/liveSleep')(S.sleepMinutesOnDay(cur.records,today),cur.sleepingStart,today)), sleeping: S.fmtTime(cur.sleepingStart),
         sleepingDur: S.fmtDuration((Date.now() - cur.sleepingStart) / 6e4) });
     }, 60000);
   },
   clearSleepTimer() { if (this.sleepTimer) { clearInterval(this.sleepTimer); this.sleepTimer = null; } },
-  onHide(){if(this.data.night)this.paintNight(false);this.stageContext=null;this.setData({stageTools:null});this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
-  onUnload(){if(this.data.night)this.paintNight(false);this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
+  onHide(){
+    const s=this.ledger
+    if(s?.scope&&s.me&&s.token===require('../../utils/session').token()){
+      const {sharedDay,late,batch}=this.data
+      this.returnState={token:s.token,scope:s.scope,member:s.me.member,sharedDay,
+        late:s.me.write&&!late?.editId&&late?{...late}:null,
+        batch:s.me.write&&batch?{...batch}:null}
+    }else this.returnState=null
+    if(this.data.night)this.paintNight(false);this.stageContext=null;this.setData({stageTools:null});this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
+  onUnload(){this.returnState=null;if(this.data.night)this.paintNight(false);this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
   toggleSleep(e) {
     if (this.data.selectedDay && this.data.selectedDay !== S.todayStr()) {
       wx.showToast({ title: "补录日不能实时计时，回今天再操作", icon: "none" }); return; }
@@ -438,7 +447,10 @@ Page(shared.bind({
   closeLate() { this.setData({ late: null }); },
   lateTab(e) { this.setData({ late: { ...this.data.late, tab: e.currentTarget.dataset.tab, error: "" } }); },
   lateInput(e) { this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.detail.value, error: "" } }); },
-  lateSeg(e) { const {k,v}=e.currentTarget.dataset; if(k==="feedKind"&&v!==this.data.late.feedKind){this.setData({late:{...this.data.late,feedKind:v,customMl:"",mlMissing:false,error:""}});return} this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.currentTarget.dataset.v, error: "" } }); },
+  lateSeg(e) { const {k,v}=e.currentTarget.dataset;
+    if(!this.data.late)return
+    if(k==='feedKind'&&this.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(v)&&this.data.late.feedKind!==v)return
+     if(k==="feedKind"&&v!==this.data.late.feedKind){this.setData({late:{...this.data.late,feedKind:v,customMl:"",mlMissing:false,error:""}});return} this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.currentTarget.dataset.v, error: "" } }); },
   lateMlPick(e) { const i = +e.detail.value, late = this.data.late;
     this.setData({ late: { ...late, mlIndex: i, ml: late.mlOptions[i], customMl: "", mlMissing: false, error: "" } }); },
   lateCustomMl(e) { this.setData({ late: { ...this.data.late, customMl: e.detail.value, mlMissing: false, error: "" } }); },
