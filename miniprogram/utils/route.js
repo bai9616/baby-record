@@ -85,4 +85,9 @@ function planPhotoDelete(db,id){
   })
   return {records,fileToDelete:shared?null:rec.photoPath}
 }
-module.exports={labels,stage,current,dayOf,age,group,calendar,addDays,stageRange,histRange,planPhotoDelete}
+// Six confirmed stage filters remain unchanged. Older children can still browse prior entries.
+function browseRange(db,stop,older){
+  if(older&&stop===5&&db.baby.birth)return [dayOf(S.addMonths(db.baby.birth,72)),'9999-12-31']
+  return stageRange(db,stop)
+}
+module.exports={browseRange,labels,stage,current,dayOf,age,group,calendar,addDays,stageRange,histRange,planPhotoDelete}

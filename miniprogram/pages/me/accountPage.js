@@ -9,6 +9,7 @@ module.exports = {
   data:{...empty,accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
   onShow(){
     this.active=true
+    if(require('../../utils/onboarding').guard())return
     this.setData({invited:!!auth.invite})
     this.session=auth.token()
     if(!this.session){

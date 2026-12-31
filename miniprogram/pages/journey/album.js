@@ -5,19 +5,23 @@ const valid=(p,s)=>!!s&&p.albumState===s&&s.token===auth.token()
 const day=t=>new Date(t+28800000).toISOString().slice(0,10)
 const empty={growthList:[],growthDays:[],cards:[],selDetail:null,actions:[],growthSheet:null,jarPanel:'',hasDraft:false,
   albumWrite:false,albumError:'',albumMore:false,albumOlder:false,albumRange:'',albumBusy:false,empty:false,selectedDay:'',openDays:{},family:false,
-  drafts:[],reports:[],pendingCleanups:[],feedback:false,birthday:false,birth:'',first:false,limit:14,cells:[],month:"",agenda:null,axisDate:"",calendarDate:"",legend:"",calendar:false,setup:null,task:null}
+  drafts:[],reports:[],pendingCleanups:[],feedback:false,birthday:false,birth:'',first:false,limit:14,cells:[],month:"",olderHistory:false,historyAvailable:false,agenda:null,axisDate:"",calendarDate:"",legend:"",calendar:false,setup:null,task:null}
 function hide(p){
   clearInterval(p.albumTimer)
   p.albumState=null
-  if(p.data.album)p.setData({...empty,album:false,stop:-1,current:-1})
+  if(p.data.album)p.setData({...empty,album:false,stop:-1,current:-1,foldAll:false,stagesOpen:false})
 }
 function database(p){
+  let localBirth=''
+  if(!mode.gate&&valid(p,p.albumState)){
+    try{localBirth=require('../../utils/store').load().baby.birth}catch(_){/* display the scoped shared data only */}
+  }
   const records=[]
   for(const post of p.albumState?.posts||[]){
     const d=post.day||day(post.at)
-    const birth=p.albumState?.history?.birth
+    const birth=p.albumState?.history?.birth||localBirth
     if(birth){
-      const [start,end]=require('../../utils/route').stageRange({baby:{birth}},p.data.stop)
+      const [start,end]=require('../../utils/route').browseRange({baby:{birth}},p.data.stop,p.data.olderHistory)
       if(d<start||d>end)continue
     }else if((post.stage??3)!==p.data.stop)continue
     const ts=post.time?Date.parse(d+'T'+post.time+':00+08:00'):Date.parse(d+'T00:00:00+08:00')+(post.at+28800000)%86400000
@@ -31,7 +35,7 @@ function database(p){
   const state=p.albumState
   const past=state?.history?.records||[]
   const shared={records,baby:{name:'',birth:state?.history?.birth||''}}
-  const [lo,hi]=shared.baby.birth?require('../../utils/route').stageRange(shared,p.data.stop):[]
+  const [lo,hi]=shared.baby.birth?require('../../utils/route').browseRange(shared,p.data.stop,p.data.olderHistory):[]
   const care=require('../../utils/pastView').care(state?.care||[])
   const originals=new Set(past.map(r=>r.source).filter(Boolean))
   for(const row of [...past,...care]){
@@ -43,7 +47,7 @@ function database(p){
   try{
     const db=require('../../utils/store').load()
     const route=require('../../utils/route')
-    const [from,to]=route.stageRange(db,p.data.stop)
+    const [from,to]=route.browseRange(db,p.data.stop,p.data.olderHistory)
     const seen=new Set(records.map(r=>r.id))
     // Private rows are never added to posts or passed to the publishing API.
     for(const [i,r] of db.records.entries()){
@@ -80,8 +84,8 @@ async function refresh(p,page){
     const browse=p.lastBrowse
     p.lastBrowse=null
     if(browse&&browse.scope===me.scope&&browse.token===s.token){
-      const {stop,calendar,month,legend,calendarDate,selectedDay,limit,openDays,foldAll}=browse
-      p.setData({stop,calendar,month,legend,calendarDate,selectedDay,limit,openDays,foldAll,scrollTo:'st'+stop})
+      const {stop,calendar,month,legend,calendarDate,selectedDay,limit,openDays,foldAll,olderHistory,axisDate}=browse
+      p.setData({stop,calendar,month,legend,calendarDate,selectedDay,limit,openDays,foldAll,olderHistory,axisDate,scrollTo:'st'+stop})
     }
     s.scope=me.scope
     await require('../../utils/pastView').load(s,me,()=>valid(p,s))

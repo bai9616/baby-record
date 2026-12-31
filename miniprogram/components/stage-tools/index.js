@@ -31,6 +31,7 @@ Component({
       return !e || e.enabled !== false;
     },
     openPump() {
+      if(this.properties.formula)return
       if(this.data.formId||!this.properties.tools)return
       this.setData({ panel: 'pump', formDay:this.properties.tools.day,
         formId: 'pump-' + Date.now() + '-' + Math.floor(Math.random() * 1e6),

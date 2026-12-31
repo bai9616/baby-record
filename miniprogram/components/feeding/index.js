@@ -104,13 +104,14 @@ Component({
         leftMin: '', rightMin: '' });
     },
     // 引导三选一 / 跳过
-    chooseMode(e) { this.setData({panel:''}); this.emit({ action: 'configure', mode: e.currentTarget.dataset.mode }); },
+    chooseMode(e) { if(this.properties.readonly)return; this.setData({panel:''}); this.emit({ action: 'configure', mode: e.currentTarget.dataset.mode }); },
     skipGuide() { this.setData({panel:''}); this.emit({ action: 'skip' }); },
-    reopenGuide() { this.setData({ panel: 'guide' }); },
+    reopenGuide() { if(this.properties.readonly)return; this.setData({ panel: 'guide' }); },
     // 入口：混合记住上次方式
     openEntry(e) {
       if (this.properties.readonly) return;
       const method = e.currentTarget.dataset.method;
+      if(this.properties.feeding?.mode==='formula'&&method!=='formula')return
       if (method === 'direct') this.newForm('direct');
       else this.newForm(method); // bottle | formula
     },

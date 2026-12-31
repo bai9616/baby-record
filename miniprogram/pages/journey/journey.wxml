@@ -71,6 +71,7 @@
     </view>
       <view class="jarMenu" wx:if="{{!family && jarPanel==='more'}}">
         <text class="link" wx:if="{{album}}" bindtap="refreshFamily">刷新</text>
+        <text class="link" wx:if="{{historyAvailable&&!olderHistory}}" bindtap="toggleOlderHistory">查看六岁以后记录</text>
         <text class="link" wx:if="{{!album}}" bindtap="openFeedback">反馈</text>
         <text wx:if="{{!album}}" class="link" bindtap="switchRole">{{family?'退出预览':'家人预览'}}</text>
         <text class="link" wx:if="{{!album}}" bindtap="goSettings">设置</text>
@@ -85,6 +86,7 @@
       </view>
     </scroll-view>
 
+    <view class="row" wx:if="{{olderHistory&&!family}}">六岁以后记录<text class="link" bindtap="toggleOlderHistory">返回学龄前</text></view>
     <view wx:if="{{historyError}}" class="sub">{{historyError}}</view>
     <view wx:if="{{albumError}}" class="sub">{{albumError}}</view>
     <view wx:if="{{albumRange}}" class="sub">只读 · {{albumRange}}</view>
@@ -124,7 +126,7 @@
     <view wx:if="{{!family}}" class="daybar">
       <picker wx:if="{{calendar}}" mode="date" fields="month" value="{{month}}" bindchange="selectMonth">{{month}} ⌄</picker>
       <text wx:if="{{calendarDate&&calendar}}" bindtap="selectDate">看全月</text>
-      <picker wx:if="{{!calendar}}" mode="date" value="{{selectedDay||today}}" start="{{rangeFrom}}" end="{{rangeTo}}" bindchange="pickDay">
+      <picker wx:if="{{!calendar&&!olderHistory}}" mode="date" value="{{selectedDay||today}}" start="{{rangeFrom}}" end="{{rangeTo}}" bindchange="pickDay">
         <text class="link">{{selectedDay?('已选 '+selectedDay):album&&!albumWrite?'按日期查看':'按日期查看或补录'}} ›</text>
       </picker>
       <text wx:if="{{selectedDay}}" class="link" bindtap="clearDay">回到全部</text>
@@ -169,7 +171,7 @@
       <view wx:for="{{selDetail.logs}}" wx:key="index" class="log" data-date="{{selDetail.date}}" data-index="{{index}}" bindtap="editLog">{{item}}<text wx:if="{{selDetail.logLinks[index]&&(!album||albumWrite)}}"> ›</text></view>
       <view class="sub" wx:if="{{!selDetail.pics.length && !selDetail.logs.length && !selDetail.plans.length && !selDetail.milestones.length && !growthList.length}}">这一天还没有记录，用下方按钮补录，默认记到这一天。</view>
     </view>
-    <view wx:if="{{!family && !canAdd}}" class="sub">这个阶段还没到，暂时不能补录（疫苗计划可看未来安排）。</view>
+    <view wx:if="{{!family && !canAdd && !olderHistory && !empty}}" class="sub">这个阶段还没到，暂时不能补录（疫苗计划可看未来安排）。</view>
     <view wx:if="{{!family && pendingCleanups.length}}" class="sub">有 {{pendingCleanups.length}} 张照片副本未清理。<text class="link" bindtap="retryCleanup">重试清理</text></view>
     <view wx:if="{{!family && cleanupSaveFailed && pendingCleanups.length}}" class="sub">待清理任务保存失败（可能空间不足），先别关闭小程序，点上方重试清理。</view>
     <view wx:if="{{!family && selectedDay && actions.length}}" class="actions">

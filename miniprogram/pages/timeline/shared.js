@@ -148,12 +148,12 @@ async function refresh(p){
     if(!valid(p,s))return
     const back=p.returnState
     p.returnState=null
-    const same=back&&back.token===s.token&&back.scope===s.scope&&back.member===s.me?.member&&!s.editTicket&&!s.problem
+    const same=back&&s.me&&back.token===s.token&&back.scope===s.scope&&back.member===s.me?.member&&!s.editTicket&&!s.problem
     if(same&&back.sharedDay&&(!s.me.startDay||back.sharedDay>=s.me.startDay)&&(!s.me.endDay||back.sharedDay<=s.me.endDay)&&back.sharedDay<=L.day(clock(p))){
       p.setData({sharedDay:back.sharedDay})
     }
     render(p)
-    if(same&&s.me.write&&!p.data.late&&!p.data.batch){
+    if(same&&s.me.write&&!p.data.late&&!p.data.batch&&p.data.sharedDay===back.sharedDay){
       const blocked=p.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(back.late?.feedKind)
       if(!blocked)p.setData({late:back.late,batch:back.batch})
     }
@@ -190,7 +190,7 @@ async function refresh(p){
 function show(p){
   if(!mode.enabled)return false
   p.setData({accountFeature:true})
-  if(!auth.selected()||!auth.token()){hide(p);return false}
+  if(!auth.selected()||!auth.token()){p.returnState=null;hide(p);return false}
   p.clearSleepTimer?.()
   hide(p)
   p.setData({late:null,detail:null,batch:null,panel:"",extras:false})

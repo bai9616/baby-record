@@ -29,11 +29,11 @@ Page({
     this.setData({drafts:[],reports:[],readyCount:0,pendingCount:0,skipped:0})
     if(wx.hideLoading)wx.hideLoading()
   },
-  onUnload(){this.resumeTicket=null;album.hide(this);this.invalidateImport()},
+  onUnload(){clearTimeout(this.flightTimer);this.lastBrowse=null;this.resumeTicket=null;album.hide(this);this.invalidateImport()},
   onHide(){this.resumeTicket=null;this.span=this.delta=0;clearTimeout(this.flightTimer)
     this.setData({flight:null,pinching:false,compression:0,expansion:0})
-    if(this.albumState&&this.data.album)this.lastBrowse={token:this.albumState.token,scope:this.albumState.scope,stop:this.data.stop,calendar:this.data.calendar,month:this.data.month,legend:this.data.legend,calendarDate:this.data.calendarDate,selectedDay:this.data.selectedDay,limit:this.data.limit,openDays:this.data.openDays,foldAll:this.data.foldAll}
-    else if(!this.data.first&&!this.data.family)this.keepBrowse=true
+    if(this.albumState&&this.data.album)this.lastBrowse={token:this.albumState.token,scope:this.albumState.scope,olderHistory:!!this.data.olderHistory,axisDate:this.data.axisDate||'',stop:this.data.stop,calendar:this.data.calendar,month:this.data.month,legend:this.data.legend,calendarDate:this.data.calendarDate,selectedDay:this.data.selectedDay,limit:this.data.limit,openDays:this.data.openDays,foldAll:this.data.foldAll}
+    else if(!this.data.first&&!this.data.family&&!accountMode.familyOnly)this.keepBrowse=true
     this.setData({task:null,cells:[]});
     if(this.albumPicking){clearInterval(this.albumTimer);this.setData({cards:[],growthDays:[],growthList:[],selDetail:null});return}
     album.hide(this)
@@ -80,7 +80,7 @@ Page({
     const current=R.current(db)
     const first=current<0
     // R-028 回看不改当前阶段：每次进入默认当前阶段；只有从补录页返回才保留浏览位置（R-029 返回原日）
-    const keep=this.keepBrowse&&!first
+    const keep=this.keepBrowse&&!first&&this.data.stop>=0
     this.keepBrowse=false
     const stop=first?-1:(keep?this.data.stop:current)
     this.setData({current,stop,today,first,scrollTo:'st'+Math.max(stop,0),
@@ -288,8 +288,8 @@ Page({
     // 复审整改 P1：家人面无选日详情（切换时已清理，这里再兜底），
     // 家人展示模型不带年龄/推导阶段/生日等未授权信息。
     const sel=family||this.data.calendar?'':(this.data.selectedDay||'')
-    const [from,to]=this.data.album&&!db.baby.birth?[]:range(db,stop)
-    const [loMonth,hiMonth]=db.baby.birth?range(db,stop):[from,to]
+    const [from,to]=this.data.album&&!db.baby.birth?[]:R.browseRange(db,stop,this.data.olderHistory)
+    const [loMonth,hiMonth]=[from,to]
     const anchor=loMonth&&loMonth>today?loMonth:hiMonth&&hiMonth<today?hiMonth:today
     const month=this.data.month||anchor.slice(0,7)
     // 复审整改 P1 分页：成长记录与卡片共用 limit 翻页（older 同步扩两处），
@@ -404,7 +404,7 @@ Page({
       pics:selGroup?selGroup.pics:[],logLinks:selGroup?.logLinks||[],logs:selGroup?selGroup.logs:[],plans:selGroup?selGroup.plans:[],
       milestones:selGroup?selGroup.milestones:[]}:null
     // R-029-01 历史补录范围 = 阶段范围 ∩ 截至今天；空区间（如未来阶段）禁用实际补录
-    const hist=family||loMonth>today?null:this.histRange(db,stop)
+    const hist=family||this.data.olderHistory||loMonth>today?null:this.histRange(db,stop)
     let hasDraft=false; try{hasDraft=!this.data.album&&!family&&!!wx.getStorageSync(require("../../utils/localScope").key(DRAFT_KEY))}catch(e){}
     const shownDates=new Set(win.dates)
     const shownGrowth=sel?growthList:growthList.filter(g=>shownDates.has(g.day))
@@ -413,7 +413,8 @@ Page({
       const prev=this.data.growthDays?.find(g=>g.day===group.day)
       if(prev)group.open=prev.open
     }
-    this.setData({month,agenda,cells:grid?.cells||[],growthList:shownGrowth,growthDays,hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,
+    const historyAvailable=!!(!family&&db.baby.birth&&T.addMonths(db.baby.birth,72)&&T.addMonths(db.baby.birth,72)<=today)
+    this.setData({historyAvailable,month,agenda,cells:grid?.cells||[],growthList:shownGrowth,growthDays,hasDraft,todoCount:pending.length,focus:focus?(focus.time?focus.time+' ':'')+focus.title:'',actions,cards,
       more:!sel&&win.more,birth:family?'':db.baby.birth,selectedDay:sel,
       futureStage:!!(loMonth&&loMonth>today),empty:!sel&&!cards.length&&!agenda?.length&&(!!grid||!growthList.length),stageName:family?'':(R.labels[stop]||''),selDetail,
       rangeFrom:hist?hist[0]:'',rangeTo:hist?hist[1]:today,canAdd:!!hist,
@@ -438,6 +439,11 @@ Page({
     this.cancelTask();this.draw();tip('已加到 '+task.date)
   },
   toggleStages(){this.setData({stagesOpen:!this.data.stagesOpen})},
+  toggleOlderHistory(){
+    if(!this.data.historyAvailable||this.data.family)return
+    this.setData({olderHistory:!this.data.olderHistory,stop:5,jarPanel:'',month:'',calendarDate:'',legend:'',selectedDay:'',axisDate:'',limit:14,openDays:{}})
+    this.draw()
+  },
   toggleCalendar(){
     const calendar=!this.data.calendar
     const axisDate=calendar?this.data.selectedDay:this.data.axisDate
@@ -490,7 +496,7 @@ Page({
   },
   station(e){
     this.flyStage(+e.currentTarget.dataset.i)
-    this.setData({stagesOpen:false,month:'',calendarDate:'',legend:'',axisDate:''})
+    this.setData({olderHistory:false,stagesOpen:false,month:'',calendarDate:'',legend:'',axisDate:''})
     const stop=+e.currentTarget.dataset.i
     if(this.data.album)return this.visit(stop)
     if(this.data.first){
@@ -513,8 +519,10 @@ Page({
   confirmBirth(){
     if(this.data.first){
       const {pending:stop,setup:x,picked}=this.data
+      if(!Number.isInteger(stop)||stop<0||stop>5)return tip('请先选择阶段')
+      if(stop>0&&!T.isDate(picked))return tip(stop===1?'请选择预产期':'请选择出生日期')
+      if(stop>0&&x?.mode&&!['formula','mixed','breast'].includes(x.mode))return tip('请选择喂养方式')
       if(!x?.name.trim()||!x.relation.trim())return tip('请填写昵称和你与宝宝的关系')
-      if(stop>0&&!picked)return tip(stop===1?'请选择预产期':'请选择出生日期')
       if(stop>=2&&(!x.mode||picked>S.todayStr()))return tip('请核对出生日期和喂养方式')
       const db=S.load()
       if(R.current(db)>=0||this.data.album||(accountMode.familyOnly?this.setupToken!==auth.token()||!auth.token():auth.selected()))return tip('档案已变化，请重新进入')
@@ -964,10 +972,11 @@ Page({
     // 仍有待核对/失败草稿时留在确认页重试，不跳转。
     if(saved&&!remain.length&&summary.latestDate){
       const db=S.load(),[from,to]=range(db,this.data.stop)
-      const patch={limit:14,selectedDay:summary.latestDate}
+      const patch={limit:14,calendar:false,olderHistory:false,selectedDay:summary.latestDate}
       if(from&&(summary.latestDate<from||summary.latestDate>to)){
         const stop=T.stageOf(summary.latestDate,db.baby.birth,db.due)
         if(stop!=null)patch.stop=stop
+        else if(db.baby.birth&&summary.latestDate>=T.addMonths(db.baby.birth,72)){patch.stop=5;patch.olderHistory=true}
       }
       this.setData(patch)
     }else this.setData({limit:14})

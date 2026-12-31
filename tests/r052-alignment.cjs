@@ -61,3 +61,45 @@ assert.ok(xml.indexOf('detail.trend.length')>xml.indexOf('detail.period')&&xml.i
 assert.doesNotMatch(read('pages/me/account.wxml'),/继续使用原家庭空间|个人记录|位家人一起记/)
 assert.deepEqual(JSON.parse(read('app.json')).tabBar.list.map(x=>x.text),['时光','记录','我的'])
 console.log('PASS Muse boundaries, sleep, V3 read-only projection, five calendar filters, pinch and tab return')
+
+assert.deepEqual(R.browseRange(db,5,true),['2030-02-28','9999-12-31'])
+assert.equal(R.browseRange(db,5,false)[1],'2030-02-27')
+let component
+global.Component=x=>{component=x}
+require('../miniprogram/components/feeding/index')
+const calls=[]
+const form={properties:{feeding:{mode:'formula'}},newForm:x=>calls.push(x)}
+for(const mode of ['formula','mixed','breast']){
+ form.properties.feeding.mode=mode
+ calls.length=0
+ for(const method of ['bottle','direct','formula'])component.methods.openEntry.call(form,{currentTarget:{dataset:{method}}})
+ assert.deepEqual(calls,mode==='formula'?['formula']:['bottle','direct','formula'])
+}
+form.properties.readonly=true
+calls.length=0
+component.methods.openEntry.call(form,{currentTarget:{dataset:{method:'bottle'}}})
+assert.equal(calls.length,0)
+require('../miniprogram/components/stage-tools/index')
+component.methods.openPump.call({properties:{formula:true}})
+const account=require('../miniprogram/pages/me/accountPage')
+const me={data:{profile:{nickname:'测试'},details:false},setData(d){Object.assign(this.data,d)}}
+account.toggleDetails.call(me);assert.equal(me.data.details,true)
+account.closeAccount.call(me);assert.equal(me.data.details,false)
+const S=require('../miniprogram/utils/store')
+const oldLoad=S.load, oldSave=S.save
+let saved
+S.load=()=>({baby:{birth:'2024-01-01'},vaccines:{a:{date:'2024-03-04',oldField:42}},vaccinePlan:{ids:['a','b'],dates:{}},records:[]})
+S.save=d=>{saved=d}
+wx.showToast=()=>{}
+require('../miniprogram/pages/vaccine/vaccine')
+p.refresh=()=>{}
+p.data.editing={kind:'vaccine',id:'b',plan:'2024-05-01'}
+p.saveEdit()
+assert.equal(saved.vaccinePlan.dates.b,'2024-05-01')
+p.editSaving=false
+p.data.editing={kind:'vaccine',id:'a',date:'2024-03-05',marked:true}
+p.saveEdit()
+assert.equal(saved.vaccines.a.oldField,42)
+assert.equal(saved.vaccines.a.date,'2024-03-05')
+S.load=oldLoad;S.save=oldSave
+console.log('PASS 6+ history, formula visibility, read-only, account sheet and rescheduling')
