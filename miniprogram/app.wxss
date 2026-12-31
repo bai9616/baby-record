@@ -104,3 +104,7 @@ page{background:#FDFBF7}
 .drinkKinds{display:flex;flex-wrap:wrap;gap:12rpx}
 .drinkKinds .seg-btn{flex:1 0 27%;white-space:nowrap}
 .wrap .field-label,.wrap .hint{overflow-wrap:anywhere}
+
+/* 同组明细沿用外层纸面，保留弹层自身底色 */
+.card .card:not(.sheet){background:transparent;border:0;box-shadow:none;border-radius:0;margin:0;padding-left:0;padding-right:0}
+.wrap,.row>text,.card{overflow-wrap:anywhere}

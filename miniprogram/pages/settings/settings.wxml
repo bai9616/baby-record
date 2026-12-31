@@ -11,13 +11,13 @@
       <view class="field">{{lmp || '点选日期'}}</view>
     </picker>
     <view class="field-label">月经周期天数</view>
-    <input class="field" type="number" value="{{cycle}}" bindinput="onInput" data-k="cycle" />
+    <input cursor-spacing="96" class="field" type="number" value="{{cycle}}" bindinput="onInput" data-k="cycle" />
     <view class="field-label">预产期（孕期用）</view>
     <picker mode="date" value="{{due}}" bindchange="onDate" data-k="due">
       <view class="field">{{due || '点选日期'}}</view>
     </picker>
     <view class="field-label">宝宝名字</view>
-    <input class="field" value="{{name}}" placeholder="比如：小满" bindinput="onInput" data-k="name" />
+    <input cursor-spacing="96" class="field" value="{{name}}" placeholder="比如：小满" bindinput="onInput" data-k="name" />
     <view class="field-label">出生日期</view>
     <picker mode="date" value="{{birth}}" bindchange="onDate" data-k="birth">
       <view class="field">{{birth || '点选日期'}}</view>
@@ -31,9 +31,9 @@
     <view class="card-title">数据</view>
     <navigator class="row-btn" url="/pages/vault/vault">保存完整备份文件与恢复</navigator>
     <view class="field-label">喂养备份密码（至少 12 字符）</view>
-    <input class="field" password maxlength="128" value="{{feedPassword}}" data-k="feedPassword" bindinput="onInput" />
+    <input cursor-spacing="96" class="field" password maxlength="128" value="{{feedPassword}}" data-k="feedPassword" bindinput="onInput" />
     <view class="row-btn" bindtap="exportFeedBackup">生成加密喂养备份</view>
-    <textarea class="field" value="{{feedBackup}}" data-k="feedBackup" bindinput="onInput" maxlength="-1" placeholder="手动复制或粘贴加密备份" />
+    <textarea cursor-spacing="96" class="field" value="{{feedBackup}}" data-k="feedBackup" bindinput="onInput" maxlength="-1" placeholder="手动复制或粘贴加密备份" />
     <view class="row-btn" bindtap="importFeedBackup">导入加密喂养备份</view>
     <view class="hint">加密备份仅含喂养记录。应用不自动复制或上传。以下备份含私密记录和已保存的坐标，不加密，请勿发给他人。</view>
     <view class="row-btn" bindtap="exportData">⬇️ 轻备份：只导出文字（复制到剪贴板）</view>

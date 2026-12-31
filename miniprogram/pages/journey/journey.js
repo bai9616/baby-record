@@ -30,9 +30,10 @@ Page({
     if(wx.hideLoading)wx.hideLoading()
   },
   onUnload(){clearTimeout(this.flightTimer);this.lastBrowse=null;this.resumeTicket=null;album.hide(this);this.invalidateImport()},
+  onPageScroll(e){this.lastTop=e.scrollTop},
   onHide(){this.resumeTicket=null;this.span=this.delta=0;clearTimeout(this.flightTimer)
     this.setData({flight:null,pinching:false,compression:0,expansion:0})
-    if(this.albumState&&this.data.album)this.lastBrowse={token:this.albumState.token,scope:this.albumState.scope,olderHistory:!!this.data.olderHistory,axisDate:this.data.axisDate||'',stop:this.data.stop,calendar:this.data.calendar,month:this.data.month,legend:this.data.legend,calendarDate:this.data.calendarDate,selectedDay:this.data.selectedDay,limit:this.data.limit,openDays:this.data.openDays,foldAll:this.data.foldAll}
+    if(this.albumState&&this.data.album)this.lastBrowse={scrollTop:this.lastTop||0,token:this.albumState.token,scope:this.albumState.scope,olderHistory:!!this.data.olderHistory,axisDate:this.data.axisDate||'',stop:this.data.stop,calendar:this.data.calendar,month:this.data.month,legend:this.data.legend,calendarDate:this.data.calendarDate,selectedDay:this.data.selectedDay,limit:this.data.limit,openDays:this.data.openDays,foldAll:this.data.foldAll}
     else if(!this.data.first&&!this.data.family&&!accountMode.familyOnly)this.keepBrowse=true
     this.setData({task:null,cells:[]});
     if(this.albumPicking){clearInterval(this.albumTimer);this.setData({cards:[],growthDays:[],growthList:[],selDetail:null});return}
@@ -626,17 +627,25 @@ Page({
     const {date,index}=e.currentTarget.dataset
     const group=this.data.selDetail?.date===date?this.data.selDetail:this.data.cards?.find(c=>c.date===date)
     const link=group?.logLinks?.[index]
-    if(!link)return
+    const view=()=>{
+      const state=this.albumState
+      if(this.data.album&&(!state||state.token!==auth.token()||!state.verified||Date.now()-state.verified>30000))return tip('请刷新后查看')
+      const content=group?.logs?.[index]
+      if(content)wx.showModal({title:date+' · 记录明细',content,showCancel:false,confirmText:'知道了'})
+    }
+    if(!link)return view()
     if(this.data.album){
       const state=this.albumState
-      if(!this.data.albumWrite||!state||state.token!==auth.token()||!link.id.startsWith('shared:'))return tip('此记录仅供查看')
+      if(!state||state.token!==auth.token())return tip('请刷新后查看')
+      const source=state.care?.find(r=>'shared:'+r.id===link.id)
+      if(!this.data.albumWrite||!link.id.startsWith('shared:')||source?.archived||source?.review||source?.deleted||source?.type==='sleep'&&!source.end)return view()
       return require('../../utils/journeyEdit').open(link.id.slice(7),state)
     }
     if(auth.selected()||accountMode.familyOnly)return tip('请重新核对家庭权限')
     try{
       const row=S.load().records.find(r=>r.id===link.id&&r.type===link.type)
       if(!row||R.dayOf(row.ts)!==date)return tip('记录已变化，请刷新')
-      if(row.items||row.ongoing)return tip('请在记录页查看这笔记录')
+      if(row.items||row.ongoing||row.type==='sleep'&&!row.end)return view()
       this.keepBrowse=true
       wx.navigateTo({url:'/pages/record/record?type='+row.type+'&id='+encodeURIComponent(row.id)})
     }catch(_){tip('记录读取失败，请重试')}

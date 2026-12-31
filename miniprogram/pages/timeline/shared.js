@@ -153,9 +153,17 @@ async function refresh(p){
       p.setData({sharedDay:back.sharedDay})
     }
     render(p)
+    if(same&&back.scrollTop>0&&p.data.sharedDay===back.sharedDay){
+      const restore=()=>{if(valid(p,s))wx.pageScrollTo?.({scrollTop:back.scrollTop,duration:0})}
+      if(wx.nextTick)wx.nextTick(restore);else restore()
+    }
     if(same&&s.me.write&&!p.data.late&&!p.data.batch&&p.data.sharedDay===back.sharedDay){
       const blocked=p.data.feeding?.mode==='formula'&&['母乳','母乳瓶喂'].includes(back.late?.feedKind)
-      if(!blocked)p.setData({late:back.late,batch:back.batch})
+      const id=back.late?.editId
+      const row=id&&s.rows.get(id)
+      const safe=!id||!!(row&&row.version!=null&&row.version===back.late.version&&detailInfo(p,id).canChange)
+      if(!safe)wx.showToast({title:'记录或权限已变化，请重新打开',icon:'none'})
+      if(!blocked&&safe)p.setData({late:back.late,batch:back.batch})
     }
     p.setData({sharedError:s.problem||''})
     const ticket=s.editTicket

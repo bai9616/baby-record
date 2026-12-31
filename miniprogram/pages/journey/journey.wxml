@@ -93,10 +93,10 @@
     <view wx:if="{{!family}}" class="jarTools">
       <block wx:if="{{!album||albumWrite}}">
 
-      <view class="jarPhoto" data-panel="photos" bindtap="toggleJar">{{jarPanel==='photos'?'收起':'📷 照片'}}</view>
-      <view class="jarWrite" data-panel="growth" bindtap="toggleJar">{{jarPanel==='growth'?'收起':'📏 成长'}}</view>
-      <text wx:if="{{!albumLab}}" class="link pill" bindtap="startTask">📋 待办</text>
-      <navigator wx:if="{{!albumLab}}" class="link pill" url="/pages/vaccine/vaccine?day={{(calendar?calendarDate:selectedDay)||today}}">💉 疫苗</navigator>
+      <view class="jarPhoto" data-panel="photos" bindtap="toggleJar"><text wx:if="{{jarPanel==='photos'}}">收起</text><block wx:else><text class="toolDisc tool0">📷</text>照片</block></view>
+      <view class="jarWrite" data-panel="growth" bindtap="toggleJar"><text wx:if="{{jarPanel==='growth'}}">收起</text><block wx:else><text class="toolDisc tool1">📏</text>成长</block></view>
+      <text wx:if="{{!albumLab}}" class="link pill" bindtap="startTask"><text class="toolDisc tool2">📋</text>待办</text>
+      <navigator wx:if="{{!albumLab}}" class="link pill" url="/pages/vaccine/vaccine?day={{(calendar?calendarDate:selectedDay)||today}}"><text class="toolDisc tool3">💉</text>疫苗</navigator>
       </block>
       <text class="calendarTool" aria-label="{{calendar?'竖轴':'日历'}}" bindtap="toggleCalendar">{{calendar?'☷':'📅'}}</text>
     </view>
@@ -262,7 +262,7 @@
       </block>
       <block wx:else>
         <view class="sub">{{growthSheet.kind === 'exam' ? '体检结果 / 医生交代' : growthSheet.kind === 'milestone' ? '里程碑' : '日记'}}</view>
-        <textarea class="gfield garea" placeholder="{{growthSheet.kind === 'exam' ? '比如：满月体检，一切正常' : '写下这一刻'}}"
+        <textarea cursor-spacing="96" class="gfield garea" placeholder="{{growthSheet.kind === 'exam' ? '比如：满月体检，一切正常' : '写下这一刻'}}"
           value="{{growthSheet.text}}" data-k="text" bindinput="growthInput" maxlength="500"/>
       </block>
       <block wx:if="{{growthSheet.kind !== 'growth'&&(!album||!growthSheet.editId)}}">
@@ -290,7 +290,7 @@
   <view class="shade" wx:if="{{feedback}}">
     <view class="card">
       <view class="title">反馈问题</view>
-      <textarea placeholder="写一句话，比如：照片日期还是不对" value="{{feedbackText}}"
+      <textarea cursor-spacing="96" placeholder="写一句话，比如：照片日期还是不对" value="{{feedbackText}}"
         bindinput="fbInput" maxlength="200"
         style="background:#FFF8EF;padding:22rpx 16rpx;border-radius:18rpx;margin:18rpx 0;width:100%;box-sizing:border-box;"/>
       <view class="sub">复制时自动带上页面和版本号，不带宝宝记录，粘贴发微信就行。</view>

@@ -107,7 +107,7 @@
     </view>
     <block wx:if="{{editing.kind === 'custom'}}">
       <view class="field-label">疫苗名称</view>
-      <input class="field" value="{{editing.name}}" placeholder="比如：五联①、13 价肺炎、轮状" bindinput="onInput" data-k="name" />
+      <input cursor-spacing="96" class="field" value="{{editing.name}}" placeholder="比如：五联①、13 价肺炎、轮状" bindinput="onInput" data-k="name" />
       <view class="field-label">计划日期（可选）</view>
       <picker mode="date" value="{{editing.plan}}" bindchange="onInput" data-k="plan">
         <view class="field">{{editing.plan || '点选日期'}}</view>
@@ -128,11 +128,11 @@
       </picker>
       <block wx:if="{{editing.kind === 'vaccine' && editing.date}}">
         <view class="field-label">接种地点（可选）</view>
-        <input class="field" value="{{editing.place}}" placeholder="比如：社区卫生服务中心" bindinput="onInput" data-k="place" />
+        <input cursor-spacing="96" class="field" value="{{editing.place}}" placeholder="比如：社区卫生服务中心" bindinput="onInput" data-k="place" />
       </block>
     </block>
     <block wx:if="{{editing.kind!=='vaccine' || editing.date}}"><view class="field-label">备注（可选）</view>
-    <input class="field" value="{{editing.note}}" placeholder="比如：当晚低烧 37.8" bindinput="onInput" data-k="note" /></block>
+    <input cursor-spacing="96" class="field" value="{{editing.note}}" placeholder="比如：当晚低烧 37.8" bindinput="onInput" data-k="note" /></block>
     <view wx:if="{{editing.kind==='vaccine'&&!editing.marked&&editing.date===today}}" bindtap="toggleSite">{{editing.atSite?'☑':'☐'}} 刚刚在门诊接种</view>
     <view class="primary-btn" bindtap="saveEdit">{{editing.kind === 'custom' ? '保存' : editing.date ? '标记完成' : '保存计划'}}</view>
     <view wx:if="{{editing.marked}}" bindtap="unmark"

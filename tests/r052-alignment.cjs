@@ -101,6 +101,12 @@ p.data.editing={kind:'vaccine',id:'a',date:'2024-03-05',marked:true}
 p.saveEdit()
 assert.equal(saved.vaccines.a.oldField,42)
 assert.equal(saved.vaccines.a.date,'2024-03-05')
+const confirmed=require('../miniprogram/utils/watch').confirmedCard
+assert.deepEqual(confirmed({done:true,date:saved.vaccines.a.date,name:'样例'}).dates,['2024-03-05'])
+assert.equal(confirmed({done:false,date:saved.vaccinePlan.dates.b}),null)
+assert.equal(confirmed({done:true,date:'2026-02-29'}),null)
+p.onLoad({day:'2024-03-05'})
+assert.equal(p.data.selected,'2024-03-05')
 S.load=oldLoad;S.save=oldSave
 console.log('PASS 6+ history, formula visibility, read-only, account sheet and rescheduling')
 

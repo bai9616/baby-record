@@ -183,12 +183,13 @@ Page(shared.bind({
     }, 60000);
   },
   clearSleepTimer() { if (this.sleepTimer) { clearInterval(this.sleepTimer); this.sleepTimer = null; } },
+  onPageScroll(e){this.lastTop=e.scrollTop},
   onHide(){
     const s=this.ledger
     if(s?.scope&&s.me&&s.token===require('../../utils/session').token()){
       const {sharedDay,late,batch}=this.data
-      this.returnState={token:s.token,scope:s.scope,member:s.me.member,sharedDay,
-        late:s.me.write&&!late?.editId&&late?{...late}:null,
+      this.returnState={token:s.token,scope:s.scope,member:s.me.member,sharedDay,scrollTop:this.lastTop||0,
+        late:s.me.write&&late?{...late}:null,
         batch:s.me.write&&batch?{...batch}:null}
     }else this.returnState=null
     if(this.data.night)this.paintNight(false);this.stageContext=null;this.setData({stageTools:null});this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },

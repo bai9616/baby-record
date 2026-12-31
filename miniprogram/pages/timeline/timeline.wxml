@@ -366,9 +366,9 @@
       <view class="field-label">喂奶日期</view>
       <picker mode="date" value="{{batch.date}}" data-k="date" bindchange="batchInput"><view class="field">{{batch.date}}</view></picker>
       <view class="field-label">吃奶时间（24 小时制）</view>
-      <textarea class="field area" placeholder="09:40, 12:30&#10;15:10" value="{{batch.times}}" data-k="times" bindinput="batchInput" />
+      <textarea cursor-spacing="96" class="field area" placeholder="09:40, 12:30&#10;15:10" value="{{batch.times}}" data-k="times" bindinput="batchInput" />
       <view class="field-label">奶量 ml（填一个统一应用，填多个按顺序对应）</view>
-      <textarea class="field area" placeholder="120 或 120, 90, 125" value="{{batch.mls}}" data-k="mls" bindinput="batchInput" />
+      <textarea cursor-spacing="96" class="field area" placeholder="120 或 120, 90, 125" value="{{batch.mls}}" data-k="mls" bindinput="batchInput" />
       <view class="row" style="margin-top:18rpx;">
         <view class="plain-btn" bindtap="batchAppend">跨日追加到列表</view>
         <view class="primary-btn" style="margin:0;padding:18rpx 40rpx;" bindtap="batchPreview">预览核对</view>
@@ -396,7 +396,7 @@
   <view class="shade" wx:if="{{feedback}}">
     <view class="card fbcard">
       <view class="card-title">反馈问题</view>
-      <textarea class="field" placeholder="写一句话，比如：睡眠点醒了没反应" value="{{feedbackText}}"
+      <textarea cursor-spacing="96" class="field" placeholder="写一句话，比如：睡眠点醒了没反应" value="{{feedbackText}}"
         data-k="feedbackText" bindinput="onInput" maxlength="200" />
       <view class="hint" style="margin-top:12rpx;">复制时自动带上页面和版本号，不带宝宝记录，粘贴发微信就行。</view>
       <view class="row" style="margin-top:20rpx;">

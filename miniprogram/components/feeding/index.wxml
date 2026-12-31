@@ -86,8 +86,8 @@
     <block wx:if="{{panel === 'direct' && useTimer && correctTime}}">
       <view class="tj-hint">计时超出保存范围，请按实际情况填写左右时长，合计 1 至 720 分钟。</view>
       <view class="tj-fields">
-        <input class="tj-field" type="number" placeholder="左 分钟" value="{{leftMin}}" data-k="leftMin" bindinput="onInput"/>
-        <input class="tj-field" type="number" placeholder="右 分钟" value="{{rightMin}}" data-k="rightMin" bindinput="onInput"/>
+        <input cursor-spacing="96" class="tj-field" type="number" placeholder="左 分钟" value="{{leftMin}}" data-k="leftMin" bindinput="onInput"/>
+        <input cursor-spacing="96" class="tj-field" type="number" placeholder="右 分钟" value="{{rightMin}}" data-k="rightMin" bindinput="onInput"/>
       </view>
     </block>
     <block wx:if="{{panel === 'direct' && !useTimer}}">
@@ -99,23 +99,23 @@
       </view>
       <view class="tj-hint">或手动补录时长（分钟）</view>
       <view class="tj-fields">
-        <input class="tj-field" type="number" placeholder="左 分钟" value="{{leftMin}}" data-k="leftMin" bindinput="onInput" />
-        <input class="tj-field" type="number" placeholder="右 分钟" value="{{rightMin}}" data-k="rightMin" bindinput="onInput" />
+        <input cursor-spacing="96" class="tj-field" type="number" placeholder="左 分钟" value="{{leftMin}}" data-k="leftMin" bindinput="onInput" />
+        <input cursor-spacing="96" class="tj-field" type="number" placeholder="右 分钟" value="{{rightMin}}" data-k="rightMin" bindinput="onInput" />
       </view>
     </block>
     <block wx:if="{{panel === 'edit'}}">
       <view class="tj-hint">亲喂时长（分钟）</view>
       <view class="tj-fields">
-        <input class="tj-field" type="number" placeholder="左 分钟" value="{{leftMin}}" data-k="leftMin" bindinput="onInput" />
-        <input class="tj-field" type="number" placeholder="右 分钟" value="{{rightMin}}" data-k="rightMin" bindinput="onInput" />
+        <input cursor-spacing="96" class="tj-field" type="number" placeholder="左 分钟" value="{{leftMin}}" data-k="leftMin" bindinput="onInput" />
+        <input cursor-spacing="96" class="tj-field" type="number" placeholder="右 分钟" value="{{rightMin}}" data-k="rightMin" bindinput="onInput" />
       </view>
       <view class="tj-hint">母乳瓶喂（ml）</view>
-      <input class="tj-field" type="number" placeholder="母乳瓶喂 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
+      <input cursor-spacing="96" class="tj-field" type="number" placeholder="母乳瓶喂 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
       <view class="tj-hint">奶粉（ml）</view>
     </block>
 
     <block wx:if="{{panel === 'bottle'}}">
-      <input class="tj-field" type="number" placeholder="喝了多少 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
+      <input cursor-spacing="96" class="tj-field" type="number" placeholder="喝了多少 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
       <view wx:if="{{feeding.amounts.bottle}}" class="tj-hint">上次 {{feeding.amounts.bottle}} ml，已带入</view>
     </block>
 
@@ -123,15 +123,15 @@
       <view class="tj-seg">
         <view wx:for="{{[60,90,120,150]}}" wx:key="*this" class="tj-seg-btn {{ml == item ? 'on' : ''}}" bindtap="pickMl" data-ml="{{item}}">{{item}}</view>
       </view>
-      <input class="tj-field" type="number" placeholder="奶粉 ml" value="{{ml}}" data-k="ml" bindinput="onInput" />
+      <input cursor-spacing="96" class="tj-field" type="number" placeholder="奶粉 ml" value="{{ml}}" data-k="ml" bindinput="onInput" />
       <view wx:if="{{feeding.amounts.formula && panel !== 'edit'}}" class="tj-hint">上次成功 {{feeding.amounts.formula}} ml，已带入</view>
     </block>
 
     <block wx:if="{{panel === 'direct'}}">
       <view class="tj-hint">同次补奶（可选，填了算同一次喂养）</view>
       <view class="tj-fields">
-        <input class="tj-field" type="number" placeholder="补奶粉 ml" value="{{ml}}" data-k="ml" bindinput="onInput" />
-        <input class="tj-field" type="number" placeholder="补母乳瓶喂 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
+        <input cursor-spacing="96" class="tj-field" type="number" placeholder="补奶粉 ml" value="{{ml}}" data-k="ml" bindinput="onInput" />
+        <input cursor-spacing="96" class="tj-field" type="number" placeholder="补母乳瓶喂 ml" value="{{supplementMl}}" data-k="supplementMl" bindinput="onInput" />
       </view>
     </block>
 

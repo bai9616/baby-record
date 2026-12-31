@@ -173,3 +173,7 @@ page{background:#FDFBF7}
 .legend .picked{border-color:#a44230;background:#faeee6}
 
 .monthRecords{display:flex;flex-direction:column}
+
+.jarTools .toolDisc{display:inline-flex;align-items:center;justify-content:center;width:40rpx;height:40rpx;margin-right:4rpx;border-radius:50%;background:#e3efe6}
+.jarTools .tool1{background:#fbe9ce}.jarTools .tool2{background:#eee5fa}.jarTools .tool3{background:#fbe1da}
+.jarTools>view,.jarTools>navigator,.jarTools>.pill{white-space:nowrap;flex-shrink:0}

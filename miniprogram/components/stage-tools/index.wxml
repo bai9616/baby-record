@@ -27,12 +27,12 @@
       <view class="tj-title">记吸奶 · {{formDay}}</view>
       <view class="tj-hint">仅个人可见，不计入宝宝喂养次数、奶量和间隔。</view>
       <view class="tj-fields">
-        <view class="tj-col"><view class="tj-hint">左侧（ml）</view><input class="tj-field" type="number" placeholder="请输入" value="{{leftMl}}" data-k="leftMl" bindinput="onInput" /></view>
-        <view class="tj-col"><view class="tj-hint">右侧（ml）</view><input class="tj-field" type="number" placeholder="请输入" value="{{rightMl}}" data-k="rightMl" bindinput="onInput" /></view>
+        <view class="tj-col"><view class="tj-hint">左侧（ml）</view><input cursor-spacing="96" class="tj-field" type="number" placeholder="请输入" value="{{leftMl}}" data-k="leftMl" bindinput="onInput" /></view>
+        <view class="tj-col"><view class="tj-hint">右侧（ml）</view><input cursor-spacing="96" class="tj-field" type="number" placeholder="请输入" value="{{rightMl}}" data-k="rightMl" bindinput="onInput" /></view>
       </view>
       <view class="tj-fields">
         <view class="tj-col"><view class="tj-hint">吸奶时间</view><picker mode="time" value="{{time}}" bindchange="onTime"><view class="tj-field">{{time || '时间'}}</view></picker></view>
-        <view class="tj-col"><view class="tj-hint">时长（分钟，可选）</view><input class="tj-field" type="number" placeholder="请输入" value="{{minutes}}" data-k="minutes" bindinput="onInput" /></view>
+        <view class="tj-col"><view class="tj-hint">时长（分钟，可选）</view><input cursor-spacing="96" class="tj-field" type="number" placeholder="请输入" value="{{minutes}}" data-k="minutes" bindinput="onInput" /></view>
       </view>
       <view wx:if="{{leftMl || rightMl}}" class="tj-hint">合计 {{(leftMl || 0) - 0 + ((rightMl || 0) - 0)}} ml</view>
       <view wx:if="{{error}}" class="tj-error">{{error}} 输入已保留，改好再点保存。</view>

@@ -89,6 +89,24 @@ async function test(){
    await wait()
    assert.equal(timeline.data.late?.editId,row.id)
    assert.equal(timeline.data.late.customMl,'110')
+   timeline.setData({late:{...timeline.data.late,customMl:'125'}})
+   timeline.onPageScroll({scrollTop:156})
+   let restored
+   wx.pageScrollTo=o=>{restored=o.scrollTop}
+   timeline.onHide()
+   timeline.onShow()
+   await wait()
+   assert.equal(timeline.data.late?.customMl,'125')
+   assert.equal(restored,156)
+   timeline.onHide()
+   timeline.returnState.late.version=-1
+   const toast=wx.showToast
+   let rejected=false
+   wx.showToast=o=>{rejected=o.title.includes('变化')}
+   timeline.onShow()
+   await wait()
+   wx.showToast=toast
+   assert.ok(rejected&&!timeline.data.late)
    timeline.setData({late:null})
    timeline.openLate(event({tab:'diaper'}))
    timeline.setData({late:{...timeline.data.late,note:'虚构未保存输入'}})

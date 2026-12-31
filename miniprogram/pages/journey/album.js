@@ -129,6 +129,10 @@ async function refresh(p,page){
     p.setData({archiveScope:s.scope,albumRange:me.startDay?me.startDay+' 至 '+(me.endDay||'不限'):'',albumWrite:r.write,
       albumMore:!full&&r.page>0,albumOlder:!full&&page!==undefined,albumError:'',today:day(me.serverTime||Date.now())})
     p.draw()
+    if(browse?.scrollTop>0&&browse.scope===me.scope&&browse.token===s.token){
+      const restore=()=>{if(valid(p,s))wx.pageScrollTo?.({scrollTop:browse.scrollTop,duration:0})}
+      if(wx.nextTick)wx.nextTick(restore);else restore()
+    }
     p.consumeGrowth?.(s.scope)
   }catch(err){
     if(valid(p,s)){
