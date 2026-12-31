@@ -43,6 +43,7 @@
 === r045.cjs ===
 === r046-backup-ui.cjs ===
 === r046-backup.cjs ===
+=== r052-alignment.cjs ===
 === r052-family.cjs ===
 === r052-linked.cjs ===
 === r052-muse.cjs ===
@@ -70,4 +71,4 @@
 === volumes.cjs ===
 === warm-color.cjs ===
 === ../scripts/acceptance104.cjs ===
-小程序回归通过 72/72
+小程序回归通过 73/73
