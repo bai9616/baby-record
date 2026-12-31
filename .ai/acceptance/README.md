@@ -1,3 +1,5 @@
+最新候选 d5cd195，R5、R11、R2 见 .ai/acceptance/round4.md。后续按 .ai/acceptance/standard.md 执行。
+
 最新三路复测见 .ai/acceptance/round3.md。业务 83fc607，R5、R11、R2、R4、R10 已整改待复测。
 
 本轮以 [R4 与 R11 确认记录](../acceptance/r4-r11.md) 为准。业务 11e6f5e，历史待定口径已更新。
