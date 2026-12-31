@@ -194,3 +194,5 @@
 .sheet .summaryIcon{width:52rpx;height:52rpx}
 .range-row .hint{flex:1}
 .sheet .item button{flex-shrink:0}
+
+.sheet .summaryIcon.water{background:#bfe8f8}

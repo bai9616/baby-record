@@ -137,14 +137,14 @@ function render(p){
   p.refreshCareSummary?.()
   if(p.data.detail)p.refreshDetail()
 }
-async function refresh(p){
+async function refresh(p,status){
   const s=p.ledger
   if(!valid(p,s))return
   if(s.busy){s.again=true;return}
   s.busy=true
   p.setData({sharedBusy:true})
   try{
-    await L.sync(s,()=>valid(p,s))
+    await L.sync(s,()=>valid(p,s),status)
     if(!valid(p,s))return
     const back=p.returnState
     p.returnState=null
@@ -195,7 +195,7 @@ async function refresh(p){
     }
   }
 }
-function show(p){
+function show(p,status){
   if(!mode.enabled)return false
   p.setData({accountFeature:true})
   if(!auth.selected()||!auth.token()){p.returnState=null;hide(p);return false}
@@ -209,7 +209,7 @@ function show(p){
   const sharedOrder=require('../../utils/quickOrder').read().map(k=>({key:k==='feed'?'milk':k,title:({feed:'喂奶',sleep:'睡眠',diaper:'尿布'})[k]}))
   const order=require('../../utils/quickOrder')
   p.setData({...blank,...quickBlank,quickStyle:order.layout(order.read()),sharedOrder,familyLoading:true,sharedMode:true,selectedDay:L.day(Date.now()),sharedDay:L.day(Date.now()),sharedToday:L.day(Date.now())})
-  refresh(p)
+  refresh(p,status)
   p.poll=setInterval(()=>{
     if(!valid(p,s))return
     if(Date.now()-(s.verified||s.started)>60000)return lock(p,'请重新核对家庭授权')

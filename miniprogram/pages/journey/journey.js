@@ -46,14 +46,14 @@ Page({
     this.setData({jarPanel:this.data.jarPanel===panel?'':panel})
   },
   onShow(){
-    return require('../../utils/resumeFamily')(this,()=>this.showRecords())
+    return require('../../utils/resumeFamily')(this,status=>this.showRecords(status),'journey')
   },
   joinFamily(){
     if(!auth.token())return wx.switchTab({url:'/pages/me/me'})
     wx.navigateTo({url:'/pages/family/family'})
   },
   retryResume(){this.onShow()},
-  showRecords(){
+  showRecords(status){
     if(accountMode.familyOnly){
       if(auth.token()&&!auth.invite){
         try{
@@ -72,7 +72,7 @@ Page({
     }
     if(accountMode.gate&&!auth.token())return wx.switchTab({url:'/pages/me/me'})
     if(accountMode.gate)auth.select(true)
-    if(album.show(this))return
+    if(album.show(this,status))return
     if(this.data.jarPanel)this.setData({jarPanel:""})
     this.refreshCleanup()
     if(this.data.family&&(this.data.drafts.length||this.data.reports.length))this.invalidateImport()

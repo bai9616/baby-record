@@ -66,13 +66,14 @@ function database(p){
     return shared
   }
 }
-async function refresh(p,page){
+async function refresh(p,page,status){
   const s=p.albumState
   if(!valid(p,s))return
   if(s.running){s.again=true;return}
   s.running=true
   try{
-    const me=await auth.request('status')
+    const first=!s.scope&&page===undefined&&!p.data.calendar
+    const me=status?.scope?status:await auth.request('status',first?{startup:'journey'}:{})
     if(!valid(p,s))return
     if(!me.member||!me.baby||me.stopped)throw Error('请先加入已开启共享的家庭')
     if(s.scope&&s.scope!==me.scope){
@@ -90,21 +91,32 @@ async function refresh(p,page){
     s.scope=me.scope
     await require('../../utils/pastView').load(s,me,()=>valid(p,s))
     if(!valid(p,s))return
-    if(me.seq&&s.cursor!==me.seq){
-      const cache=new Map((s.care||[]).map(r=>[r.id,r]))
-      let cursor=s.cursor||0
-      for(;;){
-        const result=await auth.request('pull',{scope:s.scope,cursor})
-        if(!valid(p,s))return
-        for(const row of result.rows)row.deleted?cache.delete(row.id):cache.set(row.id,row)
-        cursor=result.cursor
-        if(!result.more)break
-      }
-      s.care=[...cache.values()]
-      s.cursor=cursor
-    }
     if(p.data.calendar)page=undefined
-    const r=await auth.request('moments',page===undefined?{scope:s.scope,...(p.data.calendar?{indexOnly:true}:{})}:{scope:s.scope,page})
+    const calendar=!!p.data.calendar
+    const pull=async()=>{
+      if(me.seq&&s.cursor!==me.seq){
+        const cache=new Map((s.care||[]).map(r=>[r.id,r]))
+        let cursor=s.cursor||0
+        for(;;){
+          const result=first&&!cursor&&me.initialCare?me.initialCare:await auth.request('pull',{scope:s.scope,cursor})
+          if(!valid(p,s))return
+          for(const row of result.rows)row.deleted?cache.delete(row.id):cache.set(row.id,row)
+          cursor=result.cursor
+          if(!result.more)break
+        }
+        s.care=[...cache.values()]
+        s.cursor=cursor
+      }
+    }
+    // Wait for both reads before clearing state or retrying.
+    const settle=promise=>promise.then(value=>({value}),error=>({error}))
+    const [care,moments]=await Promise.all([
+      settle(pull()),
+      settle(first&&!calendar&&me.initialMoments?Promise.resolve(me.initialMoments):auth.request('moments',page===undefined?{scope:s.scope,...(p.data.calendar?{indexOnly:true}:{})}:{scope:s.scope,page}))
+    ])
+    if(care.error||moments.error)throw care.error||moments.error
+    if(calendar!==!!p.data.calendar){s.again=true;return}
+    const r=moments.value
     if(!valid(p,s))return
     const indexed=Number.isInteger(r.bucket)
     const posts=r.posts.map(post=>({...post,page:indexed?post.page:r.page}))
@@ -150,7 +162,7 @@ function poll(p,s){
     refresh(p,s.requested)
   },12000)
 }
-function show(p){
+function show(p,status){
   if(!mode.enabled)return false
   if(!auth.token()||!auth.selected()){
     hide(p)
@@ -174,7 +186,7 @@ function show(p){
     }catch(e){/* database reports read errors */}
     p.draw()
   }
-  refresh(p)
+  refresh(p,undefined,status)
   poll(p,s)
   return true
 }

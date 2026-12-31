@@ -36,7 +36,7 @@ module.exports = async function account(tx, owner, e, now, legacy) {
       await tx.set('number:'+number,{issued:true})
     }
     const session = random()
-    await tx.set('session:'+session,{uid,owner,expires:now+86400000})
+    await tx.set('session:'+session,{uid,owner,expires:now+86400000,...(e.remember===true?{remember:true}:{})})
     return {profile:view(a),session}
   }
   check(valid(e.session),'请重新登录')
@@ -47,8 +47,19 @@ module.exports = async function account(tx, owner, e, now, legacy) {
     const done = await tx.get(receipt)
     if (done && done.owner === owner) return {closed:true}
   }
-  check(s && s.owner === owner && link && s.uid === link.uid && s.expires > now,'请重新登录')
-  if (op === 'read') return {profile:view(a)}
+  const renew=e.remember===true&&(op==='read'||op==='household')
+  check(s && s.owner === owner && link && s.uid === link.uid &&
+    (s.expires>now || (s.remember===true && (renew || op==='logout') && Number.isSafeInteger(s.expires))),'请重新登录')
+  if(renew && (!s.remember || s.expires<=now)){
+    await tx.set(sk,{...s,remember:true,expires:now+86400000})
+  }
+  if(op==='read'){
+    const result={profile:view(a)}
+    if(e.startup==='journey'||e.startup==='timeline'){
+      result.family=await require('./household')(tx,link.uid,owner,{command:'status',startup:e.startup},now)
+    }
+    return result
+  }
   if (op === 'legacy')return legacy(link.uid)
   if (op === 'household') return require('./household')(tx,link.uid,owner,e,now)
   if (op === 'logout') {

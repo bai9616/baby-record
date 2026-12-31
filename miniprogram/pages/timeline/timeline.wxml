@@ -1,5 +1,6 @@
 <page-meta page-style="{{night?'background:#1E1713':'background:#FDFBF7'}}" />
-<view wx:if="{{resumeMessage}}" class="card">
+<view wx:if="{{resumeMessage==='pending'}}" aria-label="正在加载" class="card" style="height:240rpx;pointer-events:none"></view>
+<view wx:elif="{{resumeMessage}}" class="card">
   <view>{{resumeMessage}}</view>
   <button wx:if="{{resumeRetry}}" bindtap="retryResume">重试</button>
 </view>
@@ -274,7 +275,7 @@
       </block>
       <view class="row" wx:if="{{detail.rows.length}}"><text>明细</text><text class="link" bindtap="copyRows">复制给 AI</text></view>
       <view class="item" wx:for="{{detail.visibleRows}}" wx:key="id">
-        <view class="summaryIcon {{detail.type}}">{{detail.type==='sleep'?'🌙':detail.type==='diaper'?'🧷':item.kind==='喝水'?'💧':'🍼'}}</view>
+        <view class="summaryIcon {{item.kind==='喝水'?'water':detail.type}}">{{detail.type==='sleep'?'🌙':detail.type==='diaper'?'🧷':item.kind==='喝水'?'💧':'🍼'}}</view>
         <view class="item-body"><view class="item-title">{{item.title}}</view>
           <view class="item-note">{{item.dayText}} {{item.timeText}}<text wx:if="{{sharedMode}}"> · {{item.sourceName}} {{item.note}}</text><text wx:if="{{item.sub}}"> · {{item.sub}}</text></view></view>
         <button wx:if="{{!sharedMode||item.canChange}}" size="mini" catchtap="editDetail" data-id="{{item.id}}">编辑</button>

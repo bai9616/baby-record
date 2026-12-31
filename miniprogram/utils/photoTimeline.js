@@ -188,7 +188,7 @@ function dayGroups(db, opts) {
       day.pics.push(pic);
     }
     if (!family && CARE_LOG_TYPES.includes(r.type)) {
-      get(dayOfTs(r.ts)).logs.push({ id:r.id,type:r.type,ts: r.ts, text: o.linkLogs&&r.type==='sleep'&&title(r).startsWith(fmtTime(r.ts))?title(r):fmtTime(r.ts) + '  ' + title(r) });
+      get(dayOfTs(r.ts)).logs.push({ id:r.id,type:r.type,water:r.kind==='喝水',ts: r.ts, text: o.linkLogs&&r.type==='sleep'&&title(r).startsWith(fmtTime(r.ts))?title(r):fmtTime(r.ts) + '  ' + title(r) });
     }
   }
   if (!family) {
@@ -206,7 +206,7 @@ function dayGroups(db, opts) {
     day.logs.sort((a, b) => a.ts - b.ts);
     if(o.linkLogs){
       day.logs.reverse()
-      day.logLinks=day.logs.map(l=>['feed','sleep','diaper'].includes(l.type)&&l.id?{id:l.id,type:l.type}:null)
+      day.logLinks=day.logs.map(l=>['feed','sleep','diaper'].includes(l.type)&&l.id?{id:l.id,type:l.type,water:l.water}:null)
     }
     day.logs = day.logs.map(l => l.text);
     day.age = day.ageInfo ? day.ageInfo.label : "";

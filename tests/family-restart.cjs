@@ -65,6 +65,44 @@ async function test(){
   assert.deepEqual(storage.get(old.KEY),snapshot)
  }
  const online=wx.cloud.callFunction
+ // The dual package must recover after the former 24-hour boundary in one call.
+ restart()
+ Object.assign(require(root+'/utils/accountMode'),{dual:true})
+ const sessionKey='session:'+r.session
+ const remembered=db.get(sessionKey)
+ assert.equal(remembered.remember,true)
+ remembered.expires=Date.now()-86400000
+ let requests=[]
+ wx.cloud.callFunction=async args=>{
+   requests.push(args.data.op)
+   return online(args)
+ }
+ await open('journey')
+ assert.deepEqual(requests,['read'])
+ restart()
+ Object.assign(require(root+'/utils/accountMode'),{dual:true})
+ let release
+ wx.cloud.callFunction=args=>new Promise(resolve=>{release=()=>resolve(online(args))})
+ const deadline=setTimeout(()=>{console.error('startup stalled');process.exitCode=1},4000)
+ const pending=open('journey')
+ await wait()
+ assert.equal(p.data.resumeMessage,'pending')
+ assert.ok(!p.data.cards?.length)
+ await new Promise(resolve=>setTimeout(resolve,710))
+ assert.match(p.data.resumeMessage,/核对/)
+ assert.ok(!p.data.cards?.length)
+ release()
+ await pending
+ clearTimeout(deadline)
+ await wait()
+ assert.equal(p.data.resumeMessage,'')
+ console.log('PASS delayed startup hint, no cached rows before authorization')
+ assert.ok(db.get(sessionKey).expires>Date.now())
+ assert.ok(p.data.albumWrite)
+ assert.ok(p.albumState.care.length)
+ assert.equal(p.data.resumeMessage,'')
+ assert.deepEqual(storage.get(old.KEY),snapshot)
+ wx.cloud.callFunction=online
  restart()
  wx.cloud.callFunction=async()=>{throw Error('offline')}
  await open('timeline')
@@ -75,15 +113,16 @@ async function test(){
  await p.onShow();await wait()
  assert.equal(p.data.summary.feedMl,210)
  restart()
- let release
+ const releases=[]
  wx.cloud.callFunction=async args=>{
-   await new Promise(resolve=>{release=resolve})
+   await new Promise(resolve=>{releases.push(resolve)})
    return online(args)
  }
  require(root+'/pages/journey/journey')
  const launch=p.onShow()
  p.onHide()
- release()
+ assert.ok(releases.length)
+ releases.forEach(resolve=>resolve())
  await launch
  assert(!require(root+'/utils/session').token())
  assert(!p.data.cards?.length)

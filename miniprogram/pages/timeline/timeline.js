@@ -95,7 +95,7 @@ Page(shared.bind({
     try{night=wx.getStorageSync('tinyjar-record-night-v1')===true}catch(_){}
     if(night!==this.data.night)this.setData({night})
     if(night)this.paintNight(true)
-    return require('../../utils/resumeFamily')(this,()=>this.showRecords())
+    return require('../../utils/resumeFamily')(this,status=>this.showRecords(status),'timeline')
   },
   retryResume(){this.onShow()},
   joinFamily(){
@@ -103,7 +103,7 @@ Page(shared.bind({
     if(!auth.token())return wx.switchTab({url:'/pages/me/me'})
     wx.navigateTo({url:'/pages/family/family'})
   },
-  showRecords(){
+  showRecords(status){
     if(require('../../utils/accountMode').familyOnly){
       if(require('../../utils/onboarding').guard())return
       const auth=require('../../utils/session')
@@ -121,7 +121,7 @@ Page(shared.bind({
       this.setData({labOnly:true})
       auth.select(true)
     }
-    if(shared.show(this))return
+    if(shared.show(this,status))return
     this.loadQuickOrder();
     if(this.data.milkReview)this.setData({milkReview:null});
     this.refreshSleepTimer();

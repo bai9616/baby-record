@@ -157,7 +157,7 @@ page{background:#FDFBF7}
 .foldArrow,.logIcon{display:inline-flex;justify-content:center;align-items:center;border-radius:50%;background:#faeee6;color:#a44230;flex-shrink:0}
 .foldArrow{position:absolute;right:0;top:0;width:54rpx;height:54rpx}
 .logIcon{width:56rpx;height:56rpx;font-size:28rpx;background:#f9ded4}
-.icon-diaper{background:#f8edc8}.icon-sleep{background:#e9e6fc}
+.icon-feed{background:#fa9879}.icon-water{background:#bfe8f8}.icon-diaper{background:#f6bb38}.icon-sleep{background:#e9e6fc}
 .tl .log{display:flex;align-items:center;gap:12rpx;font-size:26rpx;padding:18rpx 0}
 .logText{flex:1}
 

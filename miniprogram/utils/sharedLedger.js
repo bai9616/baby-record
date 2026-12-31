@@ -84,8 +84,8 @@ function open(scope){
   }
   return {read,add,drop,updateFeeding,pause:paused=>save({...read(),paused})}
 }
-async function sync(state,valid){
-  const me=await auth.request('status')
+async function sync(state,valid,status){
+  const me=status?.scope?status:await auth.request('status')
   if(!valid())return
   if(!me.member||me.stopped||!me.baby||!me.scope||state.scope&&state.scope!==me.scope){
     const message=me.stopped?'家庭共享已暂停，请由所有者恢复':
