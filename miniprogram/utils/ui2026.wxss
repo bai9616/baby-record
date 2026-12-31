@@ -1,0 +1,24 @@
+/* 近白暖纸 + 陶土红（PF 2026-12-30 定稿） */
+.page{background:#FDFBF7;min-height:100vh;color:#3E2A23;font-size:28rpx;padding:24rpx 28rpx 140rpx;box-sizing:border-box}
+.page.night{background:#1E1713;color:#F0E4D8}
+.title{font-size:44rpx;font-weight:700}
+.row{display:flex;align-items:center}
+.muted{color:#9A7B6D;font-size:24rpx}
+.night .muted{color:#B89B8A}
+.pill{display:inline-flex;align-items:center;gap:8rpx;background:#FFF;border:1rpx solid #F0E2D6;border-radius:999rpx;padding:10rpx 22rpx;font-size:26rpx}
+.night .pill{background:#2B2019;border-color:#453327;color:#F0E4D8}
+.icon-dot{width:44rpx;height:44rpx;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:26rpx;flex:none}
+.btn{background:#A44230;color:#FFF;border-radius:20rpx;text-align:center;padding:24rpx;font-size:30rpx}
+.btn-soft{background:#F7E8DC;color:#A44230;border-radius:20rpx;text-align:center;padding:24rpx;font-size:30rpx}
+.card{background:#FFF;border:1rpx solid #F3E7DA;border-radius:28rpx;padding:24rpx;margin-top:20rpx}
+.night .card{background:#2B2019;border-color:#453327}
+.input{background:#FFF;border:1rpx solid #F0E2D6;border-radius:16rpx;padding:20rpx;font-size:30rpx}
+.sheet-mask{position:fixed;inset:0;background:rgba(40,25,18,.45);z-index:50}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:#FDFBF7;border-radius:36rpx 36rpx 0 0;padding:32rpx 28rpx 60rpx;z-index:51;max-height:86vh;overflow-y:auto}
+.sheet-title{font-size:34rpx;font-weight:700;margin-bottom:20rpx}
+.chip{display:inline-block;padding:12rpx 26rpx;border-radius:999rpx;background:#FFF;border:1rpx solid #F0E2D6;margin:0 14rpx 14rpx 0;font-size:28rpx}
+.chip.on{background:#A44230;color:#FFF;border-color:#A44230}
+.toast{position:fixed;left:50%;bottom:180rpx;transform:translateX(-50%);background:#3E2A23;color:#FFF;border-radius:999rpx;padding:16rpx 28rpx;font-size:26rpx;z-index:60;display:flex;gap:24rpx;align-items:center}
+.toast .undo{color:#FFC9A3}
+.empty{text-align:center;color:#9A7B6D;padding:60rpx 0;font-size:28rpx}
+.list-row{display:flex;align-items:center;justify-content:space-between;padding:26rpx 4rpx;border-bottom:1rpx solid #F3E7DA;font-size:30rpx}

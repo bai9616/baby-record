@@ -1,0 +1,2 @@
+@import "../../../utils/ui2026.wxss";
+.chip{margin:0 0 0 10rpx;padding:8rpx 18rpx;font-size:24rpx}

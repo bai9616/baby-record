@@ -1,0 +1,110 @@
+<view class="page">
+  <view class="row">
+    <text class="title">时光</text>
+    <view class="stage-chip" bindtap="toggleAxis">{{stageIcon}}</view>
+  </view>
+  <view wx:if="{{axisOpen}}" class="axis">
+    <view wx:for="{{stages}}" wx:key="key" class="axis-item {{stage===item.key?'on':''}}" bindtap="pickStage" data-k="{{item.key}}">
+      <view class="icon-dot" style="background:#F7E8DC">{{item.icon}}</view>
+      <view class="axis-name">{{item.name}}</view>
+    </view>
+  </view>
+  <view class="row top-row">
+    <view class="top-entry" bindtap="addPhoto"><view class="icon-dot" style="background:#FDE8D7">📷</view><text>照片</text></view>
+    <view class="top-entry" bindtap="addGrowth"><view class="icon-dot" style="background:#FFF3C4">📏</view><text>成长</text></view>
+    <view style="flex:1"></view>
+    <view class="pill" bindtap="openSheet" data-s="todo">📋 待办</view>
+    <view class="pill" bindtap="openSheet" data-s="vaccine">💉 疫苗</view>
+    <view class="view-toggle" bindtap="toggleView">{{view==='axis'?'📅':'☰'}}</view>
+  </view>
+
+  <block wx:if="{{view==='axis'}}">
+    <view wx:if="{{!days.length}}" class="empty">还没到这个阶段，先看看别的阶段吧</view>
+    <view bindtouchstart="onTouchStart" bindtouchmove="onTouchMove" bindtouchend="onTouchEnd">
+      <view wx:for="{{days}}" wx:key="date" class="daycard {{collapsed[item.date]?'collapsed':''}}">
+        <view class="row" bindtap="toggleDay" data-d="{{item.date}}">
+          <text class="day-date">{{item.date}}</text>
+          <text class="muted day-age">{{item.age}} · 共{{item.count}}项</text>
+          <view style="flex:1"></view>
+          <view class="arrow">{{collapsed[item.date]?'⌄':'⌃'}}</view>
+        </view>
+        <block wx:if="{{!collapsed[item.date]}}">
+          <view wx:for="{{item.photos}}" wx:for-item="p" wx:key="id" class="photo" style="background:{{p.color}}"></view>
+          <view wx:for="{{item.records}}" wx:for-item="r" wx:key="id" class="rec-row">
+            <view class="icon-dot" style="background:{{r.type==='feed'?'#FBDCE5':r.type==='diaper'?'#FFF3C4':r.type==='sleep'?'#E4DEF7':'#E8F0E4'}}">{{r.type==='feed'?'🍼':r.type==='diaper'?'🧷':r.type==='sleep'?'🌙':'📝'}}</view>
+            <text>{{r.time}} {{r.sub}}{{r.amount?' '+r.amount+'ml':''}}{{r.minutes?' '+r.minutes+'分钟':''}}</text>
+          </view>
+        </block>
+      </view>
+    </view>
+    <view wx:if="{{hasMore}}" class="btn-soft" style="margin-top:24rpx" bindtap="loadMore">加载更早的 14 天</view>
+  </block>
+
+  <block wx:else>
+    <view class="row cal-head">
+      <view class="arrow" bindtap="moveMonth" data-n="-1">‹</view>
+      <text class="cal-title">{{calYear}} 年 {{calMonth}} 月</text>
+      <view class="arrow" bindtap="moveMonth" data-n="1">›</view>
+    </view>
+    <view class="cal-grid">
+      <view wx:for="{{['一','二','三','四','五','六','日']}}" wx:key="*this" class="cal-week">{{item}}</view>
+      <view wx:for="{{cells}}" wx:key="index" class="cal-cell {{item.on?'on':''}} {{item.today?'today':''}} {{item.dim?'dim':''}}"
+        bindtap="tapDate" data-d="{{item.date}}">
+        <block wx:if="{{!item.blank}}">
+          <view>{{item.d}}</view>
+          <view class="dots">
+            <view wx:if="{{item.marks.vaccine}}" class="dot" style="background:#A44230"></view>
+            <view wx:if="{{item.marks.record}}" class="dot" style="background:#D9A679"></view>
+            <view wx:if="{{item.marks.photo}}" class="dot" style="background:#4E7A5A"></view>
+            <view wx:if="{{item.marks.todo}}" class="dot" style="background:#7A6BC4"></view>
+            <view wx:if="{{item.marks.watch}}" class="dot" style="background:#E07B39"></view>
+          </view>
+        </block>
+      </view>
+    </view>
+    <view class="legend">
+      <view wx:for="{{legend}}" wx:key="k" class="pill {{filter===item.k?'legend-on':''}}" bindtap="tapLegend" data-k="{{item.k}}">
+        <view class="dot" style="background:{{item.color}}"></view>{{item.name}}
+      </view>
+    </view>
+    <view wx:if="{{selected}}" class="row sel-row">
+      <text class="muted">只看 <text style="color:#A44230">{{selected}}</text> 这一天</text>
+      <view style="flex:1"></view>
+      <view class="pill" bindtap="clearSel">全月</view>
+    </view>
+    <view class="sec-title">{{selected?'这一天':'本月'}}待办</view>
+    <view wx:if="{{!monthTodos.length}}" class="muted">没有待办</view>
+    <view wx:for="{{monthTodos}}" wx:key="id" class="list-row"><text>{{item.text}}</text><text class="muted">{{item.date}} {{item.time}}</text></view>
+    <view class="sec-title">{{selected?'这一天':'本月'}}疫苗</view>
+    <view wx:if="{{!monthVaccines.length}}" class="muted">没有疫苗安排</view>
+    <view wx:for="{{monthVaccines}}" wx:key="id" class="vac-row">
+      <view class="row"><text>{{item.name}}</text><view style="flex:1"></view><text class="muted">{{item.date}} {{item.done?'已打':'待打'}}</text></view>
+      <view class="muted">打完留意（{{item.watch.win}}）：{{item.watch.may}}。{{item.watch.care}}</view>
+    </view>
+    <view wx:if="{{monthVaccines.length}}" class="muted danger">{{danger}}</view>
+    <view class="sec-title">{{selected?'这一天':'本月'}}记录和照片</view>
+    <view wx:if="{{!monthStream.length}}" class="muted">还没有记录和照片</view>
+    <view wx:for="{{monthStream}}" wx:key="id" class="list-row">
+      <text>{{item.kind==='照片'?'📷 照片':item.time+' '+item.sub}}</text><text class="muted">{{item.date}}</text>
+    </view>
+  </block>
+
+  <view wx:if="{{sheet}}" class="sheet-mask" bindtap="closeSheet"></view>
+  <view wx:if="{{sheet==='todo'}}" class="sheet">
+    <view class="sheet-title">加待办</view>
+    <input class="input" placeholder="待办什么" value="{{todoText}}" bindinput="onInput" data-f="todoText"/>
+    <view class="label">哪天提醒</view>
+    <picker mode="date" value="{{todoDate}}" bindchange="onInput" data-f="todoDate"><view class="input">{{todoDate}}</view></picker>
+    <view class="label">几点提醒</view>
+    <picker mode="time" value="{{todoTime}}" bindchange="onInput" data-f="todoTime"><view class="input">{{todoTime}}</view></picker>
+    <view class="btn" style="margin-top:32rpx" bindtap="addTodo">加到这天</view>
+    <view class="muted" style="margin-top:16rpx">到期那天会出现在记录页「今日待办」；没到期的先留在日历上，紫点标着。</view>
+  </view>
+  <view wx:if="{{sheet==='vaccine'}}" class="sheet">
+    <view class="sheet-title">疫苗日期</view>
+    <view wx:for="{{monthVaccines}}" wx:key="id" class="list-row" bindtap="pickVac" data-id="{{item.id}}">
+      <text>{{item.name}}</text><text class="muted">{{item.date}}</text>
+    </view>
+    <picker wx:if="{{editVacId}}" mode="date" bindchange="onVacDate"><view class="btn" style="margin-top:24rpx">选新日期</view></picker>
+  </view>
+</view>

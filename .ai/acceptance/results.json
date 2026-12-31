@@ -1,89 +1,965 @@
 [
-  {"id":"global-7-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"global-8-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"global-9-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"global-10-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"global-10-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"global-10-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"global-10-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"global-11-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-14-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-14-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-14-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-14-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-14-5","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-15-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-15-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-15-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-15-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-15-5","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-15-6","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"onboarding-15-7","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-18-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-18-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-18-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-18-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-19-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-19-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-19-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-19-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-20-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-21-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-21-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-21-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-21-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-21-5","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"journey-22-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-23-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-23-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-23-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-23-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-23-5","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-24-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-25-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-25-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-25-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-25-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-26-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-26-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-26-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-26-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"calendar-26-5","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-29-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-29-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-29-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-29-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-30-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-30-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-30-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-30-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-30-5","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-31-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-31-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-31-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-32-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-32-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-32-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-32-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-33-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-33-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-33-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-33-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"record-34-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"profile-37-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"profile-37-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"profile-37-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"profile-37-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"profile-37-5","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"profile-37-6","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"profile-37-7","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"safety-40-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"safety-40-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"safety-40-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"safety-40-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"safety-40-5","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"safety-41-1","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"safety-41-2","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"safety-41-3","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""},
-  {"id":"safety-41-4","status":"待交付","implementation":"","test":"","sha":"","review":"","reviewedSha":""}
+ {
+  "id": "global-7-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-8-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-9-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-10-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-10-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-10-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-10-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-11-1",
+  "status": "未验证",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "双尺寸真机/模拟器截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-14-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-14-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-14-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-14-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-14-5",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-15-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-15-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-15-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-15-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-15-5",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-15-6",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-15-7",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-18-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-18-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-18-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-18-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-19-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-19-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-19-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-19-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-20-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-21-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-21-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-21-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-21-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-21-5",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-22-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-23-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-23-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-23-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-23-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-23-5",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-24-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-25-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-25-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-25-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-25-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-26-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-26-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-26-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-26-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-26-5",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-29-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-29-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-29-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-29-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-30-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-30-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-30-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-30-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-30-5",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-31-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-31-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-31-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-32-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-32-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-32-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-32-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-33-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-33-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-33-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-33-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-34-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "profile-37-1",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "profile-37-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "profile-37-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "profile-37-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "profile-37-5",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "profile-37-6",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "profile-37-7",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "safety-40-1",
+  "status": "未验证",
+  "implementation": "GPT正式逻辑/发布纪律，非UI原型项",
+  "test": "未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "safety-40-2",
+  "status": "未验证",
+  "implementation": "GPT正式逻辑/发布纪律，非UI原型项",
+  "test": "未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "safety-40-3",
+  "status": "未验证",
+  "implementation": "GPT正式逻辑/发布纪律，非UI原型项",
+  "test": "未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "safety-40-4",
+  "status": "未验证",
+  "implementation": "GPT正式逻辑/发布纪律，非UI原型项",
+  "test": "未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "safety-40-5",
+  "status": "未验证",
+  "implementation": "GPT正式逻辑/发布纪律，非UI原型项",
+  "test": "未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "safety-41-1",
+  "status": "未验证",
+  "implementation": "GPT正式逻辑/发布纪律，非UI原型项",
+  "test": "未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "safety-41-2",
+  "status": "未验证",
+  "implementation": "GPT正式逻辑/发布纪律，非UI原型项",
+  "test": "未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "safety-41-3",
+  "status": "未验证",
+  "implementation": "GPT正式逻辑/发布纪律，非UI原型项",
+  "test": "未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "safety-41-4",
+  "status": "未验证",
+  "implementation": "GPT正式逻辑/发布纪律，非UI原型项",
+  "test": "未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-7-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-7-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-7-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-11-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-11-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "global-11-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-14-6",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-14-7",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "onboarding-15-8",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-18-5",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-20-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-20-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "journey-22-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-24-2",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-24-3",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-25-5",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-26-6",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "calendar-26-7",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "record-31-4",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ },
+ {
+  "id": "profile-37-8",
+  "status": "部分实现",
+  "implementation": "miniprogram/pages/ui/ + utils/ui2026.js（虚构数据，零生产写入）",
+  "test": "node tests/ui2026.cjs 35项模拟通过；真机/双尺寸截图未验",
+  "sha": "",
+  "review": "",
+  "reviewedSha": ""
+ }
 ]

@@ -1,0 +1,5 @@
+@import "../../../utils/ui2026.wxss";
+.stage-row{display:flex;align-items:center;gap:20rpx;background:#FFF;border:1rpx solid #F3E7DA;border-radius:24rpx;padding:22rpx;margin-bottom:16rpx;font-size:32rpx}
+.stage-row.on{border-color:#A44230;background:#FBF0E9}
+.label{font-size:28rpx;margin:32rpx 0 14rpx;color:#6B4A3D}
+.err{color:#B3261E;font-size:24rpx;margin-top:8rpx}

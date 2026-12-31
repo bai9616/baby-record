@@ -1,0 +1,36 @@
+@import "../../../utils/ui2026.wxss";
+.stage-chip{width:56rpx;height:56rpx;border-radius:50%;background:#F7E8DC;border:2rpx solid #E8C9B0;display:flex;align-items:center;justify-content:center;font-size:32rpx;margin-left:16rpx;transition:transform .25s}
+.axis{display:flex;justify-content:space-between;margin:24rpx 0 8rpx}
+.axis-item{text-align:center;opacity:.55}
+.axis-item.on{opacity:1}
+.axis-item .icon-dot{width:72rpx;height:72rpx;font-size:40rpx}
+.axis-name{font-size:24rpx;margin-top:6rpx}
+.top-row{gap:14rpx;margin:24rpx 0}
+.top-entry{display:flex;align-items:center;gap:8rpx;color:#A44230;font-size:28rpx}
+.view-toggle{width:64rpx;height:64rpx;border-radius:50%;background:#F7E8DC;display:flex;align-items:center;justify-content:center;font-size:30rpx}
+.daycard{background:#FFF;border:1rpx solid #F3E7DA;border-radius:32rpx;padding:24rpx;margin-top:18rpx;transition:all .25s}
+.daycard.collapsed{padding:14rpx 20rpx;border-radius:20rpx;margin-top:10rpx}
+.day-date{font-size:34rpx;font-weight:700}
+.collapsed .day-date{font-size:26rpx}
+.day-age{margin-left:14rpx}
+.arrow{width:52rpx;height:52rpx;border-radius:50%;background:#F7E8DC;display:flex;align-items:center;justify-content:center;font-size:30rpx;flex:none}
+.photo{height:320rpx;border-radius:20rpx;margin-top:18rpx}
+.rec-row{display:flex;align-items:center;gap:16rpx;padding:16rpx 0;border-bottom:1rpx solid #F7EFE6;font-size:28rpx}
+.cal-head{justify-content:space-between;margin:8rpx 0 16rpx}
+.cal-title{font-size:34rpx;font-weight:700}
+.cal-grid{display:flex;flex-wrap:wrap}
+.cal-week,.cal-cell{width:14.28%;text-align:center;padding:14rpx 0;font-size:28rpx;box-sizing:border-box}
+.cal-week{color:#9A7B6D;font-size:24rpx}
+.cal-cell{border-radius:20rpx;min-height:96rpx}
+.cal-cell.on{background:#A44230;color:#FFF}
+.cal-cell.today{border:2rpx solid #A44230}
+.cal-cell.dim{opacity:.3}
+.dots{display:flex;justify-content:center;gap:5rpx;margin-top:6rpx;min-height:12rpx}
+.dot{width:12rpx;height:12rpx;border-radius:50%}
+.legend{display:flex;flex-wrap:wrap;gap:12rpx;margin:20rpx 0}
+.legend-on{border-color:#A44230;color:#A44230}
+.sel-row{margin:8rpx 0}
+.sec-title{font-size:32rpx;font-weight:700;margin:32rpx 0 12rpx}
+.vac-row{background:#FFF;border:1rpx solid #F3E7DA;border-radius:20rpx;padding:20rpx;margin-bottom:14rpx;font-size:28rpx}
+.danger{margin-top:8rpx}
+.label{font-size:28rpx;margin:28rpx 0 12rpx;color:#6B4A3D}
