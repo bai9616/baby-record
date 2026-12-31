@@ -217,7 +217,8 @@
         <view class="row sub" wx:if="{{!family&&!album}}"><text>{{item.time}} {{item.place}} · {{item.shared?'家人可见':'仅自己'}}</text>
           <text class="link" data-id="{{item.id}}" bindtap="edit">编辑</text></view>
       </view>
-      <view wx:for="{{card.entries}}" wx:key="id" class="growth-item">
+      <view class="{{calendar?'monthRecords':''}}">
+      <view style="order:{{calendar?card.entryOrder[index]:0}}" wx:for="{{card.entries}}" wx:key="id" class="growth-item">
         <view class="row"><text>{{item.title}}</text><text class="sub">{{item.time}}{{album&&item.local?' · 仅自己可见':''}}</text></view>
         <view class="thumbs" wx:if="{{item.photos.length}}">
           <block wx:for="{{item.photos}}" wx:key="id" wx:for-item="ph">
@@ -230,12 +231,13 @@
           <text class="link danger" bindtap="deleteGrowth" data-id="{{item.id}}">删除</text>
         </view>
       </view>
-      <view class="milestone" wx:for="{{card.milestones}}" wx:key="key">
+      <view class="milestone" style="order:3000" wx:for="{{card.milestones}}" wx:key="key">
         <text>{{item.title}}</text>
         <view wx:if="{{!family && !album && item.recordId}}"><text class="link" bindtap="editGrowth" data-id="{{item.recordId}}">编辑</text><text class="link danger" bindtap="deleteGrowth" data-id="{{item.recordId}}" style="margin-left:20rpx;">删除</text></view>
       </view>
 
-      <view wx:for="{{card.logs}}" wx:key="index" class="log" data-date="{{card.date}}" data-index="{{index}}" bindtap="editLog"><text wx:if="{{card.logLinks[index]}}" class="logIcon icon-{{card.logLinks[index].type}}">{{card.logLinks[index].type==='feed'?'🍼':card.logLinks[index].type==='diaper'?'🧷':'🌙'}}</text><text class="logText">{{item}}</text><text wx:if="{{card.logLinks[index]&&(!album||albumWrite)}}"> ›</text></view>
+      <view style="order:{{calendar?card.logOrder[index]:0}}" wx:for="{{card.logs}}" wx:key="index" class="log" data-date="{{card.date}}" data-index="{{index}}" bindtap="editLog"><text wx:if="{{card.logLinks[index]}}" class="logIcon icon-{{card.logLinks[index].type}}">{{card.logLinks[index].type==='feed'?'🍼':card.logLinks[index].type==='diaper'?'🧷':'🌙'}}</text><text class="logText">{{item}}</text><text wx:if="{{card.logLinks[index]&&(!album||albumWrite)}}"> ›</text></view>
+      </view>
       </view></view>
     </view>
     </view>

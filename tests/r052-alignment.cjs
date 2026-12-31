@@ -115,3 +115,12 @@ handoff.open('growth',date,'scope')
 assert.equal(handoff.take('scope').day,date)
 assert.equal(handoff.take('scope'),undefined)
 assert.equal(month('2026-12',[],{},'','').cells[1].num,1)
+
+{
+  const order=require('../miniprogram/utils/journeyMonth').displayOrder
+  const assertOrder=require('node:assert/strict')
+  assertOrder(order('00:00',true)<order('23:59  护理'))
+  assertOrder(order('19:55  护理')<order('18:00'))
+  assertOrder(order('18:00')<order('09:05  护理'))
+  assertOrder(order('00:00')<order(''))
+}

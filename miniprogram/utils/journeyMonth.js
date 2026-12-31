@@ -32,3 +32,10 @@ module.exports.agenda=function agenda(dates,groups,filter){
   }
   return result
 }
+
+// 同日仅调整显示顺序，保留护理明细的原始索引。
+module.exports.displayOrder = function (time, photo) {
+  const match = /^(\d{1,2}):(\d{2})/.exec(time || '')
+  const minutes = match ? Number(match[1])*60 + Number(match[2]) : -1
+  return (photo ? 1 : 1442) + 1439 - minutes
+}

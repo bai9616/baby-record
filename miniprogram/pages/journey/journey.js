@@ -402,6 +402,11 @@ Page({
       const visible={...c,big,open,watch:filter&&filter!=='watch'?[]:c.watch||[],tasks:filter&&filter!=="todo"?[]:c.tasks||[],...(filter&&filter!=='plan'?{plans:[]}:{}),
         ...(filter&&filter!=='record'?{logs:[],milestones:[],entries:filter==='photo'?c.entries.filter(x=>x.photos?.length):[]}:{}),
         ...(filter&&filter!=='photo'?{pics:[]}:{} )}
+      if(grid){
+        const order=require('../../utils/journeyMonth').displayOrder
+        visible.entryOrder=visible.entries.map(e=>order(e.time,e.photos?.length))
+        visible.logOrder=visible.logs.map(text=>order(text,false))
+      }
       visible.itemCount=T.visibleCount(visible,filter)
       return visible
     })
