@@ -1,3 +1,5 @@
+最新三路复测见 .ai/acceptance/round3.md。业务 83fc607，R5、R11、R2、R4、R10 已整改待复测。
+
 本轮以 [R4 与 R11 确认记录](acceptance/r4-r11.md) 为准。业务 11e6f5e，历史待定口径已更新。
 
 最新复测见 .ai/acceptance/r11-round2.md，业务 4a24906，五项待复测，R11 移除成员口径和 R4 待定。
