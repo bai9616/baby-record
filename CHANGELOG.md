@@ -107,3 +107,5 @@ R-045 / R-046 · 2026-12-28 01:19:23 · 微信开发版 1.0.6 已更新，839845
 
 ## R-052 定稿接入 2027-01-01（Codex，暂缓）
 本地 codex/muse-final-0101 业务 1762a03590b3e341c59d543ef8aabfcca0cb3dfe，隔离包 ../.tj-dual-rc-TOT1Z7，配置与证据见 .ai/acceptance/muse-0101.md。模拟完成，不代签。预览授权和真机未验。执行 GitHub main 2fb3508 总则与 V1.2，优先于历史轮次规则。
+
+R-052 2027-01-01 Codex 按 Muse 7014a33 整改，业务 e7cb84a900ac1fbb4930e56c79b0de2a82fceceb，分支 codex/r052-fix-0101。待办、补录、图表、登录守卫、只读预览，模拟 80/80。12 组中 6 组部分实现，真机与独立复审未验，暂缓。详见 .ai/acceptance/fix-0101.md。
