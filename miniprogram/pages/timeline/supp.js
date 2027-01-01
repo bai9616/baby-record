@@ -57,7 +57,7 @@ function detail(p,d,from,to){
 const methods={
   takeSup(e){
     const id=e.currentTarget.dataset.id,ctx=this.suppCtx
-    if(!active(this,ctx)||this.data.supBusy)return
+    if(!active(this,ctx)||this.data.supBusy||this.data.selectedDay&&this.data.selectedDay!==S.todayStr())return
     const tile=C.view(ctx,S.todayStr()).tiles.find(t=>t.id===id)
     if(!tile||tile.item!==e.currentTarget.dataset.item||tile.hit!==(e.currentTarget.dataset.hit||''))return paint(this,ctx.me)
     if(!tile.mine)return tip('请由登记人撤销')

@@ -32,7 +32,7 @@ function plot(rows,type,from,to,period){
     }
   }
   if(!hourly&&to-from<=366*86400000){
-    for(let t=D.stamp(D.day(from));t<to;t+=86400000)labels.push(D.day(t))
+    for(let t=D.stamp(D.day(from));t<to;t+=86400000)if([...series.values()].some(map=>(map.get(D.day(t))||0)>0)) labels.push(D.day(t))
   }else if(!hourly)labels.push(...Array.from(new Set(Array.from(series.values()).flatMap(m=>Array.from(m.keys())))).sort())
   const names=Array.from(series.keys())
   let max=1

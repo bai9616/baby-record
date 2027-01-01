@@ -10,7 +10,7 @@ const add={action:'plan',target:'p',value:plan,rev:0},take={action:'take',plan:'
 async function main(){
  const x=D.apply(undefined,add,'m',now),v=box=>C.view({box,member:'m'},date,now)
  a.equal(v(D.state()).active,false)
- a.deepEqual(v(x).tiles.map(t=>t.name),['AD']);a.ok(v(x).todos[0].late)
+ a.deepEqual(v(x).tiles.map(t=>t.name),['AD']);a.ok(v(x).todos[0].late);a.equal(v(x).todos[0].item,'a');a.equal(C.view({box:x,member:'m'},'2027-01-01',now).todos.length,0)
  a.equal(D.due(x.plans[0],'2027-01-03').name,'D3')
  a.equal(D.due({...x.plans[0],every:3},'2027-01-03'),undefined)
  const shift=D.apply(x,{action:'shift',target:'p',item:'b',rev:1},'m',now)
@@ -34,11 +34,11 @@ async function main(){
  a.throws(()=>C.protectRestore(copy,{...local,supplementV1:y}))
  a.throws(()=>C.protectRestore(copy,{...local,records:[{id:'new'}]}))
  console.log('PASS rotation, correction, duplicate, snapshots, delete, local upgrade, backup and conflict guards')
- const members=['owner','viewer','writer'].map((role,i)=>({uid:String(i),id:'m'+i,epoch:'e',role,from:now+1,name:'test'}))
+ const members=['owner','viewer','writer'].map((role,i)=>({uid:String(i),id:'m'+i,epoch:'e',role,from:role==='viewer'?now+1:now-1,name:'test'}))
  set('house:g',{id:'g',baby:{id:'b',name:'test'},members,rows:[],seq:0})
  members.forEach(m=>set('membership:'+m.uid,{gid:'g'}))
  const call=(i,operation)=>house({get,set},String(i),'u',{command:operation?'supplement':'status',operation,scope:'g.b.m'+i+'.e'},now)
- await call(0,add);await call(0,take);await a.rejects(call(0,take))
+ await call(0,add);await a.rejects(call(0,{...take,ts:now-2}),/授权共享之前/);await call(0,take);await a.rejects(call(0,take))
  a.equal((await call(2)).supplementV1.rows.length,1)
  a.equal((await call(1)).supplementV1.rows.length,0)
  const del={action:'delete',target:'r',rev:2}

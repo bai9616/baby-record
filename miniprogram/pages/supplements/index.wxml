@@ -2,11 +2,11 @@
   <view class="hero-big">管理补剂</view>
   <view wx:if="{{loading}}">正在读取…</view>
   <view wx:elif="{{!write&&!error}}" class="hint">当前只能查看家庭计划</view>
-  <view wx:if="{{error}}" class="warn">{{error}}</view>
+  <view wx:if="{{error}}" class="warn">{{error}}<button wx:if="{{!write&&!loading}}" size="mini" bindtap="onShow">重试</button></view>
   <block wx:if="{{!form}}">
     <view wx:if="{{undo}}" class="row">种类已删除，历史仍保留<button size="mini" bindtap="undo">撤销</button></view>
     <view wx:for="{{plans}}" wx:key="id" wx:for-item="p" class="card">
-      <view class="row">🍋 {{p.items.length>1?'轮换 · ':''}}{{p.every===1?'每天':'每 '+p.every+' 天'}} · {{p.at}}<button wx:if="{{write}}" size="mini" data-id="{{p.id}}" bindtap="open">编辑</button></view>
+      <view class="row">🍋 {{p.items.length>1?'轮换 · ':''}}{{p.every===1?'每天':'每 '+p.every+' 天'}} · {{p.at}}<button wx:if="{{write}}" size="mini" data-id="{{p.id}}" bindtap="open" aria-label="编辑">✏️</button></view>
       <view class="hint">{{p.start}} 开始 · {{p.note}}</view>
       <view class="line" wx:for="{{p.items}}" wx:key="id">
         <view>{{item.label}} {{item.id===p.today?'· 今天':''}}</view>

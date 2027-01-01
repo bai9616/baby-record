@@ -13,8 +13,12 @@ Page({
       this.paint()
     }catch(e){if(ticket===this.ticket)this.setData({loading:false,error:e.message})}
   },
-  onHide(){this.ticket=null;this.ctx=null;this.setData({plans:[],form:null,undo:false,write:false,busy:false,loading:true})},
-  onUnload(){this.ticket=null;this.ctx=null},
+  onHide(){this.keepDraft();this.ticket=null;this.ctx=null;this.setData({plans:[],form:null,undo:false,write:false,busy:false,loading:true})},
+  onUnload(){this.ticket=null;this.ctx=null;this.formDraft=null},
+  keepDraft(){
+    const c=this.ctx
+    if(c&&C.valid(c)&&this.data.form&&!this.data.busy)this.formDraft={scope:c.scope,member:c.member,token:c.token,owner:c.owner,rev:c.box.rev,form:JSON.parse(JSON.stringify(this.data.form))}
+  },
   paint(){
     const ctx=this.ctx,today=S.todayStr()
     this.setData({today,loading:false,write:ctx.write,error:'',plans:ctx.box.plans.map(p=>({...p,
@@ -24,6 +28,9 @@ Page({
     if(!this.ctx?.write||this.data.busy)return
     const p=this.ctx.box.plans.find(x=>x.id===e.currentTarget.dataset.id)
     const form=p?JSON.parse(JSON.stringify(p)):{id:S.uid(),start:S.todayStr(),at:'09:00',every:1,note:'',items:[fresh()],shifts:[]}
+    const c=this.ctx,d=this.formDraft
+    if(d&&C.valid(c)&&d.scope===c.scope&&d.member===c.member&&d.token===c.token&&d.owner===c.owner&&d.rev===c.box.rev&&(e.currentTarget.dataset.id?d.form.id===form.id:!p&&!c.box.plans.some(x=>x.id===d.form.id)))Object.assign(form,d.form)
+    this.formDraft=null
     form.items.forEach(x=>x.unitIndex=D.units.indexOf(x.unit));this.setData({form,error:'',undo:false})
   },
   input(e){
@@ -37,7 +44,7 @@ Page({
     this.setData({form,error:''})
   },
   add(){const form=this.data.form;form.items.push(fresh());this.setData({form})},
-  cancel(){if(!this.data.busy)this.setData({form:null,error:''})},
+  cancel(){if(!this.data.busy){this.keepDraft();this.setData({form:null,error:''})}},
   async submit(op,undo=false){
     const ctx=this.ctx
     if(!ctx||!ctx.write||this.data.busy)return
@@ -45,7 +52,7 @@ Page({
     try{
       await C.save(ctx,op)
       if(this.ctx!==ctx)return
-      this.setData({form:null,undo})
+      this.formDraft=null;this.setData({form:null,undo})
       this.paint()
     }catch(e){if(this.ctx===ctx)this.setData({error:e.message})}
     finally{if(this.ctx===ctx)this.setData({busy:false})}

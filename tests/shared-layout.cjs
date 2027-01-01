@@ -6,9 +6,12 @@ const read=f=>require('fs').readFileSync(__dirname+'/../miniprogram/'+f,'utf8')
 const xml=require('fs').readFileSync(__dirname+'/family-106-layout.wxml','utf8')
 const current=read('pages/timeline/timeline.wxml')
 assert(!read('pages/timeline/shared.wxml').includes('id="shared-form"'))
-for(const action of ['openLate','showMilkReview','editPresets','openBatch','openDetail','saveLate']){
+for(const action of ['openLate','showMilkReview','editPresets','openBatchFromLate','openDetail','saveLate']){
   assert(current.includes('bindtap="'+action+'"'),action)
 }
+assert(!current.includes('bindtap="openBatch"'),'定稿禁止页底独立批量入口')
+assert(current.indexOf('bindtap="openBatchFromLate"')>current.indexOf('wx:if="{{late}}"'),'批量补录保留在顶部补录弹窗')
+assert(read('pages/timeline/timeline.js').includes('this.openBatch()'),'原批量功能仍可达')
 const css=read('app.wxss')+read('pages/timeline/timeline.wxss')
 const group=(cls,labels)=>'<div class="'+cls+'">'+labels.map((x,i)=>'<button class="'+(i===1?'chosen':'')+'">'+x+'</button>').join('')+'</div>'
 const sub=xml.match(/<view class="subnav"[^>]*>([\s\S]*?)<\/view>/)[1]

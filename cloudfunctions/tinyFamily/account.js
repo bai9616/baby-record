@@ -73,13 +73,14 @@ module.exports = async function account(tx, owner, e, now, legacy) {
     await tx.remove(sk)
     return {loggedOut:true}
   }
-  if(e.persistent===true && !s.persistent && op==='read' && dated){
+  const upgrading=e.persistent===true&&e.confirmPersistent===true&&!s.persistent&&op==='read'&&dated
+  if(upgrading){
     await tx.set(sk,{uid:s.uid,owner,epoch:s.epoch||0,issuedAt:s.issuedAt,persistent:true})
   }else if(renew && s.expires<=now){
     await tx.set(sk,{...s,until,remember:true,expires:Math.min(until,now+86400000)})
   }
   if(op==='read'){
-    const result={profile:view(a)}
+    const result={profile:view(a),sessionPersistent:!!(s.persistent||upgrading)}
     if(e.startup==='journey'||e.startup==='timeline'){
       result.family=await require('./household')(tx,link.uid,owner,{command:'status',startup:e.startup},now)
     }

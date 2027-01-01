@@ -17,4 +17,8 @@ for(const r of rows){
 }
 const pending=rows.filter(r=>r.status!=='验证通过')
 console.log('总计',ids.length,'未通过或未验',pending.length)
-if(process.argv.includes('--strict')&&pending.length)process.exitCode=1
+if(process.argv.includes('--strict')){
+ if(pending.length)process.exitCode=1
+ // The legacy inventory alone is not an approval. Bind the exact design, code and test package.
+ try{require('./checks/release-link.cjs').verify()}catch(e){console.error('发布绑定校验失败：'+e.message);process.exitCode=1}
+}

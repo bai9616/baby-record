@@ -48,7 +48,8 @@ for (const k of ['feed', 'diaper', 'vaccine', 'growth', 'sleep', 'note', 'period
   assert.strictEqual(j[1] + j[2], t[1] + t[2], k + ' 跨页颜色一致')
 }
 assert.ok(journeyWxml.includes('class="act-{{item.k}}"'))
-assert.ok(timelineWxml.includes('class="qbtn act-{{item.k}}"'))
+assert.ok(!timelineWxml.includes('class="qbtn act-{{item.k}}"'),'定稿记录页不再重复成长与家庭工具箱')
+assert.ok(timelineWxml.includes('class="quickStack"'),'保留记录页高频功能分类')
 console.log('warm-color ok')
 
 // R-034-02 疫苗体检状态文字对比度（白底普通文字至少 4.5:1）

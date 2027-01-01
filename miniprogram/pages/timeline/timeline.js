@@ -147,7 +147,7 @@ Page(shared.bind({
     summary.feedCount = selected.feeds;
     summary.diaperCounts["混合"] = selected.mixed;
     const dn = I.sleepDayNight(db.records, selectedDay);
-    const sorted = db.records.filter(r => r.type !== 'photo').slice().sort((a, b) => b.ts - a.ts).map(S.decorate);
+    const sorted = db.records.filter(r => r.type !== 'photo' && !r.deleted && !r.review && (require('../../utils/route').dayOf(r.ts)===selectedDay||r.type==='sleep'&&r.endTs>Date.parse(selectedDay+'T00:00:00+08:00')&&(r.startTs||r.ts)<Date.parse(selectedDay+'T00:00:00+08:00')+86400000)).slice().sort((a, b) => b.ts - a.ts).map(S.decorate);
     const groups = [];
     for (const r of sorted) {
       const g = groups[groups.length - 1];
@@ -162,7 +162,7 @@ Page(shared.bind({
     const lastSleep = db.records.filter(r => r.type === "sleep" && r.endTs && sameDay(r.endTs)).slice().sort((a, b) => b.endTs - a.endTs)[0];
     this.setData({
       selectedDay, isToday: selectedDay === today, summary,breastText:S.fmtDuration(summary.breastMin),
-      lastFeedMl:lastFeed?.kind==='奶粉'&&!lastFeed.mlMissing?Number(lastFeed.ml)||0:0,
+      repeatFeed:require('../../utils/recordDisplay').repeatOf(lastFeed),lastFeedShort:lastFeed?S.fmtTime(lastFeed.ts)+' · '+S.recordTitle(lastFeed):'未登记',lastDiaperShort:diaper?S.fmtTime(diaper.ts)+' · '+({'尿':'尿湿','便':'便便'}[diaper.kind]||diaper.kind):'未登记',lastSleepShort:lastSleep?S.fmtTime(lastSleep.endTs)+'醒 · '+fmt((lastSleep.endTs-(lastSleep.startTs||lastSleep.ts))/60000):'未登记',lastFeedMl:lastFeed?.kind==='奶粉'&&!lastFeed.mlMissing?Number(lastFeed.ml)||0:0,
       lastDiaper:diaper?.kind||'',lastDiaperText:diaper?S.fmtTime(diaper.ts)+' · '+diaper.kind+' · '+ago(diaper):'暂无',
       lastSleepText:lastSleep?S.fmtTime(lastSleep.endTs)+' · '+ago({ts:lastSleep.endTs}):'暂无',
       feedGap:!lastFeed||summary.feedIntervalMin==null?'':fmt(summary.feedIntervalMin),
@@ -323,7 +323,7 @@ Page(shared.bind({
     if(id){
       const ticket=this.resumeTicket,original=db.reminders.find(r=>r.id===id)
       if(!original)return
-      return wx.showModal({title:'删除这条待办？',confirmText:'删除',cancelText:'取消',success:r=>{
+      return wx.showModal({title:'删除这条待办？',content:original.title+' · '+(original.onceDate||original.snoozeUntil||'')+' '+(original.time||''),confirmText:'删除',cancelText:'取消',success:r=>{
         if(!r.confirm||ticket!==this.resumeTicket)return
         try{
           S.commitLatest(latest=>{
@@ -331,12 +331,20 @@ Page(shared.bind({
             if(!match||S.stableStringify(match)!==S.stableStringify(original))throw Error()
             latest.reminders=latest.reminders.filter(x=>x.id!==id)
           })
+          this.todoUndo={item:original,owner:require('../../utils/session').token(),local:require('../../utils/localScope').current(),until:Date.now()+60000};this.setData({todoUndoVisible:true})
           this.onShow()
         }catch(_){wx.showToast({title:'删除失败，请重试',icon:'none'})}
       }})
     }
     db.suggestionOff[key] = true;
     S.save(db); this.onShow();
+  },
+  undoTodo(){
+    const u=this.todoUndo
+    if(!u||u.until<Date.now()||u.owner!==require('../../utils/session').token()||u.local!==require('../../utils/localScope').current())return
+    try{S.commitLatest(db=>{if(db.reminders.some(x=>x.id===u.item.id))throw Error();db.reminders.push(u.item)})
+      this.todoUndo=null;this.setData({todoUndoVisible:false});this.onShow()
+    }catch(_){wx.showToast({title:'待办已发生变化，未覆盖',icon:'none'})}
   },
   addReminder() { this.reminderSaving = false; this.setData({ adding: true, newTitle: "", newTime: "09:00" }); },
   cancelReminder() { this.setData({ adding: false }); },
@@ -361,6 +369,16 @@ Page(shared.bind({
     const app = typeof getApp === "function" ? getApp() : null; if (app) app.recordDay = day; this.setData({ selectedDay: day }); this.onShow(); }, // 第十轮1：切日不清除待确认选择，原始日期保留
   backToday() { const app = typeof getApp === "function" ? getApp() : null; if (app) app.recordDay = S.todayStr(); this.setData({ selectedDay: S.todayStr() }); this.onShow(); },
   // 喂养预设：选择后确认只记一次；保存失败保留选择可重试；切日后仍写回所选日
+  repeatLast(){
+    const r=this.data.repeatFeed,mode=this.data.feeding?.mode
+    if(!r||!this.data.isToday||this.data.sharedMode&&!this.data.house?.write)return
+    if(r.kind==='奶粉'&&(mode==='formula'||mode==='mixed'))return this.chooseFeed({currentTarget:{dataset:{ml:r.amount}}})
+    if((r.kind==='母乳'||r.kind==='母乳瓶喂')&&mode==='formula'||r.kind==='水奶'&&mode==='breast')return
+    this.openLate({currentTarget:{dataset:{tab:'feed'}}})
+    const l=this.data.late
+    if(!l)return
+    this.setData({late:{...l,feedKind:r.kind,customMl:r.kind==='母乳'?'':String(r.amount),minutes:r.kind==='母乳'?String(r.amount):'',mlMissing:false,error:''}})
+  },
   chooseFeed(e) { this.setData({ pendingFeed: +e.currentTarget.dataset.ml, customFeed: "", pendingFeedDay: this.data.selectedDay || S.todayStr() }); },
   chooseCustomFeed() { const ml = Math.round(+this.data.customFeed); if (!(ml > 0)) { wx.showToast({ title: "填一下奶量 ml", icon: "none" }); return; } this.setData({ pendingFeed: ml, pendingFeedDay: this.data.selectedDay || S.todayStr() }); },
   cancelFeed() { this.setData({ pendingFeed: 0, customFeed: "", pendingFeedDay: "" }); },
@@ -437,7 +455,7 @@ Page(shared.bind({
     const detail=this.data.detail
     if(!detail)return
     const patch=period==='custom'?{period}:Period.range(this.data.selectedDay||S.todayStr(),period)
-    this.setData({detail:{...detail,...patch,gran:period==='day'?'hour':'day'}})
+    this.setData({detail:{...detail,...patch,gran:period==='day'?'hour':'day',line:period==='day'}})
     this.refreshDetail()
   },
   expandRows(){this.setData({detail:{...this.data.detail,expanded:true}});this.refreshDetail()},
@@ -457,7 +475,7 @@ Page(shared.bind({
   openDetail(e) {
     const type = e.currentTarget.dataset.type;
     const day = this.data.selectedDay || S.todayStr();
-    const detail = { period:'day', type, title: type === "feed" ? "喂奶详情" : type === "diaper" ? "尿布详情" : type==="supp"?"补剂详情":"睡眠详情",
+    const detail = { period:'day', line:true, type, title: type === "feed" ? "喂奶详情" : type === "diaper" ? "尿布详情" : type==="supp"?"补剂详情":"睡眠详情",
       fromDate: day, fromTime: "00:00", toDate: day, toTime: "23:59", rows: [], stats: null, error: "" };
     this.setData({ detail }); this.refreshDetail();
   },
@@ -555,6 +573,7 @@ Page(shared.bind({
     this.setData({late:null})
   },
   lateTab(e) { this.setData({ late: { ...this.data.late, tab: e.currentTarget.dataset.tab, error: "" } }); },
+  toggleLateNote(){const l=this.data.late;if(l)this.setData({late:{...l,noteOpen:!(l.noteOpen===true||l.noteOpen!==false&&l.note)}})},
   lateInput(e) { this.setData({ late: { ...this.data.late, [e.currentTarget.dataset.k]: e.detail.value, error: "" } }); },
   lateSeg(e) { const {k,v}=e.currentTarget.dataset;
     if(!this.data.late)return
@@ -641,6 +660,7 @@ Page(shared.bind({
     if (keep) this.setData({ undo, late: { ...late, error: "", savedMsg: "已保存，请核对下一条时间再保存" } });
   },
   // R-045 手动批量补录（非截图识别）：预览勾选、跨日追加、逐行错误、去重、防重复导入。
+  openBatchFromLate(){ if(!this.data.late||this.data.late.editId||this.data.sharedMode&&!this.data.house?.write)return; this.closeLate(); this.openBatch(); },
   openBatch() {
     if(!require('../../utils/feeding').allowFormula(this.data.feeding?.mode))return
     this.setData({ batch: { date: this.data.selectedDay || S.todayStr(), times: "", mls: "",

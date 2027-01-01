@@ -7,6 +7,7 @@
   <view class="card">
     <navigator url="/pages/family/family">家庭空间 <text>成员与共享 ›</text></navigator>
     <navigator url="/pages/settings/settings">档案与设置 <text>{{baby}} ›</text></navigator>
+    <navigator url="/pages/growth/growth">成长记录 <text>›</text></navigator><navigator url="/pages/moments/moments">成长时光 <text>›</text></navigator><navigator url="/pages/care/care">交接提醒报告 <text>›</text></navigator>
     <navigator url="/pages/vaccine/vaccine">接种计划 <text>方案与日历 ›</text></navigator>
     <navigator url="/pages/vault/vault">备份到手机与恢复 <text>加密 ›</text></navigator>
   </view>

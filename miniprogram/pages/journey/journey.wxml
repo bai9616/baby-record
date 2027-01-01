@@ -111,6 +111,7 @@
         <button class="plain" data-panel="growth" bindtap="toggleJar">取消</button>
       </view>
     </view>
+    <view wx:if="{{taskUndoVisible}}" class="browsebar">待办已删除<text class="link" bindtap="undoTask">撤销</text></view>
     <view wx:if="{{!family && hasDraft && !growthSheet}}" class="browsebar">
       <text>成长草稿</text>
       <view><text class="link" bindtap="resumeDraft">继续填写</text><text class="link" bindtap="discardDraft" style="margin-left:20rpx;">放弃草稿</text></view>
@@ -131,8 +132,8 @@
     </view>
     <view wx:if="{{calendar&&!family}}" class="monthGrid">
       <view class="cell" wx:for="{{['一','二','三','四','五','六','日']}}" wx:key="*this">{{item}}</view>
-      <view class="cell {{item.selected||item.today?'chosen':''}}" wx:for="{{cells}}" wx:key="date">
-        <view wx:if="{{item.num}}" data-date="{{item.date}}" bindtap="selectDate">{{item.num}}
+      <view class="cell {{item.selected||item.today?'chosen':''}}" wx:for="{{cells}}" wx:key="date" data-date="{{item.date}}" bindtap="selectCell">
+        <view wx:if="{{item.num}}">{{item.num}}
           <view class="dots"><text wx:if="{{item.watch}}" style="color:#c85a10">●</text><text wx:if="{{item.todo}}" style="color:#8351a1">●</text><text wx:if="{{item.plan}}">●</text><text wx:if="{{item.record}}" style="color:#ce9773">●</text><text wx:if="{{item.photo}}" style="color:#397768">●</text></view>
         </view>
       </view>
@@ -170,7 +171,7 @@
         <view class="story" wx:if="{{item.story}}">{{item.story}}</view>
         <view class="row sub" wx:if="{{album}}"><text>{{item.time}}{{item.local?' · 仅自己可见':''}}</text><text class="link danger" wx:if="{{albumWrite&&item.sourceId}}" bindtap="deleteGrowth" data-id="{{item.sourceId}}" aria-label="删除">🗑️</text></view>
         <view class="row sub" wx:if="{{!family&&!album}}"><text>{{item.time}} {{item.place}} · {{item.shared?'家人可见':'仅自己'}}</text>
-          <text class="link" data-id="{{item.id}}" bindtap="edit">编辑</text></view>
+          <text class="link" data-id="{{item.id}}" bindtap="edit" aria-label="编辑">✏️</text></view>
       </view>
       <view wx:for="{{selDetail.logs}}" wx:key="index" class="log" data-date="{{selDetail.date}}" data-index="{{index}}" bindtap="editLog">{{item}}<text wx:if="{{selDetail.logLinks[index]&&(!album||albumWrite)}}"> ›</text></view>
       <view class="sub" wx:if="{{!selDetail.pics.length && !selDetail.logs.length && !selDetail.plans.length && !selDetail.milestones.length && !growthList.length}}">这一天还没有记录，用下方按钮补录，默认记到这一天。</view>
@@ -194,7 +195,7 @@
     </block>
     <view wx:if="{{albumLoading&&!cards.length}}" class="tjSkeleton"></view>
     <view class="tl" wx:if="{{!selectedDay}}">
-    <view bindtouchstart="pinchStart" bindtouchmove="pinchMove" bindtouchend="pinchEnd" bindtouchcancel="pinchEnd" class="day {{card.big?'big':''}}" wx:for="{{cards}}" wx:key="date" wx:for-item="card">
+    <view bindtouchstart="pinchStart" bindtouchmove="pinchMove" bindtouchend="pinchEnd" bindtouchcancel="pinchEnd" class="day {{card.big?'big':''}} {{card.date===today?'currentDay':''}}" wx:for="{{cards}}" wx:key="date" wx:for-item="card">
       <view class="row dh {{card.open?'':'compactDay'}}" bindtap="toggleDay" data-date="{{card.date}}">
         <text class="title">{{card.date}}</text><text class="foldArrow" aria-label="{{card.open?'收起':'展开'}}">{{card.open?'⌃':'⌄'}}</text>
         <text class="age">{{card.age}}{{card.age?" · ":""}}共{{card.itemCount}}项</text>
@@ -210,7 +211,7 @@
         <view class="story" wx:if="{{item.story}}">{{item.story}}</view>
         <view class="row sub" wx:if="{{album}}"><text>{{item.time}}{{item.local?' · 仅自己可见':''}}</text><text class="link danger" wx:if="{{albumWrite&&item.sourceId}}" bindtap="deleteGrowth" data-id="{{item.sourceId}}" aria-label="删除">🗑️</text></view>
         <view class="row sub" wx:if="{{!family&&!album}}"><text>{{item.time}} {{item.place}} · {{item.shared?'家人可见':'仅自己'}}</text>
-          <text class="link" data-id="{{item.id}}" bindtap="edit">编辑</text></view>
+          <text class="link" data-id="{{item.id}}" bindtap="edit" aria-label="编辑">✏️</text></view>
       </view>
       <view class="{{calendar?'monthRecords':''}}">
       <view style="order:{{calendar?card.entryOrder[index]:0}}" wx:for="{{card.entries}}" wx:key="id" class="growth-item">
@@ -245,6 +246,11 @@
   <view class="shade" wx:if="{{growthSheet}}">
     <scroll-view scroll-y class="card gsheet">
       <view class="row"><text class="title">{{growthSheet.title}}</text><text class="link" bindtap="closeGrowth">{{album?'取消':'关闭（保留草稿）'}}</text></view>
+      <view wx:if="{{growthSheet.fromChooser}}" class="growthCards">
+ <view class="{{growthSheet.kind==='growth'?'selected':''}}" data-kind="growth" bindtap="switchGrowthCard">📏<view>身高体重</view><text>{{lastGrowth?'上次 '+lastGrowth:'还没量过'}}</text></view>
+ <view class="{{growthSheet.kind==='milestone'?'selected':''}}" data-kind="milestone" bindtap="switchGrowthCard">⭐<view>里程碑</view><text>{{lastMilestone?'上次 '+lastMilestone:'还没记过'}}</text></view>
+ <view class="{{growthSheet.kind==='diary'?'selected':''}}" data-kind="diary" bindtap="switchGrowthCard">📔<view>日记</view><text>{{lastDiary?'上次 '+lastDiary+' 写过':'写一句今天的事'}}</text></view>
+</view>
       <view wx:if="{{album}}" class="sub">主动发布后，家人可按各自权限查看。</view>
       <view wx:else class="sub">草稿会自动保存，切换阶段或页面不会丢；放弃草稿不删旧记录和旧照片。</view>
       <view class="sub">日期</view>
@@ -307,21 +313,21 @@
     <view class="card">
       <block wx:if="{{first}}">
         <view class="title">{{labels[pending]}} · 认识一下</view>
-        <input cursor-spacing="100" placeholder="宝宝昵称" maxlength="20" value="{{setup.name}}" data-field="name" bindinput="setupField"/>
-        <input cursor-spacing="100" placeholder="我是（如妈妈、爸爸）" maxlength="16" value="{{setup.relation}}" data-field="relation" bindinput="setupField"/>
-        <picker wx:if="{{pending===1}}" mode="date" value="{{picked||today}}" bindchange="birthChange">预产期 · {{picked||'请选择'}} ›</picker>
+        <input cursor-spacing="100" class="{{setupInvalid&&!setup.name?'requiredField':''}}" placeholder="宝宝昵称" maxlength="20" value="{{setup.name}}" data-field="name" bindinput="setupField"/>
+        <input cursor-spacing="100" class="{{setupInvalid&&!setup.relation?'requiredField':''}}" placeholder="我是（如妈妈、爸爸）" maxlength="16" value="{{setup.relation}}" data-field="relation" bindinput="setupField"/>
+        <picker class="{{setupInvalid&&!picked?'requiredField':''}}" wx:if="{{pending===1}}" mode="date" value="{{picked||today}}" bindchange="birthChange">预产期 · {{picked||'请选择'}} ›</picker>
         <block wx:if="{{pending>=2}}">
           <view class="row">性别（可选）<text wx:for="{{['男','女']}}" wx:key="*this" bindtap="setupField" data-field="gender" data-value="{{item}}">{{setup.gender===item?'✓ ':''}}{{item}}</text></view>
         </block>
         <block wx:if="{{pending>=1}}">
-          <view class="sub">{{pending===1?'喂养方式（可选）':'喂养方式'}}</view>
+          <view class="sub {{setupInvalid&&pending>=2&&!setup.mode?'requiredField':''}}">{{pending===1?'喂养方式（可选）':'喂养方式'}}</view>
           <view class="row"><text wx:for="{{['formula','mixed','breast']}}" wx:key="*this" bindtap="setupField" data-field="mode" data-value="{{item}}">{{setup.mode===item?'✓ ':''}}{{index===0?'奶粉':index===1?'混合喂养':'母乳'}}</text></view>
         </block>
       </block>
       <block wx:if="{{pending>=2}}"><view class="title">宝宝哪天出生的？</view>
       <view class="sub">出生当天算第 1 天，以后按日期自动计算。</view>
-      <picker mode="date" value="{{picked||today}}" end="{{today}}" bindchange="birthChange">{{picked||'选择出生日期'}} ›</picker></block>
-      <view class="row"><text class="link" bindtap="cancelBirth">取消</text><button class="orange" bindtap="confirmBirth">进入{{labels[pending]}}</button></view>
+      <picker class="{{setupInvalid&&!picked?'requiredField':''}}" mode="date" value="{{picked||today}}" end="{{today}}" bindchange="birthChange">{{picked||'选择出生日期'}} ›</picker></block>
+      <view class="row paired"><button class="plain" bindtap="cancelBirth">取消</button><button class="orange" bindtap="confirmBirth">进入{{labels[pending]}}</button></view>
     </view>
   </view>
 </view>

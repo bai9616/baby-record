@@ -39,12 +39,12 @@ function view(ctx,date,now=Date.now()){
   const rows=box.rows.slice().sort((a,b)=>b.ts-a.ts)
   const onDay=rows.filter(r=>D.day(r.ts)===date)
   const plans=box.plans,tiles=[],todos=[]
-  for(const p of plans){
+  for(const p of date===today?plans:[]){
     const item=D.due(p,today)
     if(!item)continue
     const hit=rows.find(r=>r.plan===p.id&&r.item===item.id&&D.day(r.ts)===today)
     tiles.push({id:p.id,item:item.id,name:item.name,status:hit?'已吃 '+D.time(hit.ts):'今天该吃',hit:hit?.id||'',mine:!hit||hit.author===ctx.member})
-    if(!hit)todos.push({id:p.id,at:p.at,title:title(item),late:D.stamp(today,p.at)<now})
+    if(!hit)todos.push({id:p.id,item:item.id,hit:'',at:p.at,title:title(item),late:D.stamp(today,p.at)<now})
   }
   const last=date===today?rows[0]:onDay[0]
   return {active:plans.length>0,tiles,todos,summary:onDay.map(r=>r.qty+r.unit).join(' · ')||'0 次',

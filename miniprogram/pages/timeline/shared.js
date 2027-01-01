@@ -3,7 +3,7 @@ const auth=require('../../utils/session')
 const mode=require('../../utils/accountMode')
 const L=require('../../utils/sharedLedger')
 const quickBlank={pendingFeed:0,pendingDiaper:'',pendingFeedDay:'',pendingDiaperDay:'',customFeed:'',showCustom:false,
-  editingPresets:false,milkReview:null,undo:null,summary:null,selectedDay:'',lastFeedMl:0,lastDiaperText:'',lastSleepText:'',feedGap:'',sleepStartTime:'',sleeping:false,sleepingDur:'',lastWake:'',daySleep:'',sleepToday:'',lastFeed:'',isToday:true,feedPresets:[],quickStyle:{},sharedForm:false}
+  editingPresets:false,milkReview:null,undo:null,summary:null,selectedDay:'',lastFeedMl:0,repeatFeed:null,lastFeedShort:'',lastDiaperShort:'',lastSleepShort:'',lastDiaperText:'',lastSleepText:'',feedGap:'',sleepStartTime:'',sleeping:false,sleepingDur:'',lastWake:'',daySleep:'',sleepToday:'',lastFeed:'',isToday:true,feedPresets:[],quickStyle:{},sharedForm:false}
 const blank={stageTools:null,feedingEdit:null,feeding:null,feedingSaved:"",feedingError:"",familyLoading:false,pendingCount:0,canStartSharing:false,sharedBabyName:'',sharedMode:false,house:null,sharedError:'',sharedFrom:'',sharedView:null,sharedDraft:'',sharedEdit:null,
   lastDiaper:'',sharedType:'milk',sharedPresets:[],sharedLast:0,sharedOrder:[],sharedDiaper:'',sharedFold:false,
   sharedQueue:[],sharedBusy:false,sharedDay:'',sharedTime:'',sharedPaused:0}
@@ -47,7 +47,7 @@ function offline(p,date){
   p.careById=new Map(rows.map(r=>[r.id,r]))
   const house={write:false,offline:true}
   const sharedView=L.view(rows,date||today,house)
-  const groups=groupRows(rows,house)
+  const groups=groupRows(sharedView.details,house)
   const d=sharedView.today
   const last=rows.filter(x=>(!date||date===today||L.day(x.ts)===date)&&['milk','breast','feeding','expressed','readyMilk'].includes(x.type)&&x.ts<=Date.now()).sort((a,b)=>b.ts-a.ts)[0]
   p.setData({house,groups,sharedDay:date||today,sharedToday:today,selectedDay:date||today,isToday:!date||date===today,
@@ -107,7 +107,7 @@ function render(p){
     x.sleepText=display.fmt(x.sleep)
     x.breastText=display.fmt(x.breast)
   }
-  const groups=groupRows(rows,s.me)
+  const groups=groupRows(sharedView.details,s.me)
   const minutes=display.fmt
   const timer=sharedView.timer
   const dur=minutes(require('../../utils/liveSleep')(sharedView.today.sleep,timer&&!timer.review?timer.ts:null,p.data.sharedDay,clock(p),Date.parse(p.data.sharedDay+'T00:00:00+08:00')))

@@ -4,7 +4,7 @@ function resetViews(){
   if(typeof wx.reLaunch==='function')wx.reLaunch({url:'/pages/me/me'})
 }
 const {call}=auth
-const empty = {familyHeadline:'',previewAvailable:false,pendingCount:0,feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
+const empty = {familyHeadline:'',previewAvailable:false,pendingCount:0,feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,sessionPersistent:null,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
 module.exports = {
   data:{...empty,restoring:true,accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
   async previewAccess(op){
@@ -104,7 +104,7 @@ module.exports = {
         const active=auth.confirmFamily(h)
         this.currentScope=active?h.scope:null
         if(active){
-          this.setData({familyHeadline:require('../../utils/familyHeadline')(h.baby),familyTitle:h.baby+'的家庭',familyCount:(h.members||[]).filter(m=>m.role!=='pending').length})
+          this.setData({familyHeadline:require('../../utils/familyHeadline')(h.baby),familyTitle:h.baby+'的家庭',familyCount:Number.isSafeInteger(h.memberCount)?h.memberCount:(h.members||[]).filter(m=>m.role!=='pending').length})
           if(login||this.quick){
             this.setData({busy:false,profile:r.profile,restoring:false})
             return wx.switchTab({url:'/pages/journey/journey'})
@@ -121,7 +121,7 @@ module.exports = {
       this.refreshPendingCount()
       const bound=local.owner()
       if(restoring&&bound&&typeof wx.reLaunch==='function')return resetViews()
-      this.setData({profile:r.profile,restoring:false,busy:false,editing:!!r.conflict,bound:!!bound,ownLocal:bound===r.profile.number,
+      this.setData({profile:r.profile,sessionPersistent:r.sessionPersistent??(login?true:this.data.sessionPersistent),restoring:false,busy:false,editing:!!r.conflict,bound:!!bound,ownLocal:bound===r.profile.number,
         error:r.conflict?'其他设备已更新资料。上方为最新资料，请核对输入后再保存。':''})
     } catch(err) {
       if(ticket!==this.ticket)return
@@ -168,6 +168,13 @@ module.exports = {
     this.setData({details:false,error:''})
   },
   toggleDetails(){this.setData({details:!this.data.details})},
+  keepLogin(){
+    if(this.data.sessionPersistent!==false||!this.session)return
+    const ticket=this.ticket={}
+    wx.showModal({title:'在本设备长期保持登录？',content:'确认后将长期保持登录，直到你主动退出或退出全部设备。',success:r=>{
+      if(r.confirm&&this.active&&this.ticket===ticket)this.run('read',{persistent:true,confirmPersistent:true})
+    }})
+  },
   revokeAll(){this.confirm('退出所有设备','所有设备下次联网时需重新登录。本机记录和家庭资料保留。','revokeAll')},
   startLogin(){this.quick=true;return this.run('login',{confirm:true})},
   login(){

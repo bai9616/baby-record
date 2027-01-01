@@ -1,3 +1,6 @@
+# 2027-01-02 最新全量定稿复核（尚未签收）
+见 [muse-full-recheck-0102.md](../acceptance/muse-full-recheck-0102.md)。旧体验版 08bdae4 有明确交接遗漏；补剂共用云服务未部署，现已修订候选代码但发布门禁未满足。不要以历史 83/83 模拟替代当前候选、逐屏或真机验收。
+
 最新候选 d5cd195，R5、R11、R2 见 .ai/acceptance/round4.md。后续按 .ai/acceptance/standard.md 执行。
 
 最新三路复测见 .ai/acceptance/round3.md。业务 83fc607，R5、R11、R2、R4、R10 已整改待复测。

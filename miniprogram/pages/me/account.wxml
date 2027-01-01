@@ -6,7 +6,7 @@
     <view class="hint" wx:if="{{familyCount}}">{{familyCount}} 位家人</view>
     <navigator class="familyEntry" url="/pages/family/family">宝宝与家庭</navigator>
   </view>
-<navigator wx:if="{{profile&&!checking}}" class="card" url="/pages/supplements/index">🍋 管理补剂　›</navigator>
+
   <view wx:if="{{!profile||details||editing||security||checking||error}}" class="{{profile?'feedbackMask':''}}" bindtap="closeAccount">
   <scroll-view scroll-y class="card accountActions {{profile?'accountSheet':''}}" catchtap="keepFeedback">
     <view class="feedbackTitle" wx:if="{{profile}}">当前账号<text aria-label="关闭" bindtap="closeAccount">✕</text></view>
@@ -45,6 +45,7 @@
         <view class="hint">{{bound?'本机已按账号隔离，未登录时使用独立临时空间。':'当前档案为本机共用。关联后，退出登录会锁定原档案。'}}</view>
 
         <button bindtap="security">账号与安全</button>
+        <button wx:if="{{sessionPersistent===false}}" bindtap="keepLogin">长期保持登录</button>
         <button disabled="{{busy}}" bindtap="revokeAll">退出所有设备</button>
         <button disabled="{{busy}}" bindtap="logout">退出登录</button>
         </block>
@@ -67,8 +68,10 @@
   </view>
   <view wx:if="{{!profile||details}}" class="hint">登录不会上传本机日记、照片和记录。换机请使用原设备的完整备份恢复。</view>
   <view class="card mineList">
+    <navigator wx:if="{{profile&&!checking}}" url="/pages/supplements/index">🍋 管理补剂<text>›</text></navigator>
     <view wx:if="{{profile&&pendingCount&&!checking}}" bindtap="security">{{pendingCount>0?'处理本人待传 · '+pendingCount+' 笔':'检查本人待传'}}<text>›</text></view>
     <navigator url="/pages/growth/growth">成长记录<text>›</text></navigator>
+    <navigator url="/pages/moments/moments">成长时光<text>›</text></navigator>
     <navigator url="/pages/vaccine/vaccine">接种计划<text>›</text></navigator>
     <navigator url="/pages/care/care">交接提醒报告<text>›</text></navigator>
     <navigator url="/pages/vault/vault">备份与恢复<text>›</text></navigator>

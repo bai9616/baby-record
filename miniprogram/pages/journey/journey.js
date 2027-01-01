@@ -48,7 +48,7 @@ Page({
   },
   photoMenu(){
     if(this.busy||this.albumPicking)return
-    this.setData({jarPanel:'photos'})
+    this.setData({jarPanel:'photos',task:null,growthSheet:null})
     const ticket=this.resumeTicket
     wx.showActionSheet({itemList:['📸 拍照','📷 从相册选','📁 从文件导入'],
       success:({tapIndex})=>{
@@ -73,7 +73,7 @@ Page({
         this.setData({lastGrowth:growth?[growth.height&&growth.height+' cm',growth.weight&&growth.weight+' kg'].filter(Boolean).join(' · '):'',lastMilestone:milestone?.text||'',lastDiary:diary?R.dayOf(diary.ts).slice(5):''})
       }catch(_){this.setData({lastGrowth:'',lastMilestone:'',lastDiary:''})}
     }
-    this.setData({jarPanel:this.data.jarPanel===panel?'':panel})
+    this.setData({jarPanel:this.data.jarPanel===panel?'':panel,task:null,growthSheet:null})
   },
   onShow(){
     return require('../../utils/resumeFamily')(this,status=>this.showRecords(status),'journey')
@@ -153,12 +153,19 @@ Page({
     }
     this.openGrowth({currentTarget:{dataset:{kind:ticket.kind}},day:ticket.day})
   },
+  switchGrowthCard(e){
+    const sheet=this.data.growthSheet
+    if(!sheet?.fromChooser||sheet.kind===e.currentTarget.dataset.kind)return
+    if(this.growthInitial!==S.stableStringify(sheet))return tip('请先保存或取消当前记录，再选择其他')
+    this.openGrowth(e)
+  },
   openGrowth(e){
+    const fromChooser=this.data.jarPanel==='growth'||!!this.data.growthSheet?.fromChooser
     if(this.data.jarPanel)this.setData({jarPanel:""})
     if(this.data.family)return;
     const kind=e.currentTarget.dataset.kind;
     const day=e.day||this.data.selectedDay||S.todayStr();
-    const sheet={kind,title:this.growthTitles[kind],date:day,text:'',height:'',weight:'',
+    const sheet={kind,fromChooser,title:this.growthTitles[kind],date:day,text:'',height:'',weight:'',
       photos:[],removedIds:[],shared:false,error:'',editId:'',base:'',origTs:null,photoBase:{}};
     if(this.data.album){
       if(!this.data.albumWrite||!['diary','growth','milestone'].includes(kind))return
@@ -170,7 +177,7 @@ Page({
         if(recent){sheet.height=recent.height?String(recent.height):'';sheet.weight=recent.weight?String(recent.weight):''}
       }catch(_){/* never populate from an unverified or inaccessible history */}
     }
-    this.setData({growthSheet:sheet});this.persistDraft(sheet);
+    this.growthInitial=S.stableStringify(sheet);this.setData({growthSheet:sheet});this.persistDraft(sheet);
   },
   resumeDraft(){
     if(this.data.family)return; // 家人面不恢复本人成长草稿
@@ -181,9 +188,9 @@ Page({
   discardDraft(){this.persistDraft(null);this.setData({growthSheet:null});tip('草稿已放弃，旧记录和照片未动');},
   closeGrowth(){this.setData({growthSheet:null});this.draw();}, // 关闭保留草稿
   growthInput(e){const sheet={...this.data.growthSheet,[e.currentTarget.dataset.k]:e.detail.value,error:''};
-    this.setData({growthSheet:sheet});this.persistDraft(sheet);},
+    this.growthInitial=S.stableStringify(sheet);this.setData({growthSheet:sheet});this.persistDraft(sheet);},
   growthShared(e){const sheet={...this.data.growthSheet,shared:!!e.detail.value};
-    this.setData({growthSheet:sheet});this.persistDraft(sheet);},
+    this.growthInitial=S.stableStringify(sheet);this.setData({growthSheet:sheet});this.persistDraft(sheet);},
   chooseGrowthPhotos(){
     if(this.data.album)return album.pick(this)
     const sheet=this.data.growthSheet; if(!sheet||this.data.family)return;
@@ -222,10 +229,10 @@ Page({
     const photoBase={};
     db.records.filter(x=>x.type==='photo'&&x.parentId===r.id)
       .forEach(x=>{photoBase[x.id]={family:x.family===true,path:x.photoPath};});
-    const sheet={kind,title:this.growthTitles[kind],date:R.dayOf(r.ts),text:r.text||'',
+    const sheet={kind,fromChooser:false,title:this.growthTitles[kind],date:R.dayOf(r.ts),text:r.text||'',
       height:r.height||'',weight:r.weight||'',photos,removedIds:[],shared:r.family===true,
       error:'',editId:r.id,base:S.stableStringify(r),origTs:r.ts,photoBase};
-    this.setData({growthSheet:sheet});this.persistDraft(sheet);
+    this.growthInitial=S.stableStringify(sheet);this.setData({growthSheet:sheet});this.persistDraft(sheet);
     wx.pageScrollTo({scrollTop:0,duration:200});
   },
   async saveGrowth(){
@@ -454,7 +461,7 @@ Page({
       }
       // 大事节点放大：有里程碑（出生/满月/周岁/体检/接种/旧里程碑）或接种计划那天
       const big=c.milestones.length>0||c.plans.length>0
-      const open=this.data.openDays?.[d]??!this.data.foldAll
+      const open=this.data.openDays?.[d]??(typeof this.data.foldAll==='boolean'?!this.data.foldAll:d===today)
       const filter=grid&&this.data.legend
       const visible={...c,big,open,watch:filter&&filter!=='watch'?[]:c.watch||[],tasks:filter&&filter!=="todo"?[]:c.tasks||[],...(filter&&filter!=='plan'?{plans:[]}:{}),
         ...(filter&&filter!=='record'?{logs:[],milestones:[],entries:filter==='photo'?c.entries.filter(x=>x.photos?.length):[]}:{}),
@@ -504,7 +511,7 @@ Page({
     const id=e.currentTarget.dataset.id,owner=auth.token(),ticket=this.resumeTicket
     const task=S.load().reminders.find(r=>r.id===id)
     if(!task)return
-    wx.showModal({title:'删除这条待办？',cancelText:'取消',confirmText:'删除',success:r=>{
+    wx.showModal({title:'删除这条待办？',content:task.title+' · '+(task.onceDate||task.snoozeUntil||'')+' '+(task.time||''),cancelText:'取消',confirmText:'删除',success:r=>{
       if(!r.confirm||owner!==auth.token()||ticket!==this.resumeTicket)return
       try{
         S.commitLatest(db=>{
@@ -512,14 +519,22 @@ Page({
           if(!match||S.stableStringify(match)!==S.stableStringify(task))throw Error()
           db.reminders=db.reminders.filter(x=>x.id!==id)
         })
+        this.taskUndo={item:task,owner,local:require('../../utils/localScope').current(),until:Date.now()+60000};this.setData({taskUndoVisible:true})
         this.draw()
       }catch(_){tip('未保存，请稍后重试')}
     }})
   },
+  undoTask(){
+    const u=this.taskUndo
+    if(!u||u.until<Date.now()||u.owner!==auth.token()||u.local!==require('../../utils/localScope').current()||this.data.family||accountMode.gate||this.data.album&&!this.data.albumWrite)return
+    try{S.commitLatest(db=>{if(db.reminders.some(x=>x.id===u.item.id))throw Error();db.reminders.push(u.item)})
+      this.taskUndo=null;this.setData({taskUndoVisible:false});this.draw()
+    }catch(_){tip('待办已发生变化，未覆盖')}
+  },
   startTask(){
     if(this.data.family||accountMode.gate||this.data.album&&!this.data.albumWrite)return
     this.taskOwner=auth.token()
-    this.setData({task:{date:(this.data.calendar?this.data.calendarDate:this.data.selectedDay)||S.todayStr(),time:'09:00',title:''}})
+    this.setData({jarPanel:'',growthSheet:null,task:{date:(this.data.calendar?this.data.calendarDate:this.data.selectedDay)||S.todayStr(),time:'09:00',title:''}})
   },
   taskField(e){this.setData({task:{...this.data.task,[e.currentTarget.dataset.field]:e.detail.value}})},
   cancelTask(){this.setData({task:null})},
@@ -550,7 +565,7 @@ Page({
   toggleCalendar(){
     const calendar=!this.data.calendar
     const axisDate=calendar?this.data.selectedDay:this.data.axisDate
-    this.setData({calendar,axisDate:axisDate||'',selectedDay:calendar?'':axisDate||'',limit:14});this.draw();if(this.data.album)album.refresh(this)},
+    this.setData({jarPanel:'',task:null,growthSheet:null,calendar,axisDate:axisDate||'',selectedDay:calendar?'':axisDate||'',limit:14});this.draw();if(this.data.album)album.refresh(this)},
   shiftMonth(e){
     const [year,month]=this.data.month.split('-').map(Number)
     const delta=Number(e.currentTarget.dataset.step)
@@ -560,6 +575,7 @@ Page({
     this.selectMonth({detail:{value:R.dayOf(next).slice(0,7)}})
   },
   selectMonth(e){this.setData({month:e.detail.value,calendarDate:'',limit:14});this.draw()},
+  selectCell(e){if(T.isDate(e.currentTarget.dataset.date))this.selectDate(e)},
   selectDate(e){this.setData({calendarDate:e.currentTarget.dataset.date||'',limit:14});this.draw()},
   filterMonth(e){
     const value=e.currentTarget.dataset.value
@@ -631,10 +647,10 @@ Page({
     if(this.data.first){
       const {pending:stop,setup:x,picked}=this.data
       if(!Number.isInteger(stop)||stop<0||stop>5)return tip('请先选择阶段')
-      if(stop>0&&!T.isDate(picked))return tip(stop===1?'请选择预产期':'请选择出生日期')
+      if(stop>0&&!T.isDate(picked)){this.setData({setupInvalid:true});return tip(stop===1?'请选择预产期':'请选择出生日期')}
       if(stop>0&&x?.mode&&!['formula','mixed','breast'].includes(x.mode))return tip('请选择喂养方式')
-      if(!x?.name.trim()||!x.relation.trim())return tip('请填写昵称和你与宝宝的关系')
-      if(stop>=2&&(!x.mode||picked>S.todayStr()))return tip('请核对出生日期和喂养方式')
+      if(!x?.name.trim()||!x.relation.trim()){this.setData({setupInvalid:true});return tip('请填写昵称和你与宝宝的关系')}
+      if(stop>=2&&(!x.mode||picked>S.todayStr())){this.setData({setupInvalid:true});return tip('请核对出生日期和喂养方式')}
       const db=S.load()
       if(R.current(db)>=0||this.data.album||(accountMode.familyOnly?this.setupToken!==auth.token()||!auth.token():auth.selected()))return tip('档案已变化，请重新进入')
       db.baby.name=x.name.trim()
@@ -741,7 +757,7 @@ Page({
   toggleDay(e){
     if(Date.now()<this.ignoreTapUntil)return
     const d=e.currentTarget.dataset.date, openDays={...(this.data.openDays||{})}
-    openDays[d]=!(openDays[d]??!this.data.foldAll); this.setData({openDays}); this.draw()
+    openDays[d]=!(openDays[d]??(typeof this.data.foldAll==='boolean'?!this.data.foldAll:d===this.data.today)); this.setData({openDays}); this.draw()
   },
   openFeedback(){this.setData({feedback:true,feedbackText:''})},
   closeFeedback(){this.setData({feedback:false})},
@@ -764,6 +780,7 @@ Page({
       growthSheet:null,feedback:false,feedbackText:''});this.draw()
     wx.pageScrollTo({scrollTop:0,duration:0})
   },
+  onReachBottom(){if(!this.data.calendar&&(this.data.more||this.data.albumMore)&&!this.data.albumLoading&&!this.data.family)this.older()},
   older(){if(this.data.album&&!this.data.more&&this.data.albumMore)return album.refresh(this,this.albumState.page-1);this.setData({limit:this.data.limit+14});this.draw()},
   preview(e){
     if(this.data.album)return album.preview(this,e.currentTarget.dataset.id)

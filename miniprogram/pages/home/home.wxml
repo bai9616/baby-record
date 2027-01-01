@@ -10,7 +10,7 @@
       <view class="hero-sub">预计排卵日\n易孕期 {{cycle.fertile}}\n下次经期预计 {{cycle.next}}（周期 {{cycle.cycleDays}} 天）</view>
     </view>
     <view class="card hero" wx:else>
-      <view class="hero-big">🌱</view>
+      <view class="hero-big">🌸</view>
       <view class="hero-sub">记录一次经期开始日，\n这里会推算排卵日和易孕期</view>
     </view>
     <view class="card">
@@ -35,7 +35,7 @@
       <view class="hero-sub">预产期 {{dueText}} · 还有 {{week.left}} 天</view>
     </view>
     <view class="card hero" wx:else>
-      <view class="hero-big">🤰</view>
+      <view class="hero-big">🍑</view>
       <view class="hero-sub">在「设置」里填上预产期，\n这里会显示孕周和倒计时</view>
     </view>
     <view class="card">

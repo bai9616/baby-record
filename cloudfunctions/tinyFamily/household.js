@@ -10,6 +10,7 @@ async function changeSupplement(tx,g,m,e,now){
   check(g.baby&&!g.stopped&&active(m)&&['owner','admin','writer'].includes(m.role),'当前家庭不可写')
   const op=e.operation
   check(op&&Number.isSafeInteger(op.rev))
+  if(op.action==='take'||op.action==='edit') check(Number.isSafeInteger(op.ts)&&op.ts>=(g.consent?.at??m.from),'不能登记授权共享之前的补剂记录')
   const box=Sup.state(g.supplementV1)
   const old=box.rows.find(r=>r.id===op.target)
   if(op.action==='edit'&&old){
@@ -68,7 +69,7 @@ function info(g,m,now){
     baby:g.baby?.name||'',name:m.name,from:m.role==='viewer'?(m.range?.from??m.from):(g.consent?.at??m.from),...rangeFields(m.role==='viewer'?m.range:null),stopped:g.stopped,
     archive:m.legacy&&!g.stopped?g.legacy?.epoch||'':'',cutDay:m.legacy?g.legacy?.day||0:0,
     transfer:g.offer===m.id,owner:m.role==='owner',manager:manager(m),
-    feedingV1:1,careForm:1,drinksV1:1,seq:g.seq,write:!!g.baby&&m.role!=='viewer'&&!g.stopped,
+    feedingV1:1,careForm:1,drinksV1:1,memberCount:g.members.filter(active).length,seq:g.seq,write:!!g.baby&&m.role!=='viewer'&&!g.stopped,
     members:manager(m)?g.members.map(({id,name,role,proposed,range})=>({id,name,role,...rangeFields(range),...(proposed?{proposed}:{})})):[]}
 }
 function pullPage(g,m,e,now){

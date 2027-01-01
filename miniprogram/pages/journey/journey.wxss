@@ -199,3 +199,9 @@ page{background:#FDFBF7}
 .page .jarTools.museTools{justify-content:flex-start;gap:calc((100% - 220px) / 4)}
 .page .jarTools.museTools>.selected{background:#ffe1cc;box-shadow:none}
 .page .jarTools.museTools::after,.page .jarTools.museTools::before,.page .jarTools.museTools>view::before,.page .jarTools.museTools>view::after,.page .jarTools.museTools>navigator::before,.page .jarTools.museTools>navigator::after{content:none!important;display:none!important}
+
+/* R-052：中心统一在轴线中心3rpx，往日空心，仅今天实心。 */
+.tl .day:before{left:-40rpx;top:40rpx;background:#FDFBF7;border-color:#D9BBA6}.tl .day.big:before{left:-46rpx;top:34rpx;background:#FDFBF7;border-color:#D9BBA6;box-shadow:none}.tl .day.currentDay:before{background:#A44230;border-color:#A44230}
+
+.page .jarTools.museTools>view,.page .jarTools.museTools>navigator{width:48px;height:48px;flex-basis:48px}.page .jarTools.museTools{gap:calc((100% - 240px) / 4)}.page .jarTools.museTools>.selected{background:#F7E8DA}
+.requiredField{border:2rpx solid #A44230!important;border-radius:12rpx;color:#A44230}

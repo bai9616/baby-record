@@ -7,6 +7,13 @@ const send=(op,session='',extra={})=>handle(tx,'test-user',{action:'account',op,
 async function run(){
  const a=await send('register','',{confirm:true}),b=await send('login','',{confirm:true})
  assert.notEqual(a.session,b.session)
+ const old=await send('login','',{confirm:true,persistent:false})
+ let dated=await tx.get('session:'+old.session)
+ assert.equal(dated.persistent,undefined)
+ assert.equal((await send('read',old.session)).sessionPersistent,false)
+ assert.equal((await tx.get('session:'+old.session)).persistent,undefined)
+ assert.equal((await send('read',old.session,{confirmPersistent:true})).sessionPersistent,true)
+ assert.equal((await tx.get('session:'+old.session)).persistent,true)
  now+=366*86400000
  for(const s of [a.session,b.session])assert.equal((await send('read',s)).profile.number,a.profile.number)
  await send('logout',a.session)
