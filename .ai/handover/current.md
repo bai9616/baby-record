@@ -35,3 +35,6 @@ Codex 从本 SHA 继承，先列原型与源码差异，逐项接入数据/事�
 Codex 按107项验收表+8件决策做业务接入，缺项不报完成，模拟/真机分开报；
 做完回交 Muse 逐项检查（对照107项+定稿index.html），Muse检查前不算完成。
 不合并main、不上传微信、不发布、不动1.0.7体验版。
+
+## R-052 定稿接入 2027-01-01（Codex，暂缓）
+本地 codex/muse-final-0101 业务 1762a03590b3e341c59d543ef8aabfcca0cb3dfe，隔离包 ../.tj-dual-rc-TOT1Z7，配置与证据见 .ai/acceptance/muse-0101.md。模拟完成，不代签。预览授权和真机未验。执行 GitHub main 2fb3508 总则与 V1.2，优先于历史轮次规则。
