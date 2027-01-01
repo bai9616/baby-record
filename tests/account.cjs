@@ -72,6 +72,14 @@ async function test(){
   modal.success({confirm:false})
   assert.equal(calls,0)
   await page.run('login')
+  const beforeReturn=calls
+  const currentProfile=page.data.profile.number
+  page.rememberChild()
+  page.onHide()
+  assert.equal(page.data.profile,null)
+  page.onShow()
+  assert.equal(page.data.profile.number,currentProfile)
+  assert.equal(calls,beforeReturn)
   page.edit()
   page.input({detail:{value:'迟到的资料'}})
   const editing=page.save()

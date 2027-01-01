@@ -38,8 +38,8 @@ function careWeek(records, days) {
     row.milkPct = Math.round(row.ml / maxMl * 100);
     row.diaperPct = Math.round(row.diapers / maxDiapers * 100);
   }
-  for(const x of [...rows,total])x.minutesText=S.fmtDuration(x.minutes)
-  return { rows, total };
+  for(const x of rows)x.minutesText=S.fmtDuration(x.minutes)
+  return { rows, total,totalMinutesText:S.fmtDuration(total.minutes) };
 }
 
 const Quick=require("../../utils/quickOrder.js")

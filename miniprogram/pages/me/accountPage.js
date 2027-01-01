@@ -29,13 +29,22 @@ module.exports = {
     try{if(this.session)await this.run(this.pendingClose?'progress':'read')
     else await this.onShow()}finally{wx.stopPullDownRefresh?.()}
   },
+  rememberChild(){
+    this.childReturn={epoch:typeof getApp==='function'?getApp()?.foregroundEpoch:0,session:auth.token(),time:Date.now()}
+  },
   onShow(){
+    const child=this.childReturn
+    this.childReturn=null
+    const epoch=typeof getApp==='function'?getApp()?.foregroundEpoch:0
     this.active=true
     if(this.session&&this.session!==auth.token())this.setData({...empty,restoring:!!auth.stored()})
-    if(this.session&&this.session===auth.token()&&this.data.profile&&!auth.invite&&!this.pendingClose){
+    if(child&&child.epoch===epoch&&child.session===this.session&&this.session&&this.session===auth.token()&&this.cachedChild&&!auth.invite&&!this.pendingClose){
+      this.setData({...this.cachedChild,restoring:false})
+      this.cachedChild=null
       this.refreshPendingCount()
       return
     }
+    this.cachedChild=null
     this.setData({...empty,restoring:!!(auth.token()||auth.stored())})
     this.pendingClose=false
     this.currentScope=null
@@ -54,9 +63,11 @@ module.exports = {
     this.copyTicket=null
     this.quick=false
     this.ticket=null
-    const keep=this.session&&this.session===auth.token()&&this.data.profile&&!this.pendingClose
-    this.setData(keep?{...empty,restoring:false,profile:this.data.profile,familyHeadline:this.data.familyHeadline,familyTitle:this.data.familyTitle,
-      familyCount:this.data.familyCount,bound:this.data.bound,ownLocal:this.data.ownLocal}:{...empty,restoring:!!auth.token()})
+    const keep=this.childReturn&&Date.now()-this.childReturn.time<2000&&!this.data.busy&&this.session&&this.session===auth.token()&&this.data.profile&&!this.pendingClose
+    this.cachedChild=keep?{profile:this.data.profile,familyHeadline:this.data.familyHeadline,
+      familyTitle:this.data.familyTitle,familyCount:this.data.familyCount,bound:this.data.bound,ownLocal:this.data.ownLocal}:null
+    if(!keep)this.childReturn=null
+    this.setData({...empty,restoring:!!auth.token()})
   },
   onUnload(){this.onHide()},
   async run(op,fields) {

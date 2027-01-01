@@ -186,3 +186,6 @@ page{background:#FDFBF7}
 .editMini,.delMini{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;min-width:44px;min-height:44px;font-size:16px}.delMini{opacity:.65;font-size:14px}
 
 .page .museTools .toolPlaceholder{background:rgba(130,100,80,.08)}
+
+.page .jarTools.museTools{display:flex;justify-content:space-between;align-items:center;gap:0;padding:0;border:0;background:transparent}
+.page .jarTools.museTools>view,.page .jarTools.museTools>navigator{display:flex;align-items:center;justify-content:center;width:44px;height:44px;font-size:38rpx;border:0;box-sizing:border-box}

@@ -7,9 +7,9 @@ global.Page=p=>page=p
 const p=path.join(__dirname,'../miniprogram/pages/journey/journey')
 require(p+'.js')
 const xml=fs.readFileSync(p+'.wxml','utf8')
-const menu=xml.split('class="jarGrow">')[1].split('</view>\n    </view>')[0]
-assert.match(menu,/bindtap="add" data-k="vaccine"/)
-assert.doesNotMatch(menu,/data-kind="milestone"/)
+const menu=xml.split('class="growthCards">')[1].split('<button')[0]
+assert.match(xml,/aria-label="疫苗" url="\/pages\/vaccine\/vaccine/)
+assert.deepEqual([...menu.matchAll(/data-kind="(\w+)"/g)].map(x=>x[1]),['growth','milestone','diary'])
 assert.match(xml,/wx:for="{{card.entries}}"/)
 assert.match(xml,/wx:for="{{selDetail.entries}}"/)
 assert.doesNotMatch(xml,/wx:for="{{growthDays}}"/)
@@ -27,7 +27,7 @@ console.log('journey menu and date grouping OK')
 
 // R-052: allow calendar creation, keep the daily checklist on the record tab.
 assert.doesNotMatch(xml,/goTodos|todoCount|今日待办/)
-assert.match(xml,/bindtap="startTask"><text class="toolDisc tool2">📋<\/text>待办<\/text>/)
+assert.match(xml,/aria-label="待办"[^>]*bindtap="startTask">📋/)
 assert.match(xml,/bindtap="saveTask"/)
 page.data.calendar=true
 page.data.calendarDate='2026-12-12'

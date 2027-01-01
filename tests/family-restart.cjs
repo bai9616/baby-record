@@ -70,8 +70,8 @@ async function test(){
  Object.assign(require(root+'/utils/accountMode'),{dual:true})
  const sessionKey='session:'+r.session
  const remembered=db.get(sessionKey)
- assert.equal(remembered.remember,true)
- remembered.expires=Date.now()-86400000
+ assert.equal(remembered.persistent,true)
+ remembered.issuedAt=Date.now()-366*86400000
  let requests=[]
  wx.cloud.callFunction=async args=>{
    requests.push(args.data.op)
@@ -98,7 +98,8 @@ async function test(){
  await wait()
  assert.equal(p.data.resumeMessage,'')
  console.log('PASS delayed startup hint, no cached rows before authorization')
- assert.ok(db.get(sessionKey).expires>Date.now())
+ assert.equal(db.get(sessionKey).persistent,true)
+ assert.equal(db.get(sessionKey).until,undefined)
  assert.ok(p.data.albumWrite)
  assert.ok(p.albumState.care.length)
  assert.equal(p.data.resumeMessage,'')

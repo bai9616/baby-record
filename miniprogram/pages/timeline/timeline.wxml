@@ -179,8 +179,8 @@
       </view>
       <view class="week-range">{{week.rows[0].day}} 至 {{selectedDay}}</view>
       <block wx:if="{{trendTab === 'milk'}}">
-        <view class="week-total">{{week.total.ml || !week.total.minutes ? week.total.ml + " ml" : "亲喂 " + week.total.minutesText}} · 喂奶 {{week.total.feeds}} 次</view>
-        <view class="hint" wx:if="{{week.total.minutes}}">母乳 {{week.total.minutesText}}，计入次数，不折算奶量</view>
+        <view class="week-total">{{week.total.ml || !week.total.minutes ? week.total.ml + " ml" : "亲喂 " + week.totalMinutesText}} · 喂奶 {{week.total.feeds}} 次</view>
+        <view class="hint" wx:if="{{week.total.minutes}}">母乳 {{week.totalMinutesText}}，计入次数，不折算奶量</view>
       </block>
       <block wx:elif="{{trendTab === 'diaper'}}">
         <view class="week-total">共 {{week.total.diapers}} 次</view>
