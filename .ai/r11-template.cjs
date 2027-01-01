@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict')
 const ctx={window:{},console}
-vm.runInNewContext(fs.readFileSync('../.tj-r11-wxml.js','utf8'),ctx)
+vm.runInNewContext(fs.readFileSync('../.tj-final-wxml.js','utf8'),ctx)
 const render=(name,data)=>ctx.$gwx('./pages/'+name+'/'+name+'.wxml')(data,{},{})
 const text=n=>typeof n==='string'?n:(n?.children||[]).map(text).join('')
 for(const mode of [null,'breast','formula','mixed']){
@@ -17,9 +17,9 @@ for(const mode of [null,'breast','formula','mixed']){
 const todo=text(render('timeline',{feeding:{},summary:{},quickStyle:{},panel:'todo',todos:[{title:'复测',overdue:true,date:'2024-02-29'}]}))
 assert.match(todo,/已逾期 · 2024-02-29/)
 const account=text(render('me',{accountMode:true}))
-assert.ok(account.includes('记住登录')&&account.includes('90 天'))
+assert.ok(!account.includes('记住登录')&&!account.includes('90 天'))
 assert.ok(text(render('me',{accountMode:true,profile:{},details:true})).includes('退出所有设备'))
-console.log('PASS compiled WXML: feeding modes, task label, remember disclosure, revoke button')
+console.log('PASS compiled WXML: feeding modes, task label, persistent login, revoke button')
 
 const hint=require('../miniprogram/utils/watch').genericHint
 const shown=text(render('vaccine',{watchHint:hint,savedWatch:[{name:'样例'}]}))

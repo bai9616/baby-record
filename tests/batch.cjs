@@ -33,9 +33,9 @@ const recs=[
 ]
 assert.equal(S.sleepMinutesOnDay(recs,'2026-12-18'),120)
 assert.equal(S.sleepMinutesOnDay(recs,'2026-12-19'),360+90)
-assert.equal(S.fmtDuration(450),'7 小时 30 分钟')
+assert.equal(S.fmtDuration(450),'7 小时 30 分')
 assert.equal(S.recordTitle(recs[0]),'22:00–06:00 · 睡了 8 小时')
-assert.equal(S.recordTitle(recs[1]),'睡了 1 小时 30 分钟')
+assert.equal(S.recordTitle(recs[1]),'睡了 1 小时 30 分')
 
 // R-013 婴儿期建议 + 自定义提醒 + 打勾 + 关闭
 const db={baby:{birth:'2026-10-12'},records:[],vaccines:{},customVaccines:[],checkupsDone:{},
@@ -61,7 +61,7 @@ assert(fb.includes('睡眠点醒了没反应')&&fb.includes('记录页')&&fb.inc
 data={baby:{name:'',birth:'2026-10-12'},records:[{id:'old1',type:'sleep',ts:ts('2026-12-19','13:00'),minutes:90,note:''}],
  stage:'born',stop:3,vaccines:{},customVaccines:[],checkupsDone:{}}
 require('../miniprogram/pages/timeline/timeline');const tl=page
-tl.onShow();assert.equal(tl.data.sleepToday,'1 小时 30 分钟')
+tl.onShow();assert.equal(tl.data.sleepToday,'1 小时 30 分')
 tl.toggleSleep();assert(data.sleepingStart)
 data.sleepingStart=Date.now()-3600e3;tl.toggleSleep()
 assert.equal(data.sleepingStart,null)

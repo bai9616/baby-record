@@ -16,10 +16,10 @@ const types=[
   ['feed','sleep','growth','vaccine','note'],['growth','vaccine','note']
 ]
 const titles={note:'成长日记',vaccine:'疫苗体检'}
-const emojis=['🌱','🤰','🎂','🍼','🧸','🎒']
+const emojis=['🌸','🍑','🎉','👣','🛴','📚']
 const range=R.stageRange
 Page({
-  data:{watchHint:require('../../utils/watch').genericHint,reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:14,first:false,pendingCleanups:[],pendingCleanup:'',cleanupSaveFailed:false,growthSheet:null,growthList:[],hasDraft:false},
+  data:{resumeMessage:'pending',watchHint:require('../../utils/watch').genericHint,reports:[],version:S.VERSION,labels:R.labels,emojis,stop:-1,current:-1,family:false,drafts:[],limit:14,first:false,pendingCleanups:[],pendingCleanup:'',cleanupSaveFailed:false,growthSheet:null,growthList:[],hasDraft:false},
   onLoad(){wx.hideShareMenu();this.refreshCleanup()}, // R-021-01 重启读回待清理队列，提供重试入口
   // D-45 导入代次：切家人预览/取消/卸载都递增代次，旧导入/保存回调凭旧 token 一律失效，
   // 不得把含坐标/故事的私密草稿或诊断写回（尤其家人预览）。不是仅隐藏按钮。
@@ -37,12 +37,37 @@ Page({
     else if(!this.data.first&&!this.data.family&&!accountMode.familyOnly)this.keepBrowse=true
     this.setData({task:null,cells:[]});
     if(this.albumPicking){clearInterval(this.albumTimer);this.setData({cards:[],growthDays:[],growthList:[],selDetail:null});return}
+    const a=this.albumState
+    this.warm=a?.verified&&!a.running&&a.token===auth.token()?{scope:a.scope,token:a.token,at:a.verified,care:a.care,cursor:a.cursor}:null
     album.hide(this)
+    this.setData({resumeMessage:'pending',familyHeadline:''})
+  },
+  async onPullDownRefresh(){
+    try{await (this.albumState?album.refresh(this):this.onShow())}
+    finally{wx.stopPullDownRefresh?.()}
+  },
+  photoMenu(){
+    if(this.busy||this.albumPicking)return
+    this.setData({jarPanel:'photos'})
+    const ticket=this.resumeTicket
+    wx.showActionSheet({itemList:['📸 拍照','📷 从相册选','📁 从文件导入'],
+      success:({tapIndex})=>{
+        if(ticket!==this.resumeTicket)return
+        this.setData({jarPanel:''})
+        this.pick(['camera','album','file'][tapIndex])
+      },complete:()=>this.setData({jarPanel:''})})
   },
   refreshFamily(){album.refresh(this)},
   toggleJar(e){
     if(this.data.family)return
     const panel=e.currentTarget.dataset.panel
+    if(panel==='growth'){
+      const db=this.data.album?album.database(this):S.load()
+      const rows=db.records.slice().sort((a,b)=>b.ts-a.ts)
+      const latest=rows.find(r=>r.type==='growth')
+      const milestone=rows.find(r=>r.milestone)
+      this.setData({lastGrowth:latest?[latest.height&&latest.height+' cm',latest.weight&&latest.weight+' kg'].filter(Boolean).join(' · '):'',lastMilestone:milestone?.text||''})
+    }
     this.setData({jarPanel:this.data.jarPanel===panel?'':panel})
   },
   onShow(){
@@ -72,6 +97,7 @@ Page({
     }
     if(accountMode.gate&&!auth.token())return wx.switchTab({url:'/pages/me/me'})
     if(accountMode.gate)auth.select(true)
+    this.setData({familyHeadline:require('../../utils/familyHeadline')(status?.baby)})
     if(album.show(this,status))return
     if(this.data.jarPanel)this.setData({jarPanel:""})
     this.refreshCleanup()
@@ -130,7 +156,7 @@ Page({
     const sheet={kind,title:this.growthTitles[kind],date:day,text:'',height:'',weight:'',
       photos:[],removedIds:[],shared:false,error:'',editId:'',base:'',origTs:null,photoBase:{}};
     if(this.data.album){
-      if(!this.data.albumWrite||!['diary','growth'].includes(kind))return
+      if(!this.data.albumWrite||!['diary','growth','milestone'].includes(kind))return
       sheet.draftKey=Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)
     }
     this.setData({growthSheet:sheet});this.persistDraft(sheet);
@@ -436,6 +462,30 @@ Page({
       rangeFrom:hist?hist[0]:'',rangeTo:hist?hist[1]:today,canAdd:!!hist,
       browsing:!family&&stop!==this.data.current})
   },
+  editTask(e){
+    if(this.data.family||accountMode.gate||this.data.album&&!this.data.albumWrite)return
+    const task=S.load().reminders.find(r=>r.id===e.currentTarget.dataset.id)
+    if(!task)return
+    this.taskOwner=auth.token()
+    this.setData({task:{id:task.id,title:task.title,date:task.snoozeUntil||task.onceDate||S.todayStr(),time:task.time,base:S.stableStringify(task)}})
+  },
+  deleteTask(e){
+    if(this.data.family||accountMode.gate||this.data.album&&!this.data.albumWrite)return
+    const id=e.currentTarget.dataset.id,owner=auth.token(),ticket=this.resumeTicket
+    const task=S.load().reminders.find(r=>r.id===id)
+    if(!task)return
+    wx.showModal({title:'删除这条待办？',cancelText:'取消',confirmText:'删除',success:r=>{
+      if(!r.confirm||owner!==auth.token()||ticket!==this.resumeTicket)return
+      try{
+        S.commitLatest(db=>{
+          const match=db.reminders.find(x=>x.id===id)
+          if(!match||S.stableStringify(match)!==S.stableStringify(task))throw Error()
+          db.reminders=db.reminders.filter(x=>x.id!==id)
+        })
+        this.draw()
+      }catch(_){tip('未保存，请稍后重试')}
+    }})
+  },
   startTask(){
     if(this.data.family||accountMode.gate||this.data.album&&!this.data.albumWrite)return
     this.taskOwner=auth.token()
@@ -449,7 +499,14 @@ Page({
     if(!task.title.trim()||!T.isDate(task.date))return tip('请填写事项和日期')
     try{
       const db=S.load()
-      db.reminders.push({id:S.uid(),title:task.title.trim(),time:task.time,onceDate:task.date})
+      if(task.id){
+        const old=db.reminders.find(r=>r.id===task.id)
+        if(!old||S.stableStringify(old)!==task.base)throw Error()
+        old.title=task.title.trim()
+        old.time=task.time
+        if(old.onceDate){old.onceDate=task.date;delete old.snoozeUntil}
+        else if(task.date!==S.todayStr())old.snoozeUntil=task.date
+      }else db.reminders.push({id:S.uid(),title:task.title.trim(),time:task.time,onceDate:task.date})
       S.save(db)
     }catch(_){return tip('未保存，请稍后重试')}
     this.cancelTask();this.draw();tip('已加到 '+task.date)
@@ -771,7 +828,7 @@ Page({
   chat(){this.pick('chat')},
   file(){this.pick('file')},
   pick(source){
-    if(this.data.album)return album.batch(this,source==='file'?'file':'album')
+    if(this.data.album)return album.batch(this,source==='camera'?'camera':source==='file'?'file':'album')
     if(this.data.jarPanel)this.setData({jarPanel:""})
     if(this.busy||this.data.family)return
     this.busy=true
@@ -821,7 +878,7 @@ Page({
       },fail:e=>{if(!alive())return;this.busy=false;if(!/cancel/.test(e.errMsg))tip('未能选择照片，请检查授权')}}
     if(source==='chat')wx.chooseMessageFile({count:9,type:'image',...callbacks})
     else if(source==='file')wx.chooseMessageFile({count:9,type:'all',...callbacks})
-    else wx.chooseMedia({count:9,mediaType:['image'],sourceType:['album','camera'],sizeType:['original'],...callbacks})
+    else wx.chooseMedia({count:source==='camera'?1:9,mediaType:['image'],sourceType:[source==='camera'?'camera':'album'],sizeType:['original'],...callbacks})
   },
   change(e){
     if(this.busy||this.data.family)return

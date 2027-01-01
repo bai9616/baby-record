@@ -24,7 +24,7 @@ async function run(){
  global.Page=x=>{me=x}
  require(root+'/pages/me/me')
  assert.equal(me.data.accountMode,true)
- assert.equal(me.data.rememberLogin,false)
+ assert.equal(me.data.rememberLogin,undefined)
  assert.equal(typeof me.revokeAll,'function')
  assert.equal(typeof me.startLogin,'function')
  auth.remember(token)

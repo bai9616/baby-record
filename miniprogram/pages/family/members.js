@@ -85,6 +85,9 @@ module.exports={
   onHide(){this.albumState=null;this.setData({pastProgress:'',pastBusy:false});clearTimeout(this.watch);clearTimeout(this.timer);this.visible=false;this.ticket=null;this.setData(initial)},
   onUnload(){this.onHide()},
   input(e){this.setData({[e.currentTarget.dataset.key]:e.detail.value})},
+  async onPullDownRefresh(){
+    try{if(!this.data.preview&&!this.data.busy)await this.refresh()}finally{wx.stopPullDownRefresh?.()}
+  },
   async refresh(command='status',args={}){
     if(typeof command!=='string')command='status'
     if(this.data.busy)return

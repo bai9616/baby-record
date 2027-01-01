@@ -177,3 +177,12 @@ page{background:#FDFBF7}
 .jarTools .toolDisc{display:inline-flex;align-items:center;justify-content:center;width:40rpx;height:40rpx;margin-right:4rpx;border-radius:50%;background:#e3efe6}
 .jarTools .tool1{background:#fbe9ce}.jarTools .tool2{background:#eee5fa}.jarTools .tool3{background:#fbe1da}
 .jarTools>view,.jarTools>navigator,.jarTools>.pill{white-space:nowrap;flex-shrink:0}
+
+.growthCards{display:flex;gap:12rpx;padding:24rpx 0}
+.growthCards>view{flex:1;text-align:center;background:#fff4eb;padding:22rpx 8rpx;border-radius:26rpx;font-size:30rpx}
+.growthCards text{font-size:22rpx;color:#795e56}
+.paired{display:flex;gap:16rpx}.paired button{flex:1;height:96rpx;margin:0}
+
+.editMini,.delMini{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;min-width:44px;min-height:44px;font-size:16px}.delMini{opacity:.65;font-size:14px}
+
+.page .museTools .toolPlaceholder{background:rgba(130,100,80,.08)}

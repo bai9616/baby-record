@@ -198,3 +198,31 @@
 .sheet .summaryIcon.water{background:#bfe8f8}
 
 .overdueMark{color:#a44230;font-weight:600}.night .overdueMark{color:#ffab89}
+
+.wrap.paper{padding-bottom:calc(190rpx + env(safe-area-inset-bottom));font-family:system-ui,sans-serif}
+.wrap.paper .today.metrics>view{flex:1;min-width:0;align-self:stretch;border-radius:22rpx;background:#faeee3;padding:16rpx 4rpx;box-sizing:border-box}
+.wrap.paper .today.metrics>view:nth-child(2){background:#e7f3ef}
+.wrap.paper .today.metrics>view:nth-child(3){background:#efedfc}
+.wrap.paper.night .today.metrics>view{background:#392c26;color:#f7dfc7}
+.wrap.paper.night .today.metrics>view:nth-child(2){background:#243b37}
+.wrap.paper.night .today.metrics>view:nth-child(3){background:#342e43}
+.wrap.paper.night .today.metrics text,.wrap.paper.night .today.metrics view{color:#f4e1cf}
+.recordDate{display:flex;align-items:center;min-height:44px}
+.dayArrow{margin-left:14rpx;font-size:36rpx}
+.night .check-row .checkbox{background:transparent;border-color:#ba9b83}
+
+.hourChart{position:relative;width:340px;height:124px;margin:auto}
+.graphLine,.graphDot,.graphBar{background:#b35236}
+.graphLine{position:absolute;height:2px;transform-origin:left center}
+.graphDot{position:absolute;margin:-2px;width:6px;height:6px;border-radius:50%}
+.hourLabel{position:absolute;top:102px;color:#94746a;font-size:11px}
+.dayChart{display:flex;align-items:flex-end;gap:16rpx;white-space:nowrap;text-align:center;font-size:22rpx}
+.graphBar{border-radius:8rpx;margin:6rpx auto;width:32rpx}
+.aiCopy,.editMini,.delMini{display:inline-flex;align-items:center;justify-content:center;padding:0;min-width:44px;min-height:44px;border-radius:50%;background:transparent}
+button.editMini,button.delMini{font-size:16px;margin:0;padding:0}
+button.delMini{font-size:14px;opacity:.65}
+.editMini::after,.delMini::after{border:0}
+.copyHint{position:fixed;z-index:9999;bottom:20%;left:8%;right:8%;padding:24rpx;border-radius:20rpx;color:white;background:#483831}
+
+.sheet .backfillTabs{display:flex;gap:6rpx;flex-wrap:nowrap}
+.sheet .backfillTabs .seg-btn{flex:1;padding:12rpx 2rpx;font-size:24rpx;min-height:44px;line-height:1.45}

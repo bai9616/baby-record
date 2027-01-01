@@ -1,8 +1,9 @@
+const display=require('../../utils/recordDisplay')
 const auth=require('../../utils/session')
 const mode=require('../../utils/accountMode')
 const L=require('../../utils/sharedLedger')
 const quickBlank={pendingFeed:0,pendingDiaper:'',pendingFeedDay:'',pendingDiaperDay:'',customFeed:'',showCustom:false,
-  editingPresets:false,milkReview:null,undo:null,summary:null,selectedDay:'',lastFeedMl:0,sleeping:false,sleepingDur:'',lastWake:'',daySleep:'',sleepToday:'',lastFeed:'',isToday:true,feedPresets:[],quickStyle:{},sharedForm:false}
+  editingPresets:false,milkReview:null,undo:null,summary:null,selectedDay:'',lastFeedMl:0,lastDiaperText:'',lastSleepText:'',feedGap:'',sleepStartTime:'',sleeping:false,sleepingDur:'',lastWake:'',daySleep:'',sleepToday:'',lastFeed:'',isToday:true,feedPresets:[],quickStyle:{},sharedForm:false}
 const blank={stageTools:null,feedingEdit:null,feeding:null,feedingSaved:"",feedingError:"",familyLoading:false,pendingCount:0,canStartSharing:false,sharedBabyName:'',sharedMode:false,house:null,sharedError:'',sharedFrom:'',sharedView:null,sharedDraft:'',sharedEdit:null,
   lastDiaper:'',sharedType:'milk',sharedPresets:[],sharedLast:0,sharedOrder:[],sharedDiaper:'',sharedFold:false,
   sharedQueue:[],sharedBusy:false,sharedDay:'',sharedTime:'',sharedPaused:0}
@@ -50,7 +51,7 @@ function offline(p,date){
   const last=rows.filter(x=>['milk','breast','feeding','expressed','readyMilk'].includes(x.type)&&x.ts<=Date.now()).sort((a,b)=>b.ts-a.ts)[0]
   p.setData({house,groups,sharedDay:date||today,sharedToday:today,selectedDay:date||today,isToday:!date||date===today,
     sharedView,lastFeed:last?L.dateTime(last.ts)+' · '+L.describe(last):'暂无',summary:{recordCount:sharedView.details.length,feedMl:d.milk,feedCount:d.feeds,diaperTotal:d.diapers,missingMl:d.unknown},
-    sleepToday:d.sleep+'分钟',daySleep:d.sleep+'分钟'})
+    sleepToday:display.fmt(d.sleep),daySleep:display.fmt(d.sleep)})
 }
 function lock(p,message){
   const date=p.data.sharedDay
@@ -93,26 +94,25 @@ function render(p){
   const feeding=require('../../utils/feeding').view({...q,records:rows.filter(r=>!r.deleted&&!r.review).map(asRecord).map(r=>({...r,babyId:s.scope}))},s.scope)
   p.careRows=rows
   p.careById=new Map(rows.map(r=>[r.id,r]))
-  const mine=rows.map(x=>x.type==='feeding'
-    ? {...x,type:'milk',value:x.items.filter(i=>i.method==='formula').pop()?.ml}:x)
-    .filter(x=>x.type==='milk'&&x.value&&!x.review&&!x.deleted&&
-    (x.local||x.author===s.me.member||x.archived&&s.me.past?.author)).sort((a,b)=>b.ts-a.ts)
-  const pending=q.items.slice().reverse().find(i=>i.kind==='add'&&(i.row?.type==='milk'&&i.row.value||i.row?.type==='feeding'&&i.row.items.some(x=>x.method==='formula')))?.row
-  const recent=(pending?.type==='feeding'?pending.items.filter(i=>i.method==='formula').pop().ml:pending?.value)||mine[0]?.value||0
+  const recap=display.recent(rows,clock(p),t=>L.dateTime(t).slice(-5),L.describe)
+  const recent=recap.lastFeedMl
   if(recent)feeding.amounts.formula=recent
   const lastDiaper=rows.filter(x=>x.type==='diaper'&&!x.deleted&&!x.review).sort((a,b)=>b.ts-a.ts)[0]
   p.setData({feeding,lastDiaper:lastDiaper?diaper(lastDiaper.value):''})
   const presets=p.customPresets||[...new Set([recent,...(p.personalPresets||[]),60,90,120,150,180].filter(Boolean))].slice(0,5)
   const sharedView=L.view(rows,p.data.sharedDay,s.me)
+  for(const x of [sharedView.week,sharedView.month])if(x){
+    x.sleepText=display.fmt(x.sleep)
+    x.breastText=display.fmt(x.breast)
+  }
   const groups=groupRows(rows,s.me)
-  const minutes=n=>Math.floor(n/60)+'小时'+n%60+'分'
-  const last=rows.filter(x=>!x.deleted&&!x.review&&['milk','breast','feeding','expressed','readyMilk'].includes(x.type)&&x.ts<=clock(p)).sort((a,b)=>b.ts-a.ts)[0]
+  const minutes=display.fmt
   const timer=sharedView.timer
   const dur=minutes(require('../../utils/liveSleep')(sharedView.today.sleep,timer&&!timer.review?timer.ts:null,p.data.sharedDay,clock(p),Date.parse(p.data.sharedDay+'T00:00:00+08:00')))
-  p.setData({familyLoading:false,selectedDay:p.data.sharedDay,isToday:p.data.sharedDay===today,
+  p.setData({familyHeadline:require('../../utils/familyHeadline')(s.me.baby),familyLoading:false,selectedDay:p.data.sharedDay,isToday:p.data.sharedDay===today,
     feedPresets:presets,lastFeedMl:recent,daySleep:dur,sleepToday:dur,sleeping:!!timer,
-    sleepingDur:timer?minutes(Math.max(0,Math.floor((clock(p)-timer.ts)/60000))):'',
-    lastFeed:last?L.dateTime(last.ts)+' · '+L.describe(last):'暂无',
+    sleepStartTime:timer?L.dateTime(timer.ts).slice(-5):'',sleepingDur:timer?minutes(Math.max(0,Math.floor((clock(p)-timer.ts)/60000))):'',
+    ...recap,
     groups,summary:{recordCount:sharedView.details.filter(r=>!r.review).length,knownMl:sharedView.today.milk||null,breastMin:sharedView.today.breast,feedMl:sharedView.today.milk,feedCount:sharedView.today.feeds,diaperTotal:sharedView.today.diapers,missingMl:sharedView.today.unknown},
     pendingCount:(s.me.members||[]).filter(x=>x.role==='pending').length,house:s.me,sharedFrom:L.dateTime(s.me.from),sharedPaused:q.paused?L.dateTime(q.paused):'',
     sharedPresets:presets,sharedLast:recent,
@@ -124,6 +124,10 @@ function render(p){
     if(s.me.write)component.reopenGuide()
     wx.pageScrollTo?.({selector:'#familyFeed',duration:0})
   })
+  if(s.restore){
+    p.setData({undo:{kind:'restore',label:'已删除',id:s.restore.id,version:s.restore.version,scope:s.scope}})
+    s.restore=null
+  }
   if(s.saved){
     const r=s.rows.get(s.saved.id)
     if(r&&r.version===s.saved.version)p.setData({undo:{kind:'family',id:r.id,version:r.version,label:L.describe(r)}})
@@ -144,6 +148,16 @@ async function refresh(p,status){
   s.busy=true
   p.setData({sharedBusy:true})
   try{
+    if(s.warm){
+      const w=s.warm
+      s.warm=null
+      if(!status?.scope)status=await auth.request('status',{startup:'timeline'})
+      if(!valid(p,s))return
+      if(status.scope===w.scope&&status.member===w.member&&!status.stopped&&status.baby&&status.seq===w.cursor&&status.role===w.role){
+        s.rows=w.rows
+        s.cursor=w.cursor
+      }
+    }
     await L.sync(s,()=>valid(p,s),status)
     if(!valid(p,s))return
     const back=p.returnState
@@ -214,6 +228,8 @@ function show(p,status){
   p.localQuick={}
   for(const k of Object.keys(quickBlank))p.localQuick[k]=p.data[k]??quickBlank[k]
   const s=p.ledger={editTicket:require('../../utils/journeyEdit').take(auth.token()),started:Date.now(),rows:new Map(),cursor:0,token:auth.token()}
+  if(p.warm?.token===s.token&&Date.now()-p.warm.at<60000)s.warm=p.warm
+  p.warm=null
   const sharedOrder=require('../../utils/quickOrder').read().map(k=>({key:k==='feed'?'milk':k,title:({feed:'喂奶',sleep:'睡眠',diaper:'尿布'})[k]}))
   const order=require('../../utils/quickOrder')
   p.setData({...blank,...quickBlank,quickStyle:order.layout(order.read()),sharedOrder,familyLoading:true,sharedMode:true,selectedDay:L.day(Date.now()),sharedDay:L.day(Date.now()),sharedToday:L.day(Date.now())})
@@ -256,9 +272,9 @@ function submit(p,kind,value){
   if(sharedEdit&&!sharedEdit.mine)return confirm(p,'确认更正其他成员的记录？',()=>enqueue(p,[item]))
   enqueue(p,[item])
 }
-function confirm(p,content,fn){
+function confirm(p,content,fn,del=false){
   const s=p.ledger
-  wx.showModal({title:'核对家庭记录',content,success:r=>{if(r.confirm&&valid(p,s))fn()}})
+  wx.showModal({title:del?'删除这条记录？':'核对家庭记录',confirmText:del?'删除':'确定',cancelText:'取消',content,success:r=>{if(r.confirm&&valid(p,s))fn()}})
 }
 const methods={
   sharedBabyInput(e){this.setData({sharedBabyName:e.detail.value})},
@@ -289,7 +305,7 @@ const methods={
     this.setData(this.data.sharedType==='diaper'?{sharedDiaper:v}:{sharedDraft:String(v)})
   },
   sharedExpand(){this.setData({sharedFold:!this.data.sharedFold})},
-  sharedRefresh(){if(this.ledger)refresh(this);else show(this)},
+  sharedRefresh(){return this.ledger?refresh(this):show(this)},
   sharedDate(e){
     if(this.data.house?.offline)return offline(this,e.detail.value)
     if(this.data.sharedEdit)return this.setData({sharedError:'请先完成更正或取消'})
@@ -332,8 +348,8 @@ const methods={
     if(kind==='edit')return beginEdit(this,row)
     const item={kind,target:id,version:row.version,confirmOther:!mine}
     if(kind==='finish')item.end=clock(this)
-    confirm(this,({finish:'确认结束这次睡眠？',undo:'撤销 '+row.name+' 的这笔记录？',
-      same:'确认是同一次，仅计一笔？',distinct:'确认是两次，分别统计？'})[kind],()=>enqueue(this,[item]))
+    confirm(this,({finish:'确认结束这次睡眠？',undo:'删除 '+row.name+' 的这笔记录？',
+      same:'删掉这笔重复记录？',distinct:'保留这笔，算进总数？'})[kind],()=>enqueue(this,[item]),kind==='undo'||kind==='same')
   },
   sharedPause(){
     const q=L.open(this.ledger.scope)
@@ -546,4 +562,7 @@ function feedingChange(p,fn){
   render(p)
   refresh(p)
 }
-module.exports={feedingChange,methods,show,hide,bind,render,careData,detailInfo,changeDetail,saveCare,saveBatch}
+function restoreDeleted(p,u){
+  if(p.ledger?.scope===u.scope&&enqueue(p,[{kind:'restore',target:u.id,version:u.version,confirmOther:true}]))p.setData({undo:null})
+}
+module.exports={restoreDeleted,feedingChange,methods,show,hide,bind,render,careData,detailInfo,changeDetail,saveCare,saveBatch}

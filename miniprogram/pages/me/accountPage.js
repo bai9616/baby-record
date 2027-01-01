@@ -4,11 +4,40 @@ function resetViews(){
   if(typeof wx.reLaunch==='function')wx.reLaunch({url:'/pages/me/me'})
 }
 const {call}=auth
-const empty = {pendingCount:0,rememberLogin:false,feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
+const empty = {familyHeadline:'',previewAvailable:false,pendingCount:0,feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
 module.exports = {
-  data:{...empty,rememberLogin:false,accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
+  data:{...empty,restoring:!!auth.stored(),accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
+  async previewAccess(op){
+    const session=auth.token()
+    if(!session||!this.active||this.previewBusy)return
+    this.previewBusy=true
+    try{
+      const {result}=await wx.cloud.callFunction({name:'previewToken',config:{env:require('../../utils/accountMode').env},data:{op,session}})
+      if(!this.active||session!==auth.token())return
+      this.setData({previewAvailable:!!result?.ok})
+      if(op==='available')return
+      if(!result?.ok)throw Error()
+      if(op==='issue'&&/^[a-f0-9]{64}$/.test(result.token)){
+        wx.setClipboardData({data:result.token,success:()=>wx.showToast({title:'已复制，10 分钟有效',icon:'none'})})
+      }else if(op==='revoke')wx.showToast({title:'已撤销',icon:'none'})
+    }catch(_){if(op!=='available')wx.showToast({title:'操作未完成',icon:'none'})}
+    finally{this.previewBusy=false}
+  },
+  issuePreview(){this.previewAccess('issue')},
+  revokePreview(){this.previewAccess('revoke')},
+  async onPullDownRefresh(){
+    try{if(this.session)await this.run(this.pendingClose?'progress':'read')
+    else await this.onShow()}finally{wx.stopPullDownRefresh?.()}
+  },
   onShow(){
     this.active=true
+    if(this.session&&this.session!==auth.token())this.setData({...empty,restoring:!!auth.stored()})
+    if(this.session&&this.session===auth.token()&&this.data.profile&&!auth.invite&&!this.pendingClose){
+      this.refreshPendingCount()
+      return
+    }
+    this.setData({...empty,restoring:!!(auth.token()||auth.stored())})
+    this.pendingClose=false
     this.currentScope=null
     auth.flush().then(()=>{if(this.active)this.setData({logoutPending:auth.pending().length>0})}).catch(()=>{})
     if(require('../../utils/onboarding').guard())return
@@ -18,14 +47,16 @@ module.exports = {
       const saved=auth.stored()
       if(saved){this.session=saved.token;this.pendingClose=saved.closing}
     }
-    if(this.session)this.run(this.pendingClose?'progress':'read')
+    if(this.session)return this.run(this.pendingClose?'progress':'read')
   },
   onHide(){
     this.active=false
     this.copyTicket=null
     this.quick=false
     this.ticket=null
-    this.setData(empty)
+    const keep=this.session&&this.session===auth.token()&&this.data.profile&&!this.pendingClose
+    this.setData(keep?{...empty,restoring:false,profile:this.data.profile,familyHeadline:this.data.familyHeadline,familyTitle:this.data.familyTitle,
+      familyCount:this.data.familyCount,bound:this.data.bound,ownLocal:this.data.ownLocal}:{...empty,restoring:!!auth.token()})
   },
   onUnload(){this.onHide()},
   async run(op,fields) {
@@ -34,7 +65,7 @@ module.exports = {
     this.setData({busy:true,error:''})
     try {
       const login=op==='register'||op==='login'
-      const r=await call(op,this.session||'',login?{...fields,remember:!!this.data.rememberLogin}:fields)
+      const r=await call(op,this.session||'',fields)
       if(ticket!==this.ticket)return
       if(r.loggedOut){
         auth.set(null);this.session=null;this.setData(empty)
@@ -62,7 +93,7 @@ module.exports = {
       const restoring=!!r.session||!auth.token()
       if(restoring){
         this.session=r.session||this.session
-        if(login)auth.remember(this.data.rememberLogin?this.session:null,false,this.data.rememberLogin)
+        if(login)auth.remember(this.session)
         auth.set(this.session,r.profile.number)
       }
       if(!auth.invite&&require('../../utils/onboarding').guard()){this.setData({busy:false});return}
@@ -76,13 +107,13 @@ module.exports = {
           if(ticket!==this.ticket||token!==auth.token())return
           this.currentScope=h.member&&!h.stopped?h.scope:null
           if(!h.member||h.stopped||h.role==='pending')return
-          this.setData({familyTitle:h.baby?h.baby+'的家庭':'我的家庭',familyCount:(h.members||[]).filter(m=>m.role!=='pending').length})
+          this.setData({familyHeadline:require('../../utils/familyHeadline')(h.baby),familyTitle:h.baby?h.baby+'的家庭':'我的家庭',familyCount:(h.members||[]).filter(m=>m.role!=='pending').length})
         }).catch(()=>{})
       }
       this.refreshPendingCount()
       const bound=local.owner()
       if(restoring&&bound&&typeof wx.reLaunch==='function')return resetViews()
-      this.setData({profile:r.profile,busy:false,editing:!!r.conflict,bound:!!bound,ownLocal:bound===r.profile.number,
+      this.setData({profile:r.profile,restoring:false,busy:false,editing:!!r.conflict,bound:!!bound,ownLocal:bound===r.profile.number,
         error:r.conflict?'其他设备已更新资料。上方为最新资料，请核对输入后再保存。':''})
     } catch(err) {
       if(ticket!==this.ticket)return
@@ -90,7 +121,7 @@ module.exports = {
         this.session=null;auth.set(null);this.pendingClose=false;this.setData(empty)
         try{auth.remember(null);resetViews()}catch(_){this.setData({error:'请检查本机存储'})}
       }
-      this.setData({busy:false,error:err.message,checking:!!this.pendingClose})
+      this.setData({busy:false,restoring:!!this.session&&!this.data.profile,error:err.message,checking:!!this.pendingClose})
     }
   },
   confirm(title,content,op){
@@ -129,7 +160,6 @@ module.exports = {
     this.setData({details:false,error:''})
   },
   toggleDetails(){this.setData({details:!this.data.details})},
-  chooseRemember(e){this.setData({rememberLogin:!!e.detail.value})},
   revokeAll(){this.confirm('退出所有设备','所有设备下次联网时需重新登录。本机记录和家庭资料保留。','revokeAll')},
   startLogin(){this.quick=true;return this.run('login',{confirm:true})},
   login(){
@@ -167,6 +197,7 @@ module.exports = {
   },
   security(){
     if(!auth.token()||!local.current())return
+    if(wx.cloud?.callFunction)this.previewAccess('available')
     const ledger=require('../../utils/sharedLedger')
     const prefix=ledger.prefix(),pending=[]
     try{

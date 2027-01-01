@@ -45,9 +45,13 @@ function resume(page,ready,startup){
   const stale=()=>{
     if(valid())page.setData({resumeMessage:'账号状态已变化，请重新进入',resumeRetry:true})
   }
-  page.setData({resumeMessage:'pending',resumeRetry:false,resumeLogin:false})
+  page.setData({resumeMessage:'pending',slowResume:false,resumeRetry:false,resumeLogin:false})
+  // No account, family or record data is restored before server verification.
+  if(startup==='timeline'){
+    try{page.setData({night:wx.getStorageSync('tinyjar-record-night-v1')===true})}catch(_){}
+  }
   const hint=setTimeout(()=>{
-    if(same()&&page.data.resumeMessage==='pending')page.setData({resumeMessage:'正在核对账号和家庭…'})
+    if(same()&&page.data.resumeMessage==='pending')page.setData({slowResume:true})
   },650)
   return (async()=>{
     let family
@@ -76,7 +80,7 @@ function resume(page,ready,startup){
       }
     }
     if(valid()){
-      page.setData({resumeMessage:'',resumeRetry:false})
+      page.setData({resumeMessage:'',resumeRetry:false,slowResume:false})
       return ready(family)
     }
   })().finally(()=>clearTimeout(hint))

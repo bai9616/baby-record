@@ -108,3 +108,12 @@ page{background:#FDFBF7}
 /* 同组明细沿用外层纸面，保留弹层自身底色 */
 .card .card:not(.sheet){background:transparent;border:0;box-shadow:none;border-radius:0;margin:0;padding-left:0;padding-right:0}
 .wrap,.row>text,.card{overflow-wrap:anywhere}
+
+.tjSkeleton{height:174rpx;border-radius:28rpx;margin:24rpx 0;background:linear-gradient(100deg,rgba(140,105,86,.06),rgba(140,105,86,.13),rgba(140,105,86,.06))}
+.wrap .museTools{display:flex;align-items:center;justify-content:space-between;background:transparent;border:0}
+.museTools>view,.museTools>navigator{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:50%;font-size:40rpx;background:transparent}
+.museTools .selected{background:#f7e0d3}
+
+.familyHeadline{display:inline-block;vertical-align:middle;margin-left:12rpx;max-width:390rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:26rpx;font-weight:400;color:#94796c}
+.head .brand .stageTrigger{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;vertical-align:middle;border-radius:50%;font-size:13px;position:relative}
+.head .brand .stageTrigger::after{content:"";position:absolute;inset:-12px}

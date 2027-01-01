@@ -88,7 +88,7 @@ async function moments(tx,g,m,e,now){
   const seen=g.momentOps||[]
   if(seen.includes(op))return {ok:true}
   const stage=e.stage??3,day=e.day??'',kind=e.kind??'story'
-  check(Number.isInteger(stage)&&stage>=0&&stage<=5&&['story','diary','growth'].includes(kind))
+  check(Number.isInteger(stage)&&stage>=0&&stage<=5&&['story','diary','growth','milestone'].includes(kind))
   if(day!==''){
     const stamp=Date.parse(day+'T00:00:00+08:00')
     check(typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(stamp)&&stamp<=now&&

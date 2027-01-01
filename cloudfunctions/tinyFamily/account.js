@@ -36,7 +36,7 @@ module.exports = async function account(tx, owner, e, now, legacy) {
       await tx.set('number:'+number,{issued:true})
     }
     const session = random()
-    await tx.set('session:'+session,{uid,owner,epoch:link?.epoch||0,issuedAt:now,until:now+90*86400000,expires:now+86400000,...(typeof e.remember==='boolean'?{remember:e.remember}:{})})
+    await tx.set('session:'+session,e.persistent===true?{uid,owner,epoch:link?.epoch||0,issuedAt:now,persistent:true}:{uid,owner,epoch:link?.epoch||0,issuedAt:now,until:now+90*86400000,expires:now+86400000,...(typeof e.remember==='boolean'?{remember:e.remember}:{})})
     return {profile:view(a),session}
   }
   check(valid(e.session),'请重新登录')
@@ -61,19 +61,21 @@ module.exports = async function account(tx, owner, e, now, legacy) {
   const until=dated?s.until:Math.min(s?.until??s?.expires,s?.expires)
   const renew=dated&&s.remember===true&&e.remember===true&&(op==='read'||op==='household')
   check(s && s.owner===owner && link && s.uid===link.uid && (s.epoch??0)===(link.epoch??0) &&
-    Number.isSafeInteger(until) && until>now && Number.isSafeInteger(s.expires) &&
+    ((dated && s.persistent===true) || (Number.isSafeInteger(until) && until>now && Number.isSafeInteger(s.expires) &&
     (dated
       ? until<=s.issuedAt+90*86400000 && s.expires<=until
       : s.issuedAt===undefined && s.expires<=now+86400000 &&
         (s.until===undefined || Number.isSafeInteger(s.until)&&s.until<=now+90*86400000)) &&
-    (s.expires>now || (s.remember===true && renew)),'请重新登录')
+    (s.expires>now || (s.remember===true && renew)))),'请重新登录')
   if(op==='revokeAll'){
     check(e.confirm===true,'请确认退出所有设备')
     await tx.set(key,{...link,epoch:(link.epoch||0)+1})
     await tx.remove(sk)
     return {loggedOut:true}
   }
-  if(renew && s.expires<=now){
+  if(e.persistent===true && !s.persistent && op==='read' && dated){
+    await tx.set(sk,{uid:s.uid,owner,epoch:s.epoch||0,issuedAt:s.issuedAt,persistent:true})
+  }else if(renew && s.expires<=now){
     await tx.set(sk,{...s,until,remember:true,expires:Math.min(until,now+86400000)})
   }
   if(op==='read'){

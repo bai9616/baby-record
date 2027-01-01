@@ -9,18 +9,17 @@
       </view>
     </view>
     <view class="card" wx:if="{{sharedView.pending.length}}" id="family-details">
-      <view>待核对记录 · 暂不计入汇总</view>
+      <view>可能记重了，先没算进总数</view>
       <view wx:for="{{sharedView.pending}}" wx:key="id" class="entry">
         {{item.when}} · {{item.text}} {{item.familyNote}}
         <view class="hint"><text wx:if="{{item.local}}">仅自己可见</text><text wx:elif="{{item.archived}}">家庭历史</text><text wx:else>{{item.name}} 记录 {{item.endedBy?' · '+item.endedBy+' 结束':''}} · 最近操作 {{item.editor}}</text></view>
-        <view wx:if="{{item.review}}" class="warn">疑似重复，暂不统计</view>
         <view class="links" wx:if="{{!item.archived&&!item.local && !house.offline&&house.write&&(item.mine||house.manager)}}">
           <block wx:if="{{item.review}}">
-            <button data-kind="same" data-id="{{item.id}}" bindtap="sharedAction">同一次</button>
-            <button data-kind="distinct" data-id="{{item.id}}" bindtap="sharedAction">两次</button>
+            <button data-kind="same" data-id="{{item.id}}" bindtap="sharedAction">删掉</button>
+            <button data-kind="distinct" data-id="{{item.id}}" bindtap="sharedAction">保留</button>
           </block>
           <button wx:elif="{{item.type!=='sleep'||item.end}}" data-kind="edit" data-id="{{item.id}}" bindtap="sharedAction">更正</button>
-          <button data-kind="undo" data-id="{{item.id}}" bindtap="sharedAction">撤销</button>
+          <button wx:if="{{!item.review}}" data-kind="undo" data-id="{{item.id}}" bindtap="sharedAction">撤销</button>
         </view>
       </view>
     </view>
@@ -28,7 +27,7 @@
       <view wx:for="{{sharedView.handover}}" wx:key="*this">{{item}}</view>
     </view>
     <view wx:if="{{extras||panel}}" class="card">截至所选日 · 汇总
-      <view>近七天 {{sharedView.week.breast && !sharedView.week.milk ? '亲喂 ' + sharedView.week.breast + ' 分钟' : sharedView.week.milk + ' mL'}} · 尿布 {{sharedView.week.diapers}} 次 · 睡眠 {{sharedView.week.sleep}} 分钟</view>
-      <view>本月 {{sharedView.month.breast && !sharedView.month.milk ? '亲喂 ' + sharedView.month.breast + ' 分钟' : sharedView.month.milk + ' mL'}} · 尿布 {{sharedView.month.diapers}} 次 · 睡眠 {{sharedView.month.sleep}} 分钟</view>
+      <view>近七天 {{sharedView.week.breast && !sharedView.week.milk ? '亲喂 ' + sharedView.week.breastText : sharedView.week.milk + ' mL'}} · 尿布 {{sharedView.week.diapers}} 次 · 睡眠 {{sharedView.week.sleepText}}</view>
+      <view>本月 {{sharedView.month.breast && !sharedView.month.milk ? '亲喂 ' + sharedView.month.breastText : sharedView.month.milk + ' mL'}} · 尿布 {{sharedView.month.diapers}} 次 · 睡眠 {{sharedView.month.sleepText}}</view>
     </view>
 </view>

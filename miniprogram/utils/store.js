@@ -147,11 +147,11 @@ const TYPES = {
 };
 function recordTitle(r) {
   if (r.type==='feed' && r.items) return r.items.map(i=>i.method==='direct'
-    ? '亲喂 '+Math.round((i.leftMs+i.rightMs)/60000)+' 分钟'
+    ? '亲喂 '+fmtDuration((i.leftMs+i.rightMs)/60000)
     : (i.method==='bottle'?'母乳瓶喂 ':'奶粉 ')+i.ml+' ml').join(' + ');
   if (r.type==='feed' && !r.kind) r={...r,kind:'奶粉'};
   if(r.type==="photo")return r.story||"成长照片";
-  if (r.type === "feed") return r.kind === "母乳" ? "母乳 " + (r.minutes || 0) + " 分钟"
+  if (r.type === "feed") return r.kind === "母乳" ? "母乳 " + fmtDuration(r.minutes)
     : require("./drinks").typeOf(r.kind) ? r.kind+" "+r.ml+" ml" : r.kind === "奶粉" ? (r.mlMissing || !(+r.ml > 0) ? "奶粉 · 奶量未记录" : "奶粉 " + r.ml + " ml") : "辅食 " + (r.food || "");
   if (r.type === "sleep") {
     const dur = fmtDuration(r.minutes || 0);
@@ -175,7 +175,7 @@ function fmtDuration(min) {
   min = Math.max(0, Math.round(min || 0));
   const h = Math.floor(min / 60), m = min % 60;
   if (!h) return m + " 分钟";
-  return h + " 小时" + (m ? " " + m + " 分钟" : "");
+  return h + " 小时" + (m ? " " + m + " 分" : "");
 }
 // 某天实际睡了多少分钟：新记录按起止与当天的重叠拆（跨夜拆到两天），
 // 旧记录（只有分钟数）计入它记录那天。

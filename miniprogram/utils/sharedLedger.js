@@ -9,7 +9,7 @@ const types={...require('./drinks').labels,feeding:'喂养',food:'辅食',milk:'
 function describe(r){
   if(r.type==='feeding')return require('./store').recordTitle({type:'feed',items:r.items})
   const value=require('./drinks').labels[r.type]?r.value+' mL':r.type==='milk'?(r.value===null?'未记奶量':r.value+' mL'):
-    r.type==='breast'?r.value+' 分钟':r.type==='sleep'?(r.end?'至 '+dateTime(r.end):'计时中'):r.value
+    r.type==='breast'?require('./recordDisplay').fmt(r.value):r.type==='sleep'?(r.end?'至 '+dateTime(r.end):'计时中'):r.value
   return types[r.type]+' · '+value
 }
 function summary(rows,from,to){
@@ -59,7 +59,7 @@ function usable(item){
   if(!item||typeof item.opId!=='string'||!/^[a-zA-Z0-9_-]{8,90}$/.test(item.opId))return false
   const {kind,row,target,version}=item
   if(kind!=='add'&&(!target||!Number.isSafeInteger(version)))return false
-  if(kind!=='add'&&kind!=='edit')return !row&&(['undo','same','distinct'].includes(kind)||kind==='finish'&&Number.isSafeInteger(item.end))
+  if(kind!=='add'&&kind!=='edit')return !row&&(['undo','restore','same','distinct'].includes(kind)||kind==='finish'&&Number.isSafeInteger(item.end))
   if(!row||!Number.isSafeInteger(row.ts)||!Number.isFinite(new Date(row.ts+28800000).getTime()))return false
   if(row.familyNote!==undefined&&(typeof row.familyNote!=='string'||row.familyNote.length>500))return false
   const {type,value}=row
@@ -165,6 +165,7 @@ async function sync(state,valid,status){
         const {previous,...payload}=item
         const receipt=await auth.request('record',{...payload,scope:me.scope})
         if(item.kind==='add'&&receipt?.id&&!receipt.review)state.saved=receipt
+        if(item.kind==='undo'&&receipt?.id)state.restore=receipt
       }catch(err){
         state.problem=err.message
         if(/授权|登录|切换|暂停|连不上|暂时不可用/.test(err.message))throw err

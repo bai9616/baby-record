@@ -3,7 +3,7 @@ const auth=require('../../utils/session')
 const mode=require('../../utils/accountMode')
 const valid=(p,s)=>!!s&&p.albumState===s&&s.token===auth.token()
 const day=t=>new Date(t+28800000).toISOString().slice(0,10)
-const empty={growthList:[],growthDays:[],cards:[],selDetail:null,actions:[],growthSheet:null,jarPanel:'',hasDraft:false,
+const empty={albumLoading:false,growthList:[],growthDays:[],cards:[],selDetail:null,actions:[],growthSheet:null,jarPanel:'',hasDraft:false,
   albumWrite:false,albumError:'',albumMore:false,albumOlder:false,albumRange:'',albumBusy:false,empty:false,selectedDay:'',openDays:{},family:false,
   drafts:[],reports:[],pendingCleanups:[],feedback:false,birthday:false,birth:'',first:false,limit:14,cells:[],month:"",olderHistory:false,historyAvailable:false,agenda:null,axisDate:"",calendarDate:"",legend:"",calendar:false,setup:null,task:null}
 function hide(p){
@@ -27,7 +27,7 @@ function database(p){
     const ts=post.time?Date.parse(d+'T'+post.time+':00+08:00'):Date.parse(d+'T00:00:00+08:00')+(post.at+28800000)%86400000
     const base={id:post.id,ts,own:post.own,name:post.name}
     const note=post.kind!=='story'||!(post.photo||post.hasPhoto)
-    if(note)records.push({...base,type:post.kind==='growth'?'growth':'note',text:post.text,
+    if(note)records.push({...base,type:post.kind==='growth'?'growth':'note',milestone:post.kind==='milestone',text:post.text,
       height:post.text.match(/([0-9.]+) cm/)?.[1]||'',weight:post.text.match(/([0-9.]+) kg/)?.[1]||''})
     if(post.photo||post.hasPhoto)records.push({...base,id:post.id+'-pic',type:'photo',photoPath:post.photo||'moment:'+post.id+'-pic',photoDate:d,photoTime:post.time||'',
       sourceId:post.id,parentId:note?post.id:'',story:note?'':post.text})
@@ -95,6 +95,11 @@ async function refresh(p,page,status){
       const {stop,calendar,month,legend,calendarDate,selectedDay,limit,openDays,foldAll,olderHistory,axisDate}=browse
       p.setData({stop,calendar,month,legend,calendarDate,selectedDay,limit,openDays,foldAll,olderHistory,axisDate,scrollTo:'st'+stop})
     }
+    if(p.warm?.token===s.token&&p.warm.scope===me.scope&&me.seq===p.warm.cursor&&Date.now()-p.warm.at<60000){
+      s.care=p.warm.care
+      s.cursor=p.warm.cursor
+    }
+    p.warm=null
     s.scope=me.scope
     await require('../../utils/pastView').load(s,me,()=>valid(p,s))
     if(!valid(p,s))return
@@ -145,7 +150,7 @@ async function refresh(p,page,status){
     s.page=r.page
     s.requested=full?undefined:page
     s.verified=Date.now()
-    p.setData({archiveScope:s.scope,albumRange:me.startDay?me.startDay+' 至 '+(me.endDay||'不限'):'',albumWrite:r.write,
+    p.setData({albumLoading:false,familyHeadline:require('../../utils/familyHeadline')(me.baby),archiveScope:s.scope,albumRange:me.startDay?me.startDay+' 至 '+(me.endDay||'不限'):'',albumWrite:r.write,
       albumMore:!full&&r.page>0,albumOlder:!full&&page!==undefined,albumError:'',today:day(me.serverTime||Date.now())})
     p.draw()
     if(browse?.scrollTop>0&&browse.scope===me.scope&&browse.token===s.token){
@@ -184,7 +189,7 @@ function show(p,status){
   hide(p)
   p.invalidateImport()
   const s=p.albumState={token:auth.token(),posts:[]}
-  p.setData({...empty,album:true,albumLab:!!mode.gate,stop:3,current:3,scrollTo:'st3',today:day(Date.now()),canOpenAlbum:false})
+  p.setData({...empty,album:true,albumLoading:true,albumLab:!!mode.gate,stop:3,current:3,scrollTo:'st3',today:day(Date.now()),canOpenAlbum:false})
   if(!mode.gate){
     try{
       const db=require('../../utils/store').load()
@@ -248,7 +253,7 @@ function edit(p,id,loaded){
       edit(p,id,photo)
     }).catch(()=>{if(valid(p,s))p.setData({albumError:'照片加载失败，请刷新后重试'})})
   }
-  const kind=post.kind==='growth'?'growth':'diary'
+  const kind=['growth','milestone'].includes(post.kind)?post.kind:'diary'
   p.setData({growthSheet:{kind,title:p.growthTitles[kind],editId:id,version:post.version,page:post.page??s.page,
     date:post.day||day(post.at),text:post.text,height:post.text.match(/([0-9.]+) cm/)?.[1]||'',
     weight:post.text.match(/([0-9.]+) kg/)?.[1]||'',photos:loaded||post.photo?[{path:loaded||post.photo}]:[]}})
@@ -362,14 +367,15 @@ function batch(p,source){
   p.albumPicking=true
   const callbacks={success:r=>read(r.tempFiles),complete:()=>{p.albumPicking=false},
     fail:e=>{if(active()&&!/cancel/i.test(e.errMsg||''))wx.showToast({title:'选取失败，请重试',icon:'none'})}}
-  if(source==='file')wx.chooseMessageFile({count:9,type:'file',...callbacks})
+  if(source==='camera')wx.chooseMedia({count:1,mediaType:['image'],sourceType:['camera'],sizeType:['original'],...callbacks})
+  else if(source==='file')wx.chooseMessageFile({count:9,type:'file',...callbacks})
   else if(wx.getDeviceInfo?.().platform==='ios'&&wx.chooseImage){
     // Try the image-only original picker on iOS. Do not invent dates for stripped JPEGs.
     wx.chooseImage({count:9,sourceType:['album'],sizeType:['original'],...callbacks,
       success:r=>read((r.tempFiles?.length?r.tempFiles:r.tempFilePaths.map(path=>({path})))
         .map(f=>({...f,tempFilePath:f.path||f.tempFilePath})))})
   }
-  else wx.chooseMedia({count:9,mediaType:['image'],sourceType:['album','camera'],sizeType:['original'],...callbacks})
+  else wx.chooseMedia({count:9,mediaType:['image'],sourceType:['album'],sizeType:['original'],...callbacks})
 }
 async function publishBatch(p){
   const s=p.albumState

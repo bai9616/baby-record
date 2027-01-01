@@ -9,7 +9,7 @@
 </template>
 <view wx:if="{{membersMode}}" class="wrap members">
   <view class="line"><view class="hero-big">{{preview?'家庭邀请':'宝宝与家庭'}}</view>
-    <button class="quiet" wx:if="{{!preview}}" bindtap="refresh" disabled="{{busy}}">↻ 刷新</button></view>
+</view>
   <view wx:if="{{!family&&busy}}" class="hint">正在核对家庭权限…</view>
   <view wx:if="{{error}}" class="card">{{error}}<button wx:if="{{!family}}" bindtap="dismiss">返回家庭</button><button bindtap="login">返回我的</button></view>
   <block wx:if="{{family}}">

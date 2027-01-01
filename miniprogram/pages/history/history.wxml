@@ -4,7 +4,7 @@
   <view wx:if="{{archive}}" class="hint">升级前的原始记录。旧快照无法确认逐笔作者，不并入新版统计。</view>
   <view class="nav"><text data-n="-1" bindtap="move">前一天</text><picker mode="date" end="{{end}}" value="{{date}}" bindchange="pick">{{date}} ﹀</picker><text wx:if="{{date!==end}}" data-n="1" bindtap="move">后一天</text></view>
   <view class="hint">{{busy?'加载中…':error}}</view>
-  <button wx:if="{{error}}" bindtap="refresh">刷新</button>
+  <button wx:if="{{error}}" bindtap="refresh">重试</button>
   <block wx:if="{{ready}}">
    <view class="hint">{{published?'记录人已共享这一天的快照':'记录人未共享这一天的个人记录'}}</view>
    <view wx:for="{{rows}}" wx:key="index" class="entry">{{item}}</view>

@@ -53,7 +53,7 @@ async function mutate(tx,g,m,e,now){
   const old=g.rows.find(r=>r.id===target)
   const added=kind==='add'
   if(!added){
-    check(old&&old.ts>=m.from&&!old.deleted&&version===old.version,'记录已变化或撤销，请核对')
+    check(old&&old.ts>=m.from&&(kind==='restore'?old.deleted===true:!old.deleted)&&version===old.version,'记录已变化或撤销，请核对')
     if(kind!=='finish'&&old.author!==m.id)check(m.role!=='writer'&&e.confirmOther===true,'修改他人记录需确认')
   }
   let r
@@ -77,7 +77,17 @@ async function mutate(tx,g,m,e,now){
       check(Number.isSafeInteger(r.end),'结束时间无效')
       clean(r,m.from,now)
       r.endedBy=m.name
-    }else if(kind==='undo')r.deleted=true
+    }else if(kind==='undo'){
+      r.deleted=true
+      r.undoBy=m.id
+      r.undoUntil=now+60000
+    }else if(kind==='restore'){
+      check(r.undoBy===m.id&&r.undoUntil>=now&&!r.review,'撤销已失效')
+      check(!g.rows.some(x=>x.id!==r.id&&!x.deleted&&!x.review&&x.type===r.type&&x.value===r.value&&x.ts===r.ts),'已有相同记录')
+      delete r.undoBy
+      delete r.undoUntil
+      r.deleted=false
+    }
     else{
       check(r.review&&(kind==='same'||kind==='distinct'),'请核对重复项')
       r.review=false

@@ -89,7 +89,8 @@ async function test(){
  assert.equal(p.data.resumeMessage,'pending')
  assert.ok(!p.data.cards?.length)
  await new Promise(resolve=>setTimeout(resolve,710))
- assert.match(p.data.resumeMessage,/核对/)
+ assert.equal(p.data.resumeMessage,'pending')
+ assert.equal(p.data.slowResume,true)
  assert.ok(!p.data.cards?.length)
  release()
  await pending

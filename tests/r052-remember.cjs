@@ -6,6 +6,15 @@ const day=86400000
 let now=Date.now()
 const send=(id,op,session,extra={})=>handle(tx,id,{action:'account',op,session,...extra},now)
 async function test(){
+ const fixed=await send('P','register','',{confirm:true,persistent:true})
+ const t0=now
+ now+=day*366
+ assert.equal((await send('P','read',fixed.session)).profile.number,fixed.profile.number)
+ await assert.rejects(send('other','read',fixed.session))
+ await send('P','revokeAll',fixed.session,{confirm:true})
+ await assert.rejects(send('P','read',fixed.session))
+ now=t0
+
  const {session,profile}=await send('A','register','',{confirm:true,remember:true})
  const temporary=await send('A','login','',{remember:false})
  await send('A','read',temporary.session,{remember:true})

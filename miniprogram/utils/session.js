@@ -7,7 +7,7 @@ async function call(op,session,fields={}) {
     initialized = true
   }
   const {result} = await wx.cloud.callFunction({
-    name:'tinyFamily',config:{env:mode.env},data:{action:'account',op,session,...fields,...(['read','household'].includes(op)&&session&&stored()?.token===session&&stored()?.optIn===true?{remember:true}:{}),...(fields.command==='pull'?{careSchema:2}:{})}
+    name:'tinyFamily',config:{env:mode.env},data:{action:'account',op,session,...fields,...(['login','register','read'].includes(op)?{persistent:true}:{}),...(['read','household'].includes(op)&&session&&stored()?.token===session&&stored()?.optIn===true?{remember:true}:{}),...(fields.command==='pull'?{careSchema:2}:{})}
   }).catch(()=>{throw Error('账号服务暂时不可用，请重试')})
   if (!result || result.error) throw Error(result?.error || '请重试')
   return result
