@@ -1,7 +1,7 @@
 const mode=require('./accountMode')
 const auth=require('./session')
 function needed(db){
-  if(!mode.familyOnly||!auth.token()||auth.invite)return false
+  if(!mode.familyOnly||!auth.token()||auth.invite||auth.familyVerified())return false
   return require('./route').current(db)<0&&!db.baby?.birth&&!db.due&&!db.records.length
 }
 function guard(){

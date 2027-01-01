@@ -61,7 +61,7 @@ function resume(page,ready,startup){
       if(!/^[a-f0-9]{32}$/.test(profile?.number))throw Error('请重新登录')
       family=status
       auth.set(token,profile.number)
-      if(family)auth.select(!!(family.member&&family.baby&&!family.stopped&&family.role!=='pending'))
+      if(family)auth.confirmFamily(family)
     }catch(err){
       if(!valid())return
       if(err.message==='请重新登录'&&!auth.token()&&!auth.stored()){

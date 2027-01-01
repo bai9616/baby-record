@@ -49,7 +49,6 @@ module.exports = {
     this.pendingClose=false
     this.currentScope=null
     auth.flush().then(()=>{if(this.active)this.setData({logoutPending:auth.pending().length>0})}).catch(()=>{})
-    if(require('../../utils/onboarding').guard())return
     this.setData({invited:!!auth.invite})
     this.session=auth.token()
     if(!this.session){
@@ -102,24 +101,39 @@ module.exports = {
         return this.run('read')
       }
       const restoring=!!r.session||!auth.token()
-      if(restoring){
-        this.session=r.session||this.session
-        if(login)auth.remember(this.session)
-        auth.set(this.session,r.profile.number)
+      const token=r.session||this.session
+      const before=auth.token()
+      const familyOnly=require('../../utils/accountMode').familyOnly
+      let h
+      if(familyOnly&&!auth.invite&&(login||op==='read')){
+        this.session=token
+        if(login)auth.remember(token)
+        h=r.family||await call('household',token,{command:'status'})
+        if(ticket!==this.ticket||before!==auth.token()||token!==this.session)return
+        if(!h?.member&&!h?.role)throw Error('暂时无法核对家庭，请联网重试')
       }
-      if(!auth.invite&&require('../../utils/onboarding').guard()){this.setData({busy:false});return}
+      if(restoring){
+        this.session=token
+        if(login&&!h)auth.remember(token)
+        auth.set(token,r.profile.number)
+      }
+      if(h){
+        const active=auth.confirmFamily(h)
+        this.currentScope=active?h.scope:null
+        if(active){
+          this.setData({familyHeadline:require('../../utils/familyHeadline')(h.baby),familyTitle:h.baby+'的家庭',familyCount:(h.members||[]).filter(m=>m.role!=='pending').length})
+          if(login||this.quick){
+            this.setData({busy:false,profile:r.profile,restoring:false})
+            return wx.switchTab({url:'/pages/journey/journey'})
+          }
+        }else if(h.role==='none'&&require('../../utils/onboarding').guard()){
+          this.setData({busy:false})
+          return
+        }
+      }
       if(auth.invite||(this.quick&&r.session&&typeof wx.navigateTo==='function')){
         this.setData({busy:false,profile:r.profile})
         return wx.navigateTo({url:'/pages/family/family'})
-      }
-      if(require('../../utils/accountMode').familyOnly){
-        const token=auth.token()
-        auth.request('status').then(h=>{
-          if(ticket!==this.ticket||token!==auth.token())return
-          this.currentScope=h.member&&!h.stopped?h.scope:null
-          if(!h.member||h.stopped||h.role==='pending')return
-          this.setData({familyHeadline:require('../../utils/familyHeadline')(h.baby),familyTitle:h.baby?h.baby+'的家庭':'我的家庭',familyCount:(h.members||[]).filter(m=>m.role!=='pending').length})
-        }).catch(()=>{})
       }
       this.refreshPendingCount()
       const bound=local.owner()

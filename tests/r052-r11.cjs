@@ -40,7 +40,7 @@ async function run(){
  assert.equal(a.data.resumeMessage,'')
  assert.equal(b.data.resumeMessage,'')
  assert.equal(auth.selected(),true)
- assert.equal(require(root+'/utils/onboarding').needed({baby:{},records:[],stop:-1}),true)
+ assert.equal(require(root+'/utils/onboarding').needed({baby:{},records:[],stop:-1}),false)
  auth.set(null)
  const bad=Promise.all([resume(a,ready,'journey'),resume(b,ready,'timeline')])
  release({error:'请重新登录'})
