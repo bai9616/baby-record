@@ -181,7 +181,7 @@ page{background:#FDFBF7}
 .growthCards{display:flex;gap:12rpx;padding:24rpx 0}
 .growthCards>view{flex:1;text-align:center;background:#fff4eb;padding:22rpx 8rpx;border-radius:26rpx;font-size:30rpx}
 .growthCards text{font-size:22rpx;color:#795e56}
-.paired{display:flex;gap:16rpx}.paired button{flex:1;height:96rpx;margin:0}
+.paired{display:flex;gap:16rpx}.paired button{flex:1 1 0;width:0;min-width:0;box-sizing:border-box;padding:0 8rpx;border-width:0;height:96rpx;margin:0;display:flex;align-items:center;justify-content:center}
 
 .editMini,.delMini{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;min-width:44px;min-height:44px;font-size:16px}.delMini{opacity:.65;font-size:14px}
 
@@ -193,3 +193,9 @@ page{background:#FDFBF7}
 .removeNotice{position:fixed;bottom:80rpx;left:24rpx;right:24rpx;z-index:1200;display:flex;align-items:center;padding:22rpx;background:#4a382e;color:#fff;border-radius:24rpx;font-size:26rpx}.removeNotice button{margin:0 0 0 auto}.jarTools .selected{background:#ffe1cc;box-shadow:inset 0 0 0 3rpx #a44230;border-radius:50%}
 
 .growthCards>view.selected{background:#ffe1cc;box-shadow:inset 0 0 0 3rpx #a44230}
+
+.page .jarTools.museTools>view,.page .jarTools.museTools>navigator{flex:0 0 44px;border:0!important;background:transparent;border-radius:50%;margin:0}
+.page .jarTools.museTools>view:last-child{margin-left:auto}
+.page .jarTools.museTools{justify-content:flex-start;gap:calc((100% - 220px) / 4)}
+.page .jarTools.museTools>.selected{background:#ffe1cc;box-shadow:none}
+.page .jarTools.museTools::after,.page .jarTools.museTools::before,.page .jarTools.museTools>view::before,.page .jarTools.museTools>view::after,.page .jarTools.museTools>navigator::before,.page .jarTools.museTools>navigator::after{content:none!important;display:none!important}

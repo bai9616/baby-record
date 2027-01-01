@@ -235,6 +235,7 @@ Page({
             decodeImage: BK.wxImageDecoder(wx),
             commit: db => {
               if (fingerprint(S.load()) !== beforeRestore) throw new Error("恢复期间数据已变化，已取消覆盖");
+              require("../../utils/supplementClient").protectRestore(db,S.load())
               S.save(db); // 恢复走同一形状校验，坏库不覆盖原数据
             },
             cleanup: p => S.deletePhotoFile(p)

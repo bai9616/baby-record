@@ -38,7 +38,7 @@ Page({
    const seq=this.seq,drop=e.currentTarget.dataset.drop==='yes',p=this.pending
    if(!drop&&!p)return
    this.dialog=true
-   wx.showModal({title:drop?'撤回当天个人记录？':'确认共享 '+this.data.date+'？',content:drop?'不会删除本机资料或家人的共同记录。':'仅同步预览中的记录，覆盖这一天此前共享的个人记录。当前和以后获批成员可查看。',complete:()=>{this.dialog=false},success:r=>{
+   wx.showModal({title:drop?'撤回当天共享快照？':'确认共享 '+this.data.date+'？',content:drop?'不会删除本机资料或家人的共同记录。':'仅同步预览中的记录，覆盖这一天此前共享的本机记录快照。当前和以后获批成员可查看。',complete:()=>{this.dialog=false},success:r=>{
      if(!r.confirm||seq!==this.seq||!this.visible)return
      if(drop)return this.read('withdrawDay',{rev:this.rev})
      try{

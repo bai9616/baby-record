@@ -46,6 +46,7 @@ const Quick=require("../../utils/quickOrder.js")
 const shared=require('./shared')
 Page(shared.bind({
   ...shared.methods,
+  ...require('./supp').methods,
   ...Quick.methods,
   ...require('../../utils/stagePage'),
   onFeeding: require('../../utils/feedingPage').handle,
@@ -180,6 +181,7 @@ Page(shared.bind({
       sleepingDur: db.sleepingStart ? S.fmtDuration((Date.now() - db.sleepingStart) / 6e4) : "",
       lastFeed: lastFeed ? S.fmtTime(lastFeed.ts) + " · " + S.recordTitle(lastFeed)+" · "+ago(lastFeed) : "还没记过"
     });
+    require('./supp').paint(this)
     if (this.data.detail) this.refreshDetail();
   },
   // 02 实时计时：正在睡时每分钟按时间戳重算刷新；隐藏/卸载清理定时器
@@ -207,7 +209,7 @@ Page(shared.bind({
         late:s.me.write&&late?{...late}:null,
         batch:s.me.write&&batch?{...batch}:null}
     }else this.returnState=null
-    if(this.data.night)this.paintNight(false);this.stageContext=null;this.setData({stageTools:null,resumeMessage:'pending',familyHeadline:'',copyHint:''});this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
+    if(this.data.night)this.paintNight(false);this.stageContext=null;this.setData({stageTools:null,resumeMessage:'pending',slowResume:false,familyHeadline:'',copyHint:''});this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.setData({milkReview:null}); this.clearSleepTimer(); },
   onUnload(){this.lateDraft=null;this.returnState=null;if(this.data.night)this.paintNight(false);this.resumeTicket=null; shared.hide(this); this.cancelQuick(); this.clearSleepTimer(); },
   toggleSleep(e) {
     if (this.data.selectedDay && this.data.selectedDay !== S.todayStr()) {
@@ -426,6 +428,7 @@ Page(shared.bind({
     this['choose'+kind](e)
     this['confirm'+kind]()
   },
+  flipChart(){this.setData({'detail.line':!this.data.detail.line})},
   granularity(e){
     if(this.data.detail)this.setData({'detail.gran':e.currentTarget.dataset.gran})
   },
@@ -454,13 +457,13 @@ Page(shared.bind({
   openDetail(e) {
     const type = e.currentTarget.dataset.type;
     const day = this.data.selectedDay || S.todayStr();
-    const detail = { period:'day', type, title: type === "feed" ? "喂奶详情" : type === "diaper" ? "尿布详情" : "睡眠详情",
+    const detail = { period:'day', type, title: type === "feed" ? "喂奶详情" : type === "diaper" ? "尿布详情" : type==="supp"?"补剂详情":"睡眠详情",
       fromDate: day, fromTime: "00:00", toDate: day, toTime: "23:59", rows: [], stats: null, error: "" };
     this.setData({ detail }); this.refreshDetail();
   },
   switchDetail(e){
     const type=e.currentTarget.dataset.type
-    const title={feed:'喂奶详情',diaper:'尿布详情',sleep:'睡眠详情'}[type]
+    const title={feed:'喂奶详情',diaper:'尿布详情',sleep:'睡眠详情',supp:'补剂详情'}[type]
     if(!title||!this.data.detail)return
     this.setData({detail:{...this.data.detail,type,title,expanded:false}})
     this.refreshDetail()
@@ -476,10 +479,28 @@ Page(shared.bind({
       this.setData({ detail: { ...d, rows: [], visibleRows:[], trend:[], stats: null, error: "起止时间不对，结束要晚于开始" } }); return;
     }
     to += 6e4; // 结束分钟含整分钟
-    const out = X.categoryDetail(this.careData().records, d.type, from, to);
+    const plot=require('../../utils/carePlot')
+    if(d.type==='supp'){
+      const data=require('./supp').detail(this,d,from,to)
+      this.setData({detail:{...d,...data,plot:plot(data.rows,d.type,from,to,d.period)}})
+      return
+    }
+    const care=this.careData()
+    const out = X.categoryDetail(care.records, d.type, from, to);
+    // Render the running interval without creating a saved sleep record.
+    if(d.type==='sleep'&&care.sleepingStart){
+      const startTs=Math.max(from,care.sleepingStart)
+      const endTs=Math.min(to,this.data.sharedMode?shared.clock(this):Date.now())
+      if(endTs>startTs){
+        const minutes=Math.floor((endTs-startTs)/60000)
+        out.rows.unshift({id:'live-sleep',live:true,ts:startTs,startTs,endTs,durationMin:minutes,clippedMin:minutes,awakeBeforeMin:null})
+        out.stats.count++
+        out.stats.sleepMin+=minutes
+      }
+    }
     const rows = out.rows.map(r => ({ ...r, ...(this.data.sharedMode?shared.detailInfo(this,r.id):{}),
       dayText: S.fmtDay(r.ts), timeText: S.fmtTime(r.ts),
-      title: r.items ? S.recordTitle({...r,type:"feed"}) : d.type === "feed" ? (r.kind === "母乳" ? "母乳 " + S.fmtDuration(r.minutes)
+      title: r.live ? S.fmtTime(r.startTs)+" · 睡眠计时中 · "+S.fmtDuration(r.clippedMin) : r.items ? S.recordTitle({...r,type:"feed"}) : d.type === "feed" ? (r.kind === "母乳" ? "母乳 " + S.fmtDuration(r.minutes)
           : require("../../utils/drinks").typeOf(r.kind) ? S.recordTitle({...r,type:"feed"}) : r.kind === "辅食" ? "辅食 " + r.food : r.mlMissing ? "奶粉 · 奶量未记录" : "奶粉 " + r.ml + " ml")
         : d.type === "diaper" ? "尿布 · " + r.kind
         : S.fmtTime(r.startTs) + "–" + S.fmtTime(r.endTs) + " · 睡了 " + S.fmtDuration(r.durationMin) +
@@ -488,9 +509,9 @@ Page(shared.bind({
         : d.type === "sleep" && r.awakeBeforeMin !== null ? "睡前清醒 " + S.fmtDuration(r.awakeBeforeMin) : "" }));
     const chronological=rows.slice().sort((a,b)=>a.ts-b.ts)
     const water=rows.filter(x=>x.kind==='喝水')
-    this.setData({ detail: { ...d, waterMl:water.reduce((sum,x)=>sum+(Number(x.ml)||0),0),waterCount:water.length,graph:Period.graph(rows,d.type,from,to),rows, visibleRows:d.expanded?chronological:chronological.slice(0,10),trend:d.period==='day'?[]:Period.trend(this.careData().records,d.type,from,to),stats: {...out.stats,breastText:S.fmtDuration(out.stats.breastMin),sleepText:S.fmtDuration(out.stats.sleepMin)}, error: "" } });
+    this.setData({ detail: { ...d, waterMl:water.reduce((sum,x)=>sum+(Number(x.ml)||0),0),waterCount:water.length,plot:plot(rows,d.type,from,to,d.period),graph:Period.graph(rows,d.type,from,to),rows, visibleRows:d.expanded?chronological:chronological.slice(0,10),trend:d.period==='day'?[]:Period.trend(this.careData().records,d.type,from,to),stats: {...out.stats,breastText:S.fmtDuration(out.stats.breastMin),sleepText:S.fmtDuration(out.stats.sleepMin)}, error: "" } });
   },
-  editDetail(e) { const { id } = e.currentTarget.dataset;
+  editDetail(e) { if(this.data.detail?.type==="supp")return this.editSup(e); const { id } = e.currentTarget.dataset;
     if(this.data.sharedMode)return shared.changeDetail(this,id,"edit");
     const r=S.load().records.find(x=>x.id===id)
     if(r?.items){
@@ -498,7 +519,7 @@ Page(shared.bind({
       return this.setData({detail:null,feedingEdit:{id,ts:r.ts,items:r.items}})
     }
     wx.navigateTo({ url: "/pages/record/record?type=" + this.data.detail.type + "&id=" + encodeURIComponent(id) }); },
-  delDetail(e) { if(this.data.sharedMode)return shared.changeDetail(this,e.currentTarget.dataset.id,"undo"); this.del(e); setTimeout(() => this.refreshDetail(), 0); },
+  delDetail(e) { if(this.data.detail?.type==="supp")return this.deleteSup(e); if(this.data.sharedMode)return shared.changeDetail(this,e.currentTarget.dataset.id,"undo"); this.del(e); },
   // R-045 补录弹窗：喂奶/尿布/睡眠切换，保存与保存并继续，失败保留输入。
   openDrink(e){
     if(this.data.sharedMode&&!this.data.house?.write)return
@@ -572,6 +593,7 @@ Page(shared.bind({
     const keep = !!(e && e.currentTarget && e.currentTarget.dataset.keep);
     if (this.lateSaving || !this.data.late) return;
     const late = this.data.late;
+    if(late.tab==='supp')return require('./supp').save(this,late,keep)
     if(['growth','diary'].includes(late.tab))return this.saveSize(late,keep)
     let input;
     if (late.tab === "sleep") input = { type: "sleep",
@@ -735,7 +757,8 @@ Page(shared.bind({
         try { S.save(db); } catch (e) {
           wx.showToast({ title: "删除失败，请重试", icon: "none" }); return;
         }
-        if(rec&&!rec.photoPath)this.pendingUndo={kind:'deleted',id,record:rec,label:'已删除'}
+        if(rec&&!rec.photoPath)this.setData({undo:{kind:"deleted",id,record:rec,label:"已删除"}})
+        if(this.data.detail)this.closeDetail()
         this.onShow();
         if (rec && rec.photoPath && !db.records.some(r => r.photoPath === rec.photoPath)) {
           S.deletePhotoFile(rec.photoPath).then(ok => { if (!ok) C.enqueue(rec.photoPath); });

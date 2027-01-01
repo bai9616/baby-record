@@ -13,6 +13,7 @@ function clock(p){
   return s?.serverTime?s.serverTime+Math.max(0,Date.now()-s.verified):Date.now()
 }
 function hide(p){
+  if(p.suppCtx||p.data.sup)require('./supp').clear(p)
   p.careRows=[]
   p.careById=null
   p.setup=null
@@ -140,6 +141,7 @@ function render(p){
     p.loadStageTools?.(p.stageDay)
   }
   p.refreshCareSummary?.()
+  require('./supp').paint(p,s.me)
   if(p.data.detail)p.refreshDetail()
 }
 async function refresh(p,status){
@@ -566,4 +568,4 @@ function feedingChange(p,fn){
 function restoreDeleted(p,u){
   if(p.ledger?.scope===u.scope&&enqueue(p,[{kind:'restore',target:u.id,version:u.version,confirmOther:true}]))p.setData({undo:null})
 }
-module.exports={restoreDeleted,feedingChange,methods,show,hide,bind,render,careData,detailInfo,changeDetail,saveCare,saveBatch}
+module.exports={clock,restoreDeleted,feedingChange,methods,show,hide,bind,render,careData,detailInfo,changeDetail,saveCare,saveBatch}

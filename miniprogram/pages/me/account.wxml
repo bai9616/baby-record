@@ -4,8 +4,9 @@
   <view class="card familyCard" wx:if="{{profile&&!checking}}">
     <view class="familyName">{{familyTitle||'宝宝与家庭'}}</view>
     <view class="hint" wx:if="{{familyCount}}">{{familyCount}} 位家人</view>
-    <navigator bindtap="rememberChild" class="familyEntry" url="/pages/family/family">宝宝与家庭</navigator>
+    <navigator class="familyEntry" url="/pages/family/family">宝宝与家庭</navigator>
   </view>
+<navigator wx:if="{{profile&&!checking}}" class="card" url="/pages/supplements/index">🍋 管理补剂　›</navigator>
   <view wx:if="{{!profile||details||editing||security||checking||error}}" class="{{profile?'feedbackMask':''}}" bindtap="closeAccount">
   <scroll-view scroll-y class="card accountActions {{profile?'accountSheet':''}}" catchtap="keepFeedback">
     <view class="feedbackTitle" wx:if="{{profile}}">当前账号<text aria-label="关闭" bindtap="closeAccount">✕</text></view>
@@ -56,8 +57,8 @@
         <view class="headline">{{invited?'收到一份家庭邀请':'欢迎来到小陶罐'}}</view>
         <view class="note">{{invited?'登录后查看家人给你的权限':'和家人一起，记下宝宝的每一天'}}</view>
         <view wx:if="{{logoutPending}}" class="hint">本机已锁定，退出尚未同步。请保持小程序打开并联网。<button bindtap="retryLogout">重试退出</button></view>
-        <view class="hint">默认仅本次使用。开启后可在当前账号中退出所有设备。</view>
-        <button class="primary" disabled="{{busy}}" bindtap="startLogin">{{busy?'正在核对账号…':invited?'微信登录并查看邀请':'微信登录'}}</button>
+        <view class="hint">登录后会保持登录。可在账号与安全中退出本机，或退出所有设备。</view>
+        <button class="primary" disabled="{{busy}}" bindtap="startLogin">{{busy?'正在登录…':invited?'微信登录并查看邀请':'微信登录'}}</button>
         <view class="note">首次登录将创建小陶罐账号。不会自动上传本机记录或照片。</view>
       </view>
     </block>
@@ -67,11 +68,11 @@
   <view wx:if="{{!profile||details}}" class="hint">登录不会上传本机日记、照片和记录。换机请使用原设备的完整备份恢复。</view>
   <view class="card mineList">
     <view wx:if="{{profile&&pendingCount&&!checking}}" bindtap="security">{{pendingCount>0?'处理本人待传 · '+pendingCount+' 笔':'检查本人待传'}}<text>›</text></view>
-    <navigator bindtap="rememberChild" url="/pages/growth/growth">成长记录<text>›</text></navigator>
-    <navigator bindtap="rememberChild" url="/pages/vaccine/vaccine">接种计划<text>›</text></navigator>
-    <navigator bindtap="rememberChild" url="/pages/care/care">交接提醒报告<text>›</text></navigator>
-    <navigator bindtap="rememberChild" url="/pages/vault/vault">备份与恢复<text>›</text></navigator>
-    <navigator bindtap="rememberChild" url="/pages/settings/settings">档案与设置<text>›</text></navigator>
+    <navigator url="/pages/growth/growth">成长记录<text>›</text></navigator>
+    <navigator url="/pages/vaccine/vaccine">接种计划<text>›</text></navigator>
+    <navigator url="/pages/care/care">交接提醒报告<text>›</text></navigator>
+    <navigator url="/pages/vault/vault">备份与恢复<text>›</text></navigator>
+    <navigator url="/pages/settings/settings">档案与设置<text>›</text></navigator>
   </view>
   <view wx:if="{{profile&&!checking}}" class="card mineAccount" bindtap="toggleDetails">账号：{{profile.nickname}}<text>›</text></view>
   <button class="mineFeedback" bindtap="openFeedback">向开发者反馈</button>

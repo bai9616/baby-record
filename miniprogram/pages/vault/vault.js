@@ -22,6 +22,14 @@ async function random(length){
   if(bytes.length!==length)throw Error('加密材料长度异常，已停止备份')
   return bytes
 }
+async function supplementArchive(){
+  const auth=require('../../utils/session')
+  if(!auth.token()||(!auth.selected()&&!require('../../utils/accountMode').familyOnly))return null
+  const me=await auth.request('status')
+  if(!me.write||!me.scope||!me.supplementV1)return null
+  const box=require('../../utils/supplements').state(me.supplementV1)
+  return box.rev?{scope:me.scope,box}:null
+}
 Page({
  data:{pw:'',repeat:'',pwHint:'',busy:false,msg:'',preview:null},
  onShow(){if(require('../../utils/onboarding').secondary())return;
@@ -30,6 +38,11 @@ Page({
      const archives=Object.values(S.load().familyArchives||{})
      const H=require('../../utils/history')
      const lines=archives.flatMap(a=>a.rows.slice().sort((x,y)=>y.ts-x.ts).map(r=>H.date(r.ts)+' '+H.describe([r])[0]).concat(a.sleep?['备份时睡眠中 · '+new Date(a.sleep).toLocaleString()]:[]))
+     for(const a of Object.values(S.load().supplementArchives||{})){
+       const box=require('../../utils/supplements').state(a.box)
+       for(const p of box.plans)lines.push('🍋 '+p.items.map(x=>x.name+' '+x.qty+x.unit).join(' / ')+' · 每 '+p.every+' 天 · '+p.at)
+       for(const r of box.rows)lines.push('🍋 '+H.date(r.ts)+' '+S.fmtTime(r.ts)+' '+r.name+' '+r.qty+r.unit)
+     }
      this.setData({archived:lines})
    }catch(_){this.setData({archived:[]})}
  },
@@ -117,6 +130,9 @@ Page({
      this.setData({msg:'正在收集记录和照片…'})
      const {payload}=await B.buildFullBackup(db,S.readPhotoBase64)
      payload.meta.family=originalCloud()?await V.familyArchive(alive):null
+     const sup=await supplementArchive()
+     if(sup)payload.meta.supplement=sup
+     if(!alive())return
      payload.meta.created=Date.now()
      const id=Array.from(await random(16),b=>b.toString(16).padStart(2,'0')).join('')
      const set=V.volumes(payload,id)
@@ -166,7 +182,12 @@ Page({
      if(!alive())return
      V.guard(base)
      const sameLocal=base===V.fingerprint(p.db)
-     const identical=sameLocal&&(!p.meta.family||originalCloud()||!!db.familyArchives?.[V.fingerprint(p.meta.family)])
+     const sup=p.meta.supplement
+     if(sup&&!sup.box)throw Error('补剂备份不完整')
+     if(sup)require('../../utils/supplements').state(sup.box)
+     const sameSup=!sup||!!db.supplementArchives?.[V.fingerprint(sup)]||S.stableStringify(sup)===S.stableStringify(await supplementArchive())
+     if(!alive())return
+     const identical=sameLocal&&sameSup&&(!p.meta.family||originalCloud()||!!db.familyArchives?.[V.fingerprint(p.meta.family)])
      if(identical){
        const copy=await B.buildFullBackup(db,S.readPhotoBase64)
        B.verifyPhotoManifest(copy.payload)

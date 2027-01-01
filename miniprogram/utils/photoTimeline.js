@@ -192,6 +192,9 @@ function dayGroups(db, opts) {
     }
   }
   if (!family) {
+    for(const r of o.supplements||[]){
+      get(dayOfTs(r.ts)).logs.push({ts:r.ts,type:'supp',text:fmtTime(r.ts)+'  🍋 '+r.name+' '+r.qty+r.unit})
+    }
     for (const e of o.events || []) {
       if (!e || !isDate(e.date) || e.done) continue; // 已接种走里程碑，计划才进 plans
       if ((db && db.vaccinePlan) || e.kind === "custom") get(e.date).plans.push(e.name);

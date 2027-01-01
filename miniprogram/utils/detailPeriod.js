@@ -8,7 +8,7 @@ function range(base,period){
   const start=new Date(base+'T00:00:00')
   const end=new Date(start)
   if(period==='week')start.setDate(start.getDate()-6)
-  if(period==='month')start.setDate(1)
+  if(period==='month')start.setDate(1) // 本月从所选日期所在月的第一天开始
   return {period,fromDate:day(start),toDate:day(end),fromTime:'00:00',toTime:'23:59',expanded:false}
 }
 // Use the same half-open intervals as the detail rows, including partial sleep.

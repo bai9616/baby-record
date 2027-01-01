@@ -1,4 +1,5 @@
 {
+  "initialRenderingCache": "static",
   "enablePullDownRefresh": true,
   "navigationBarTitleText": "",
   "navigationBarBackgroundColor": "#FDFBF7",

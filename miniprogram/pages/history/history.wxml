@@ -6,11 +6,11 @@
   <view class="hint">{{busy?'加载中…':error}}</view>
   <button wx:if="{{error}}" bindtap="refresh">重试</button>
   <block wx:if="{{ready}}">
-   <view class="hint">{{published?'记录人已共享这一天的快照':'记录人未共享这一天的个人记录'}}</view>
+   <view class="hint">{{published?'记录人已共享这一天的快照':'这一天暂无共享快照'}}</view>
    <view wx:for="{{rows}}" wx:key="index" class="entry">{{item}}</view>
    <view wx:if="{{!rows.length}}" class="hint">暂无可见记录</view>
    <button wx:if="{{canPublish}}" bindtap="preview">预览本机当天记录</button>
-   <button wx:if="{{admin && published}}" bindtap="change" data-drop="yes">撤回个人记录</button>
+   <button wx:if="{{admin && published}}" bindtap="change" data-drop="yes">撤回共享快照</button>
   </block>
  </view>
  <view wx:if="{{preview}}" class="card">

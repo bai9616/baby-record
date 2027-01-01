@@ -1,4 +1,4 @@
-<view wx:if="{{resumeMessage==='pending'}}" aria-label="正在加载" class="wrap"><view class="hero-big">时光</view><view class="tjSkeleton" wx:for="{{[1,2,3]}}" wx:key="*this"></view><view class="hint" wx:if="{{slowResume}}">正在核对账号和家庭…</view></view>
+<view wx:if="{{resumeMessage==='pending'}}" aria-label="正在加载" class="wrap"><view class="hero-big">时光</view><view class="tjSkeleton" wx:for="{{[1,2,3]}}" wx:key="*this"></view><view class="hint" wx:if="{{slowResume}}">正在加载时光…</view></view>
 <view wx:elif="{{resumeMessage}}" class="card">
   <view>{{resumeMessage}}</view>
   <navigator wx:if="{{resumeLogin}}" open-type="switchTab" url="/pages/me/me">重新登录</navigator>
@@ -90,11 +90,11 @@
     </view>
     <view wx:elif="{{!family}}" class="jarTools museTools">
       <block wx:if="{{!album||albumWrite}}">
-        <view aria-label="照片" class="{{jarPanel==='photos'?'selected':''}}" bindtap="photoMenu">📷</view>
+        <view aria-label="照片" class="{{jarPanel==='photos'||drafts.length?'selected':''}}" bindtap="photoMenu">📷</view>
         <view aria-label="待办" class="{{task?'selected':''}}" bindtap="startTask">📋</view>
-        <view aria-label="成长" class="{{jarPanel==='growth'?'selected':''}}" data-panel="growth" bindtap="toggleJar">🌿</view>
+        <view aria-label="成长" class="{{jarPanel==='growth'||growthSheet?'selected':''}}" data-panel="growth" bindtap="toggleJar">🌿</view>
         <view wx:if="{{stop===1}}" bindtap="add" data-k="checkup" aria-label="产检">🩺</view>
-        <navigator wx:else hover-class="selected" hover-stay-time="350" aria-label="疫苗" url="/pages/vaccine/vaccine?day={{(calendar?calendarDate:selectedDay)||today}}">💉</navigator>
+        <navigator wx:elif="{{stop>=2}}" hover-class="selected" hover-stay-time="350" aria-label="疫苗" url="/pages/vaccine/vaccine?day={{(calendar?calendarDate:selectedDay)||today}}">💉</navigator>
       </block>
       <view aria-label="日历" class="{{calendar?'selected':''}}" bindtap="toggleCalendar">📅</view>
     </view>
@@ -104,9 +104,9 @@
       <view class="card gsheet">
         <view class="row"><text class="title">记成长</text><text data-panel="growth" bindtap="toggleJar">✕</text></view>
         <view class="growthCards">
-          <view hover-class="selected" hover-stay-time="350" bindtap="openGrowth" data-kind="growth">📏<view>身高体重</view><text wx:if="{{lastGrowth}}">上次 {{lastGrowth}}</text></view>
-          <view hover-class="selected" hover-stay-time="350" bindtap="openGrowth" data-kind="milestone">⭐<view>里程碑</view><text wx:if="{{lastMilestone}}">上次 {{lastMilestone}}</text></view>
-          <view hover-class="selected" hover-stay-time="350" bindtap="openGrowth" data-kind="diary">📔<view>日记</view><text>写一句今天的事</text></view>
+          <view hover-class="selected" hover-stay-time="350" bindtap="openGrowth" data-kind="growth">📏<view>身高体重</view><text>{{lastGrowth?'上次 '+lastGrowth:'还没量过'}}</text></view>
+          <view hover-class="selected" hover-stay-time="350" bindtap="openGrowth" data-kind="milestone">⭐<view>里程碑</view><text>{{lastMilestone?'上次 '+lastMilestone:'还没记过'}}</text></view>
+          <view hover-class="selected" hover-stay-time="350" bindtap="openGrowth" data-kind="diary">📔<view>日记</view><text>{{lastDiary?'上次 '+lastDiary+' 写过':'写一句今天的事'}}</text></view>
         </view>
         <button class="plain" data-panel="growth" bindtap="toggleJar">取消</button>
       </view>

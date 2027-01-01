@@ -1,7 +1,9 @@
 {
+  "lazyCodeLoading": "requiredComponents",
   "pages": [
     "pages/journey/journey",
     "pages/home/home",
+    "pages/supplements/index",
     "pages/timeline/timeline",
     "pages/growth/growth",
     "pages/vaccine/vaccine",

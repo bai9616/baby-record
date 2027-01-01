@@ -66,7 +66,7 @@ assert.equal(count({...day,logs:[]},'photo'),3)
 
 const xml=require('node:fs').readFileSync(require('node:path').join(__dirname,'../miniprogram/pages/timeline/timeline.wxml'),'utf8')
 assert.equal(xml.split('data-panel="todo"').length,2)
-assert.ok(xml.indexOf('今日汇总')<xml.indexOf('今日待办')&&xml.indexOf('今日待办')<xml.indexOf('quickStack'))
+assert.ok(xml.indexOf('今日待办')>=0&&xml.indexOf('今日待办')<xml.indexOf('今日汇总')&&xml.indexOf('今日汇总')<xml.indexOf('quickStack'))
 assert.ok(xml.includes('!sharedMode||house.write'))
 
 const {confirmedCard}=require('../miniprogram/utils/watch')

@@ -15,7 +15,10 @@ function headline(db,name,today){
     else if(months<12)age=months+'个月'+(rest?rest+'天':'')
     else age=Math.floor(months/12)+'岁'+(months%12?months%12+'个月':'')
   }
-  return [name||db.baby?.name,age].filter(Boolean).join(' · ')
+  // Keep the age visible even when the display name is unusually long. The stored name is never changed.
+  const label=String(name||db.baby?.name||'')
+  const chars=Array.from(label)
+  return [age&&chars.length>8?chars.slice(0,8).join('')+'…':label,age].filter(Boolean).join(' · ')
 }
 module.exports=function(name){
   try{const S=require('./store');return headline(S.load(),name,S.todayStr())}

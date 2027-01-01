@@ -35,10 +35,17 @@ function recover(token,startup){
 function resume(page,ready,startup){
   const ticket=page.resumeTicket={}
   const valid=()=>ticket===page.resumeTicket
+  function reveal(family){
+    // Prepare the new page while the previous route is still masked.
+    const before=page.data.resumeMessage
+    const result=ready(family)
+    if(valid()&&before&&page.data.resumeMessage===before)
+      page.setData({resumeMessage:'',resumeRetry:false,slowResume:false})
+    return result
+  }
   const saved=mode.enabled&&!auth.token()&&auth.stored()
   if(!saved||saved.closing){
-    if(page.data.resumeMessage)page.setData({resumeMessage:''})
-    return ready()
+    return reveal()
   }
   const token=saved.token
   const same=()=>valid()&&auth.stored()?.token===token&&!auth.stored()?.closing&&(!auth.token()||auth.token()===token)
@@ -80,8 +87,7 @@ function resume(page,ready,startup){
       }
     }
     if(valid()){
-      page.setData({resumeMessage:'',resumeRetry:false,slowResume:false})
-      return ready(family)
+      return reveal(family)
     }
   })().finally(()=>clearTimeout(hint))
 }

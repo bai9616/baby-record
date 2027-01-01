@@ -149,6 +149,7 @@ async function refresh(p,page,status){
     s.posts=posts
     s.page=r.page
     s.requested=full?undefined:page
+    s.supplementV1=me.supplementV1
     s.verified=Date.now()
     p.setData({albumLoading:false,familyHeadline:require('../../utils/familyHeadline')(me.baby),archiveScope:s.scope,albumRange:me.startDay?me.startDay+' 至 '+(me.endDay||'不限'):'',albumWrite:r.write,
       albumMore:!full&&r.page>0,albumOlder:!full&&page!==undefined,albumError:'',today:day(me.serverTime||Date.now())})
@@ -170,7 +171,7 @@ function poll(p,s){
   clearInterval(p.albumTimer)
   p.albumTimer=setInterval(()=>{
     if(!valid(p,s)||s.saving)return
-    if(Date.now()-s.verified>30000){s.posts=[];s.care=[];s.cursor=0;s.history=null;p.setData(empty);p.draw()}
+    if(Date.now()-s.verified>30000){s.posts=[];s.care=[];s.cursor=0;s.history=null;s.supplementV1=null;p.setData(empty);p.draw()}
     refresh(p,s.requested)
   },12000)
 }

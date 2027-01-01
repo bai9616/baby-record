@@ -40,7 +40,7 @@ Page({
     const a=this.albumState
     this.warm=a?.verified&&!a.running&&a.token===auth.token()?{scope:a.scope,token:a.token,at:a.verified,care:a.care,cursor:a.cursor}:null
     album.hide(this)
-    this.setData({resumeMessage:'pending',familyHeadline:''})
+    this.setData({resumeMessage:'pending',slowResume:false,familyHeadline:''})
   },
   async onPullDownRefresh(){
     try{await (this.albumState?album.refresh(this):this.onShow())}
@@ -58,15 +58,20 @@ Page({
       },complete:()=>this.setData({jarPanel:''})})
   },
   refreshFamily(){album.refresh(this)},
+  recentGrowth(day=S.todayStr()){
+    const db=this.data.album?album.database(this):S.load()
+    const rows=(db.records||[]).filter(r=>!r.deleted&&!r.review&&R.dayOf(r.ts)<=day).slice().sort((a,b)=>b.ts-a.ts)
+    const growth=rows.find(r=>r.type==='growth'),milestone=rows.find(r=>r.milestone),diary=rows.find(r=>r.type==='note'&&!r.milestone&&r.text)
+    return {growth,milestone,diary}
+  },
   toggleJar(e){
     if(this.data.family)return
     const panel=e.currentTarget.dataset.panel
     if(panel==='growth'){
-      const db=this.data.album?album.database(this):S.load()
-      const rows=db.records.slice().sort((a,b)=>b.ts-a.ts)
-      const latest=rows.find(r=>r.type==='growth')
-      const milestone=rows.find(r=>r.milestone)
-      this.setData({lastGrowth:latest?[latest.height&&latest.height+' cm',latest.weight&&latest.weight+' kg'].filter(Boolean).join(' · '):'',lastMilestone:milestone?.text||''})
+      try{
+        const {growth,milestone,diary}=this.recentGrowth()
+        this.setData({lastGrowth:growth?[growth.height&&growth.height+' cm',growth.weight&&growth.weight+' kg'].filter(Boolean).join(' · '):'',lastMilestone:milestone?.text||'',lastDiary:diary?R.dayOf(diary.ts).slice(5):''})
+      }catch(_){this.setData({lastGrowth:'',lastMilestone:'',lastDiary:''})}
     }
     this.setData({jarPanel:this.data.jarPanel===panel?'':panel})
   },
@@ -158,6 +163,12 @@ Page({
     if(this.data.album){
       if(!this.data.albumWrite||!['diary','growth','milestone'].includes(kind))return
       sheet.draftKey=Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)
+    }
+    if(kind==='growth'){
+      try{
+        const recent=this.recentGrowth(day).growth
+        if(recent){sheet.height=recent.height?String(recent.height):'';sheet.weight=recent.weight?String(recent.weight):''}
+      }catch(_){/* never populate from an unverified or inaccessible history */}
     }
     this.setData({growthSheet:sheet});this.persistDraft(sheet);
   },
@@ -374,7 +385,7 @@ Page({
     // R-045-T01 同日统一组装：照片按拍摄时间升序、日记/测量/体检/接种各一处、
     // 里程碑生成展示不写库、家人严格 family===true（逻辑在 photoTimeline 独立模块）。
     // 去重按实际展示集合：父日记不在当前成长列表页时子照片进照片墙，不漏显不重复。
-    const groups=T.dayGroups(db,{linkLogs:true,family,today,events:this.data.album||this.data.calendar?[]:V.calendarEvents(db),
+    const groups=T.dayGroups(db,{supplements:this.data.album?this.albumState?.supplementV1?.rows:db.supplementV1?.rows,linkLogs:true,family,today,events:this.data.album||this.data.calendar?[]:V.calendarEvents(db),
       shownParentIds:growthPage.map(r=>r.id),
       vaccineNames:Object.fromEntries(S.VACCINES.map(v=>[v[0],v[2]])),
       checkupNames:Object.fromEntries(S.CHECKUP_NODES.map(v=>[v[0],v[2]])),

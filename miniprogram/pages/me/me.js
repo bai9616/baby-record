@@ -19,6 +19,9 @@ Page(mode.enabled ? require('./accountPage') : {
       if (this.request === request) this.setData({status:'家庭服务暂不可用，可继续使用本机功能'})
     }
   },
+  async onPullDownRefresh(){
+    try{await this.onShow()}finally{wx.stopPullDownRefresh?.()}
+  },
   onHide() { this.request = null; this.setData({name:'',baby:'',status:''}) },
   onUnload() { this.request = null }
 })

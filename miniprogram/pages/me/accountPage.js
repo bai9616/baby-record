@@ -6,7 +6,7 @@ function resetViews(){
 const {call}=auth
 const empty = {familyHeadline:'',previewAvailable:false,pendingCount:0,feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
 module.exports = {
-  data:{...empty,restoring:!!auth.stored(),accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
+  data:{...empty,restoring:true,accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
   async previewAccess(op){
     const session=auth.token()
     if(!session||!this.active||this.previewBusy)return
@@ -29,22 +29,9 @@ module.exports = {
     try{if(this.session)await this.run(this.pendingClose?'progress':'read')
     else await this.onShow()}finally{wx.stopPullDownRefresh?.()}
   },
-  rememberChild(){
-    this.childReturn={epoch:typeof getApp==='function'?getApp()?.foregroundEpoch:0,session:auth.token(),time:Date.now()}
-  },
   onShow(){
-    const child=this.childReturn
-    this.childReturn=null
-    const epoch=typeof getApp==='function'?getApp()?.foregroundEpoch:0
     this.active=true
-    if(this.session&&this.session!==auth.token())this.setData({...empty,restoring:!!auth.stored()})
-    if(child&&child.epoch===epoch&&child.session===this.session&&this.session&&this.session===auth.token()&&this.cachedChild&&!auth.invite&&!this.pendingClose){
-      this.setData({...this.cachedChild,restoring:false})
-      this.cachedChild=null
-      this.refreshPendingCount()
-      return
-    }
-    this.cachedChild=null
+    // A child page may outlive a remote sign-out. Revalidate before showing profile data.
     this.setData({...empty,restoring:!!(auth.token()||auth.stored())})
     this.pendingClose=false
     this.currentScope=null
@@ -62,11 +49,7 @@ module.exports = {
     this.copyTicket=null
     this.quick=false
     this.ticket=null
-    const keep=this.childReturn&&Date.now()-this.childReturn.time<2000&&!this.data.busy&&this.session&&this.session===auth.token()&&this.data.profile&&!this.pendingClose
-    this.cachedChild=keep?{profile:this.data.profile,familyHeadline:this.data.familyHeadline,
-      familyTitle:this.data.familyTitle,familyCount:this.data.familyCount,bound:this.data.bound,ownLocal:this.data.ownLocal}:null
-    if(!keep)this.childReturn=null
-    this.setData({...empty,restoring:!!auth.token()})
+    this.setData({...empty,restoring:!!(auth.token()||auth.stored())})
   },
   onUnload(){this.onHide()},
   async run(op,fields) {
@@ -143,8 +126,8 @@ module.exports = {
     } catch(err) {
       if(ticket!==this.ticket)return
       if(err.message==='请重新登录'){
-        this.session=null;auth.set(null);this.pendingClose=false;this.setData(empty)
-        try{auth.remember(null);resetViews()}catch(_){this.setData({error:'请检查本机存储'})}
+        auth.invalidate(this.session);this.session=null;this.pendingClose=false;this.setData({...empty,restoring:false})
+        try{resetViews()}catch(_){this.setData({error:'请检查本机存储'})}
       }
       this.setData({busy:false,restoring:!!this.session&&!this.data.profile,error:err.message,checking:!!this.pendingClose})
     }

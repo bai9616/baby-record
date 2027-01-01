@@ -74,12 +74,13 @@ async function test(){
   await page.run('login')
   const beforeReturn=calls
   const currentProfile=page.data.profile.number
-  page.rememberChild()
   page.onHide()
   assert.equal(page.data.profile,null)
-  page.onShow()
+  const returnLoad=page.onShow()
+  assert.equal(page.data.profile,null)
+  await returnLoad
   assert.equal(page.data.profile.number,currentProfile)
-  assert.equal(calls,beforeReturn)
+  assert.equal(calls,beforeReturn+1)
   page.edit()
   page.input({detail:{value:'迟到的资料'}})
   const editing=page.save()

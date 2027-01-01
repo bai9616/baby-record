@@ -1,0 +1,34 @@
+<view class="wrap">
+  <view class="hero-big">管理补剂</view>
+  <view wx:if="{{loading}}">正在读取…</view>
+  <view wx:elif="{{!write&&!error}}" class="hint">当前只能查看家庭计划</view>
+  <view wx:if="{{error}}" class="warn">{{error}}</view>
+  <block wx:if="{{!form}}">
+    <view wx:if="{{undo}}" class="row">种类已删除，历史仍保留<button size="mini" bindtap="undo">撤销</button></view>
+    <view wx:for="{{plans}}" wx:key="id" wx:for-item="p" class="card">
+      <view class="row">🍋 {{p.items.length>1?'轮换 · ':''}}{{p.every===1?'每天':'每 '+p.every+' 天'}} · {{p.at}}<button wx:if="{{write}}" size="mini" data-id="{{p.id}}" bindtap="open">编辑</button></view>
+      <view class="hint">{{p.start}} 开始 · {{p.note}}</view>
+      <view class="line" wx:for="{{p.items}}" wx:key="id">
+        <view>{{item.label}} {{item.id===p.today?'· 今天':''}}</view>
+        <view class="row" wx:if="{{write}}">
+          <button wx:if="{{p.items.length>1&&item.id!==p.today&&p.start<=today}}" size="mini" data-id="{{p.id}}" data-item="{{item.id}}" bindtap="shift">今天改吃这个</button>
+          <button aria-label="删除" size="mini" data-id="{{p.id}}" data-item="{{item.id}}" bindtap="remove">🗑️</button>
+        </view>
+      </view>
+    </view>
+    <button wx:if="{{write}}" class="primary-btn" bindtap="open">＋ 添加补剂</button>
+  </block>
+  <view wx:else class="card">
+    <view wx:for="{{form.items}}" wx:key="id" class="line">
+      <input class="field" maxlength="30" placeholder="补剂名称" value="{{item.name}}" data-i="{{index}}" data-field="name" bindinput="input"/>
+      <view class="row">每次<input class="field" type="digit" value="{{item.qty}}" data-i="{{index}}" data-field="qty" bindinput="input"/><picker range="{{units}}" value="{{item.unitIndex||0}}" data-i="{{index}}" data-field="unit" bindchange="input">{{item.unit}} ⌄</picker></view>
+    </view>
+    <button size="mini" bindtap="add">＋ 加入同组轮换</button>
+    <view class="hint">按上面顺序每次一种，间隔填 1 每天轮换，填 2 隔天一次。</view>
+    <view class="row">每<input class="field" type="number" maxlength="3" value="{{form.every}}" data-field="every" bindinput="input"/>天一次</view>
+    <picker mode="date" value="{{form.start}}" data-field="start" bindchange="input">开始日期　{{form.start}} ›</picker>
+    <picker mode="time" value="{{form.at}}" data-field="at" bindchange="input">提醒时间　{{form.at}} ›</picker>
+    <input class="field" placeholder="备注（家庭计划内可见）" value="{{form.note}}" maxlength="200" data-field="note" bindinput="input"/>
+    <view class="row"><button bindtap="cancel">取消</button><button disabled="{{busy}}" bindtap="save">保存</button></view>
+  </view>
+</view>

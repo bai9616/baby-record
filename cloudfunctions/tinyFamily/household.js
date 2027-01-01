@@ -1,3 +1,36 @@
+const Sup=require('./supplements')
+function supplementView(g,m,now=Date.now()){
+  if(!g.baby||g.stopped||!active(m)||g.clearingAlbum)return {}
+  const box=Sup.state(g.supplementV1)
+  if(m.role!=='viewer')return {supplementV1:box}
+  const rows=box.rows.filter(r=>visible(m,r.ts))
+  return {supplementV1:{rev:box.rev,rows,plans:visible(m,now)?box.plans.map(p=>({...p,note:''})):[]}}
+}
+async function changeSupplement(tx,g,m,e,now){
+  check(g.baby&&!g.stopped&&active(m)&&['owner','admin','writer'].includes(m.role),'当前家庭不可写')
+  const op=e.operation
+  check(op&&Number.isSafeInteger(op.rev))
+  const box=Sup.state(g.supplementV1)
+  const old=box.rows.find(r=>r.id===op.target)
+  if(op.action==='edit'&&old){
+    check(g.members.every(x=>!active(x)||visible(x,old.ts)===visible(x,op.ts)),'修改不能跨越成员授权边界')
+  }
+  let next
+  if(op.action==='undo'){
+    const u=g.supplementUndo
+    check(u&&u.by===m.id&&u.scope===e.scope&&u.rev===box.rev&&op.rev===box.rev&&u.until>=now,'已发生变化，不能撤销')
+    next=Sup.state({...box,rev:box.rev+1,[u.field]:[...box[u.field].filter(x=>x.id!==u.value.id),u.value]})
+  }else next=Sup.apply(box,op,m.id,now)
+  const field=op.action==='delete'?'rows':'plans'
+  const value=box[field].find(r=>r.id===op.target)
+  if(value&&['delete','remove','plan'].includes(op.action)){
+    g.supplementUndo={field,value,rev:next.rev,by:m.id,scope:e.scope,until:now+60000}
+  }else delete g.supplementUndo
+  g.supplementV1=next
+  check(Buffer.byteLength(JSON.stringify(g))<900000,'家庭存储空间不足，本次未保存')
+  await tx.set('house:'+g.id,g)
+  return {supplementV1:next}
+}
 const {id,digest,check,mutate}=require('./sharedRows')
 function label(s){
   check(typeof s==='string'&&s.trim()&&s.trim().length<=12&&!/[\x00-\x1f]/.test(s),'请填写 1 至 12 字的称呼')
@@ -23,12 +56,12 @@ const membership=uid=>'membership:'+uid
 const active=m=>!['pending','offered'].includes(m.role)
 const manager=m=>['owner','admin'].includes(m.role)
 const scope=(g,m)=>[g.id,g.baby?.id||'empty',m.id,m.epoch].join('.')
-function info(g,m){
+function info(g,m,now){
   const basic={role:m.role,scope:scope(g,m),member:m.id}
   if(!active(m))return {role:m.role,scope:basic.scope}
   const past=g.past
   const shared=past?.live&&!g.stopped
-  return {...basic,
+  return {...basic,...supplementView(g,m,now),
     ...(shared||m.role==='owner'&&past?{past:{id:past.id,live:!!shared,
       pages:past.pages,birth:shared&&m.role!=='viewer'?past.birth:'',
       author:past.author===m.id,removing:!!past.removing}}:{}),
@@ -136,7 +169,7 @@ async function household(tx,uid,owner,e,now){
   const m=g?.members.find(x=>x.uid===uid)
   check(m,'家庭关系异常，请核对')
   if(action==='status'){
-    const state=info(g,m)
+    const state=info(g,m,now)
     if(active(m))state.serverTime=now
     if(state.owner&&!g.baby&&baby?.name)state.suggestedBaby=baby.name
     if(e.startup==='journey'&&state.member&&state.baby&&!g.stopped&&!g.clearingAlbum){
@@ -147,6 +180,7 @@ async function household(tx,uid,owner,e,now){
   }
   check(!g.clearingAlbum||action==='dissolve','解散处理中，请由所有者继续解散')
   check(e.scope===scope(g,m),'家庭授权已变化，请刷新')
+  if(action==='supplement')return changeSupplement(tx,g,m,e,now)
   if(['pastRead','pastPhoto','pastBegin','pastAppend','pastFinish','pastRemove'].includes(action)){
     check(active(m))
     return require('./historyShare')(tx,g,m,e,now)

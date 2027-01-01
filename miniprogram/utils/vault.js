@@ -124,6 +124,12 @@ async function stage(payload,base,commit,alive){
             if(!Array.isArray(a.rows))throw Error('家庭档案损坏')
             db.familyArchives={...db.familyArchives,[fingerprint(a)]:a}
           }
+          require('./supplementClient').protectRestore(db,S.load())
+          if(payload.meta?.supplement){
+            const a=payload.meta.supplement
+            require('./supplements').state(a.box)
+            db.supplementArchives={...db.supplementArchives,[fingerprint(a)]:a}
+          }
           S.save(db)
           temp.length=0
         }
