@@ -38,3 +38,5 @@ Codex 按107项验收表+8件决策做业务接入，缺项不报完成，模拟
 
 ## R-052 定稿接入 2027-01-01（Codex，暂缓）
 本地 codex/muse-final-0101 业务 1762a03590b3e341c59d543ef8aabfcca0cb3dfe，隔离包 ../.tj-dual-rc-TOT1Z7，配置与证据见 .ai/acceptance/muse-0101.md。模拟完成，不代签。预览授权和真机未验。执行 GitHub main 2fb3508 总则与 V1.2，优先于历史轮次规则。
+
+R-052-PREVIEW-01 新增两个函数已回读一致，HTTPS 已接通，网关本机预检范围和本人令牌联调待验，详见 .ai/acceptance/muse-0101.md 末节。
