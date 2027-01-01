@@ -67,7 +67,7 @@ Page(shared.bind({
     const {records}=this.careData(), day=this.data.selectedDay
     const trend=I.sleepTrend(records,day,7), dn=I.sleepDayNight(records,day)
     const summary=I.daySummary(records,day,Date.now())
-    const wake=records.filter(r=>r.type==='sleep'&&r.endTs).sort((a,b)=>b.endTs-a.endTs)[0]
+    const wake=records.filter(r=>r.type==='sleep'&&r.endTs&&(this.data.isToday||require('../../utils/route').dayOf(r.endTs)===day)).sort((a,b)=>b.endTs-a.endTs)[0]
     let todos=[]
     if(this.data.house?.write&&!require('../../utils/accountMode').gate){
       try{todos=M.todayTodos(S.load(),S.todayStr())}catch(_){}
@@ -140,7 +140,7 @@ Page(shared.bind({
     const sleepTrend = I.sleepTrend(db.records, selectedDay, 7);
     const week = careWeek(db.records, sleepTrend);
     const selected = week.rows[6];
-    this.setData({lastDiaper:db.records.filter(r=>r.type==='diaper').sort((a,b)=>b.ts-a.ts)[0]?.kind||''})
+    const sameDay=ts=>selectedDay===today||require('../../utils/route').dayOf(ts)===selectedDay
     summary.knownMl = selected.ml || null;
     summary.feedMl = selected.ml;
     summary.feedCount = selected.feeds;
@@ -153,18 +153,18 @@ Page(shared.bind({
       if (g && g.day === r.day) g.items.push(r);
       else groups.push({ day: r.day, items: [r] });
     }
-    const lastFeed = summary.lastFeed
-    const diaper=db.records.filter(r=>r.type==='diaper'&&!r.deleted&&!r.review).sort((a,b)=>b.ts-a.ts)[0]
+    const lastFeed = summary.lastFeed&&sameDay(summary.lastFeed.ts)?summary.lastFeed:null
+    const diaper=db.records.filter(r=>r.type==='diaper'&&sameDay(r.ts)&&!r.deleted&&!r.review).sort((a,b)=>b.ts-a.ts)[0]
     const fmt=require('../../utils/recordDisplay').fmt
     const ago=r=>fmt((Date.now()-r.ts)/60000)+'前'
     const todos = M.todayTodos(db, today);
-    const lastSleep = db.records.filter(r => r.type === "sleep" && r.endTs).slice().sort((a, b) => b.endTs - a.endTs)[0];
+    const lastSleep = db.records.filter(r => r.type === "sleep" && r.endTs && sameDay(r.endTs)).slice().sort((a, b) => b.endTs - a.endTs)[0];
     this.setData({
       selectedDay, isToday: selectedDay === today, summary,breastText:S.fmtDuration(summary.breastMin),
       lastFeedMl:lastFeed?.kind==='奶粉'&&!lastFeed.mlMissing?Number(lastFeed.ml)||0:0,
-      lastDiaperText:diaper?S.fmtTime(diaper.ts)+' · '+diaper.kind+' · '+ago(diaper):'暂无',
+      lastDiaper:diaper?.kind||'',lastDiaperText:diaper?S.fmtTime(diaper.ts)+' · '+diaper.kind+' · '+ago(diaper):'暂无',
       lastSleepText:lastSleep?S.fmtTime(lastSleep.endTs)+' · '+ago({ts:lastSleep.endTs}):'暂无',
-      feedGap:summary.feedIntervalMin==null?'':fmt(summary.feedIntervalMin),
+      feedGap:!lastFeed||summary.feedIntervalMin==null?'':fmt(summary.feedIntervalMin),
       lastWake: db.sleepingStart ? "正在睡 · " + S.fmtTime(db.sleepingStart) + " 入睡"
         : lastSleep ? "上次醒来 · " + S.fmtDay(lastSleep.endTs) + " " + S.fmtTime(lastSleep.endTs) : "还没记过睡眠",
       feedPresets: I.feedPresets(db),
@@ -290,6 +290,25 @@ Page(shared.bind({
   dismissUndo() { this.setData({ undo: null }); },
   openVaccine(e) {
     wx.navigateTo({url:'/pages/vaccine/vaccine?day='+e.currentTarget.dataset.day})
+  },
+  editTodo(e){
+    if(this.data.sharedMode&&!this.data.house?.write)return
+    const id=e.currentTarget.dataset.id, ticket=this.resumeTicket
+    const original=S.load().reminders.find(r=>r.id===id)
+    if(!original)return
+    wx.showModal({title:'编辑待办',editable:true,content:original.title,confirmText:'保存',success:r=>{
+      if(!r.confirm||ticket!==this.resumeTicket||this.data.sharedMode&&!this.data.house?.write)return
+      const title=(r.content||'').trim()
+      if(!title||title.length>60)return wx.showToast({title:'请填写 1 至 60 个字',icon:'none'})
+      try{
+        S.commitLatest(db=>{
+          const row=db.reminders.find(x=>x.id===id)
+          if(!row||S.stableStringify(row)!==S.stableStringify(original))throw Error()
+          row.title=title
+        })
+        this.onShow()
+      }catch(_){wx.showToast({title:'保存失败，请刷新重试',icon:'none'})}
+    }})
   },
   toggleTodo(e) {
     const db = S.load(), key = S.todayStr() + "|" + e.currentTarget.dataset.key;
@@ -424,15 +443,13 @@ Page(shared.bind({
     if(!d||d.error||!d.rows.length)return
     const data=[d.title,d.fromDate+' '+d.fromTime+' — '+d.toDate+' '+d.toTime,...d.rows.map(r=>[r.dayText,r.timeText,r.title,r.sub].filter(Boolean).join(' '))].join('\n')
     const ticket=this.resumeTicket
-    wx.showModal({title:'复制记录',content:'将所选范围的时间和记录复制到剪贴板，不包含备注和家人姓名。',confirmText:'复制',success:r=>{
-      if(r.confirm&&this.data.detail===d&&this.resumeTicket===ticket)wx.setClipboardData({data,showToast:false,success:()=>{
+    wx.setClipboardData({data,showToast:false,success:()=>{
         if(this.resumeTicket!==ticket)return
         const when=d.fromDate+' '+d.fromTime+' 至 '+d.toDate+' '+d.toTime
         this.setData({copyHint:'已复制'+when+'共'+d.rows.length+'条，粘贴到AI助手里就能看规律；以后点这里直接分析，不用复制'})
         clearTimeout(this.copyTimer)
         this.copyTimer=setTimeout(()=>this.setData({copyHint:''}),4200)
-      }})
-    }})
+      },fail:()=>wx.showToast({title:"复制失败，请重试",icon:"none"})})
   },
   openDetail(e) {
     const type = e.currentTarget.dataset.type;
@@ -471,7 +488,7 @@ Page(shared.bind({
         : d.type === "sleep" && r.awakeBeforeMin !== null ? "睡前清醒 " + S.fmtDuration(r.awakeBeforeMin) : "" }));
     const chronological=rows.slice().sort((a,b)=>a.ts-b.ts)
     const water=rows.filter(x=>x.kind==='喝水')
-    this.setData({ detail: { ...d, waterMl:water.reduce((sum,x)=>sum+(Number(x.ml)||0),0),waterCount:water.length,graph:Period.graph(rows,d.type),rows, visibleRows:d.expanded?chronological:chronological.slice(0,10),trend:d.period==='day'?[]:Period.trend(this.careData().records,d.type,from,to),stats: {...out.stats,breastText:S.fmtDuration(out.stats.breastMin),sleepText:S.fmtDuration(out.stats.sleepMin)}, error: "" } });
+    this.setData({ detail: { ...d, waterMl:water.reduce((sum,x)=>sum+(Number(x.ml)||0),0),waterCount:water.length,graph:Period.graph(rows,d.type,from,to),rows, visibleRows:d.expanded?chronological:chronological.slice(0,10),trend:d.period==='day'?[]:Period.trend(this.careData().records,d.type,from,to),stats: {...out.stats,breastText:S.fmtDuration(out.stats.breastMin),sleepText:S.fmtDuration(out.stats.sleepMin)}, error: "" } });
   },
   editDetail(e) { const { id } = e.currentTarget.dataset;
     if(this.data.sharedMode)return shared.changeDetail(this,id,"edit");
@@ -509,9 +526,7 @@ Page(shared.bind({
     const {late,sharedMode,house}=this.data
     if(!late||late.editId||sharedMode&&(!house?.write||!this.ledger?.scope))return
     const kind=e.currentTarget.dataset.kind
-    if(kind==='growth')return this.setData({late:{...late,tab:'growth',error:''}})
-    if(kind!=='diary')return
-    require('../../utils/growthHandoff').open(kind,late.date,sharedMode?this.ledger.scope:'')
+    if(['growth','diary'].includes(kind))this.setData({late:{...late,tab:kind,error:'',savedMsg:''}})
   },
   closeLate() {
     const {late}=this.data
@@ -534,28 +549,30 @@ Page(shared.bind({
     const height=String(late.height||'').trim(),weight=String(late.weight||'').trim()
     const fail=error=>{if(this.data.late===late)this.setData({late:{...late,error}})}
     if(!Number.isFinite(ts)||ts>Date.now())return fail('请核对补录日期')
-    if(!height&&!weight||[height,weight].some(v=>v&&(!/^\d{1,3}(?:\.\d{1,2})?$/.test(v)||+v<=0)))return fail('请核对身高或体重')
+    const diary=late.tab==='diary',body=String(late.diary||'').trim()
+    if(diary&&(!body||body.length>300))return fail('请填写 1 至 300 字的日记')
+    if(!diary&&(!height&&!weight||[height,weight].some(v=>v&&(!/^\d{1,3}(?:\.\d{1,2})?$/.test(v)||+v<=0))))return fail('请核对身高或体重')
     this.lateSaving=true
     try{
-      const text=[height&&height+' cm',weight&&weight+' kg'].filter(Boolean).join(' · ')
+      const text=diary?body:[height&&height+' cm',weight&&weight+' kg'].filter(Boolean).join(' · ')
       if(this.data.sharedMode){
         const s=this.ledger,auth=require('../../utils/session')
         if(!s?.me?.write||s.token!==auth.token()||!s.scope)return fail('请重新核对家庭授权')
-        const key=JSON.stringify([s.scope,ts,text])
+        const key=JSON.stringify([s.scope,late.tab,ts,text])
         if(this.sizeOp?.key!==key)this.sizeOp={key,id:Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)}
         const stop=require('../../utils/route').current(S.load())
-        await auth.request('postMoment',{scope:s.scope,confirm:true,stage:stop<0?3:stop,day:date,time,kind:'growth',text,photo:'',opId:this.sizeOp.id})
+        await auth.request('postMoment',{scope:s.scope,confirm:true,stage:stop<0?3:stop,day:date,time,kind:late.tab,text,photo:'',opId:this.sizeOp.id})
         this.sizeOp=null
         if(this.ledger!==s||s.token!==auth.token())return
-      }else S.commitLatest(db=>db.records.push({id:S.uid(),type:'growth',height,weight,text,ts}))
-      if(this.data.late===late)this.setData({late:keep?{...late,height:'',weight:'',error:'',savedMsg:'已保存'}:null})
+      }else S.commitLatest(db=>db.records.push(diary?{id:S.uid(),type:'note',family:false,text,ts}:{id:S.uid(),type:'growth',height,weight,text,ts}))
+      if(this.data.late===late)this.setData({late:keep?{...late,diary:'',height:'',weight:'',error:'',savedMsg:'已保存'}:null})
     }catch(err){fail(err.message||'保存失败，请重试')}finally{this.lateSaving=false}
   },
   saveLate(e) {
     const keep = !!(e && e.currentTarget && e.currentTarget.dataset.keep);
     if (this.lateSaving || !this.data.late) return;
     const late = this.data.late;
-    if(late.tab==='growth')return this.saveSize(late,keep)
+    if(['growth','diary'].includes(late.tab))return this.saveSize(late,keep)
     let input;
     if (late.tab === "sleep") input = { type: "sleep",
       startTs: X.parseDateTime(late.startDate, late.startTime), endTs: X.parseDateTime(late.endDate, late.endTime), note: late.note };
@@ -608,14 +625,22 @@ Page(shared.bind({
       applyMls: "", rows: [], error: "", msg: "" } });
   },
   closeBatch() { this.setData({ batch: null }); },
-  batchInput(e) { this.setData({ batch: { ...this.data.batch, [e.currentTarget.dataset.k]: e.detail.value, error: "" } }); },
+  batchInput(e) {
+    const batch={...this.data.batch,[e.currentTarget.dataset.k]:e.detail.value,error:''}
+    if(batch.rows.length&&e.currentTarget.dataset.k!=='applyMls')batch.changed=true
+    const times=X.splitTokens(batch.times),amounts=X.splitTokens(batch.mls)
+    batch.pairs=times.map((t,i)=>t+' → '+(amounts.length===1?amounts[0]:amounts[i]||'待填')+' ml').join('，')
+    if(amounts.length>1&&times.length!==amounts.length)batch.error='奶量个数与时间个数不一致'
+    this.setData({batch})
+  },
   batchPreview(append) {
     const b = this.data.batch;
     const built = X.buildBatchRows(b.date, b.times, b.mls, (b.rows || []).length)
       .map(r => ({ ...r, key: S.uid() }));
-    const rows = append ? (b.rows || []).concat(built) : built;
+    if(!built.length)return this.setData({batch:{...b,error:"请先填写时间"}})
+    const rows = append===true ? (b.rows || []).concat(built) : built;
     const checked = X.validateBatchRows(rows, this.careData(true).records, Date.now());
-    this.setData({ batch: { ...b, rows: checked, error: "", msg: append ? "已追加，可继续换日期添加" : "" } });
+    this.setData({ batch: { ...b, changed:false, rows: checked, error: "", msg: append===true ? "已追加，可继续换日期添加" : "" } });
   },
   batchAppend() { this.batchPreview(true); },
   batchToggle(e) { const key = e.currentTarget.dataset.key;
@@ -630,6 +655,7 @@ Page(shared.bind({
       error: out.ok ? "" : out.error } });
   },
   confirmBatch() {
+    if(this.data.batch?.changed)return this.setData({batch:{...this.data.batch,error:'输入有变化，请先核对列表或跨日追加'}})
     if (this.batchSaving || !this.data.batch || !require('../../utils/feeding').allowFormula(this.data.feeding?.mode)) return;
     const b = this.data.batch;
     let rows = X.validateBatchRows(b.rows, this.careData(true).records, Date.now());

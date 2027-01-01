@@ -264,7 +264,9 @@ function remove(p,target){
   if(!valid(p,s)||!p.data.albumWrite||!post?.own)return
   const page=post.page??s.page
   wx.showModal({title:'删除这条时光？',content:'家人将无法继续查看，本机原图不受影响。',success:r=>{
-    if(r.confirm&&valid(p,s))change(p,'withdrawMoment',{target,page,version:post.version})
+    if(r.confirm&&valid(p,s))p.scheduleRemoval(()=>{
+      if(valid(p,s)&&p.data.albumWrite)change(p,'withdrawMoment',{target,page,version:post.version})
+    })
   }})
 }
 // Only rendered pixels leave the device. Never upload a path, original file or EXIF.

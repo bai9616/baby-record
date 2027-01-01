@@ -1,7 +1,7 @@
 const mode=require('./accountMode')
 const auth=require('./session')
 function needed(db){
-  if(!mode.familyOnly||!auth.token()||auth.invite||auth.familyVerified())return false
+  if(!mode.familyOnly||!auth.token()||auth.invite||auth.associated()||auth.familyVerified())return false
   return require('./route').current(db)<0&&!db.baby?.birth&&!db.due&&!db.records.length
 }
 function guard(){
@@ -17,6 +17,7 @@ function secondary(){
   if(!mode.familyOnly)return false
   let url='/pages/me/me'
   if(auth.token()){
+    if(!auth.invite&&auth.familyVerified())return false
     try{
       const db=require('./store').load()
       if(require('./route').current(db)>=0||db.baby?.birth||db.due||db.records.length)return false

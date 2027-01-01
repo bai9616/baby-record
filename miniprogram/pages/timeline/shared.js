@@ -48,7 +48,7 @@ function offline(p,date){
   const sharedView=L.view(rows,date||today,house)
   const groups=groupRows(rows,house)
   const d=sharedView.today
-  const last=rows.filter(x=>['milk','breast','feeding','expressed','readyMilk'].includes(x.type)&&x.ts<=Date.now()).sort((a,b)=>b.ts-a.ts)[0]
+  const last=rows.filter(x=>(!date||date===today||L.day(x.ts)===date)&&['milk','breast','feeding','expressed','readyMilk'].includes(x.type)&&x.ts<=Date.now()).sort((a,b)=>b.ts-a.ts)[0]
   p.setData({house,groups,sharedDay:date||today,sharedToday:today,selectedDay:date||today,isToday:!date||date===today,
     sharedView,lastFeed:last?L.dateTime(last.ts)+' · '+L.describe(last):'暂无',summary:{recordCount:sharedView.details.length,feedMl:d.milk,feedCount:d.feeds,diaperTotal:d.diapers,missingMl:d.unknown},
     sleepToday:display.fmt(d.sleep),daySleep:display.fmt(d.sleep)})
@@ -94,10 +94,11 @@ function render(p){
   const feeding=require('../../utils/feeding').view({...q,records:rows.filter(r=>!r.deleted&&!r.review).map(asRecord).map(r=>({...r,babyId:s.scope}))},s.scope)
   p.careRows=rows
   p.careById=new Map(rows.map(r=>[r.id,r]))
-  const recap=display.recent(rows,clock(p),t=>L.dateTime(t).slice(-5),L.describe)
+  const currentDay=p.data.sharedDay===today
+  const recap=display.recent(currentDay?rows:rows.filter(r=>L.day(r.ts)===p.data.sharedDay&&(!r.end||L.day(r.end)===p.data.sharedDay)),clock(p),t=>L.dateTime(t).slice(-5),L.describe)
   const recent=recap.lastFeedMl
   if(recent)feeding.amounts.formula=recent
-  const lastDiaper=rows.filter(x=>x.type==='diaper'&&!x.deleted&&!x.review).sort((a,b)=>b.ts-a.ts)[0]
+  const lastDiaper=rows.filter(x=>x.type==='diaper'&&(currentDay||L.day(x.ts)===p.data.sharedDay)&&!x.deleted&&!x.review).sort((a,b)=>b.ts-a.ts)[0]
   p.setData({feeding,lastDiaper:lastDiaper?diaper(lastDiaper.value):''})
   const presets=p.customPresets||[...new Set([recent,...(p.personalPresets||[]),60,90,120,150,180].filter(Boolean))].slice(0,5)
   const sharedView=L.view(rows,p.data.sharedDay,s.me)
@@ -110,7 +111,7 @@ function render(p){
   const timer=sharedView.timer
   const dur=minutes(require('../../utils/liveSleep')(sharedView.today.sleep,timer&&!timer.review?timer.ts:null,p.data.sharedDay,clock(p),Date.parse(p.data.sharedDay+'T00:00:00+08:00')))
   p.setData({familyHeadline:require('../../utils/familyHeadline')(s.me.baby),familyLoading:false,selectedDay:p.data.sharedDay,isToday:p.data.sharedDay===today,
-    feedPresets:presets,lastFeedMl:recent,daySleep:dur,sleepToday:dur,sleeping:!!timer,
+    feedPresets:presets,lastFeedMl:recent,daySleep:dur,sleepToday:dur,sleeping:currentDay&&!!timer,
     sleepStartTime:timer?L.dateTime(timer.ts).slice(-5):'',sleepingDur:timer?minutes(Math.max(0,Math.floor((clock(p)-timer.ts)/60000))):'',
     ...recap,
     groups,summary:{recordCount:sharedView.details.filter(r=>!r.review).length,knownMl:sharedView.today.milk||null,breastMin:sharedView.today.breast,feedMl:sharedView.today.milk,feedCount:sharedView.today.feeds,diaperTotal:sharedView.today.diapers,missingMl:sharedView.today.unknown},

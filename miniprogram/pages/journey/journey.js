@@ -29,9 +29,9 @@ Page({
     this.setData({drafts:[],reports:[],readyCount:0,pendingCount:0,skipped:0})
     if(wx.hideLoading)wx.hideLoading()
   },
-  onUnload(){clearTimeout(this.flightTimer);this.lastBrowse=null;this.resumeTicket=null;album.hide(this);this.invalidateImport()},
+  onUnload(){clearTimeout(this.removeTimer);this.removeTimer=null;clearTimeout(this.flightTimer);this.lastBrowse=null;this.resumeTicket=null;album.hide(this);this.invalidateImport()},
   onPageScroll(e){this.lastTop=e.scrollTop},
-  onHide(){this.resumeTicket=null;this.span=this.delta=0;clearTimeout(this.flightTimer)
+  onHide(){this.undoRemoval();this.resumeTicket=null;this.span=this.delta=0;clearTimeout(this.flightTimer)
     this.setData({flight:null,pinching:false,compression:0,expansion:0})
     if(this.albumState&&this.data.album)this.lastBrowse={scrollTop:this.lastTop||0,token:this.albumState.token,scope:this.albumState.scope,olderHistory:!!this.data.olderHistory,axisDate:this.data.axisDate||'',stop:this.data.stop,calendar:this.data.calendar,month:this.data.month,legend:this.data.legend,calendarDate:this.data.calendarDate,selectedDay:this.data.selectedDay,limit:this.data.limit,openDays:this.data.openDays,foldAll:this.data.foldAll}
     else if(!this.data.first&&!this.data.family&&!accountMode.familyOnly)this.keepBrowse=true
@@ -291,17 +291,35 @@ Page({
       this.setData({growthSheet:{...sheet,error:'保存失败，草稿已保留，请重试'}});
     }finally{this.growthSaving=false;}
   },
+  undoRemoval(){
+    clearTimeout(this.removeTimer)
+    this.removeTimer=null
+    if(this.data.pendingRemoval)this.setData({pendingRemoval:false})
+  },
+  scheduleRemoval(run){
+    if(this.removeTimer)return tip('请先处理上一条删除')
+    this.setData({pendingRemoval:true})
+    const token=auth.token(),ticket=this.resumeTicket
+    this.removeTimer=setTimeout(()=>{
+      this.undoRemoval()
+      if(token===auth.token()&&ticket===this.resumeTicket)run()
+    },5000)
+  },
   deleteGrowth(e){
     if(this.data.album)return album.remove(this,e.currentTarget.dataset.id)
     if(this.data.family)return;
     const id=e.currentTarget.dataset.id;
+    const base=S.stableStringify(S.load().records.filter(r=>r.id===id||r.parentId===id))
+    const ticket=this.resumeTicket
     wx.showModal({title:'删除这条成长记录？',content:'关联照片副本一并删除，不删手机相册原件。',
       confirmText:'删除',confirmColor:'#d93a2b',success:res=>{
-        if(!res.confirm)return;
+        if(!res.confirm||ticket!==this.resumeTicket)return;
+        this.scheduleRemoval(()=>{
         const paths=[];
         try{
           S.commitLatest(db=>{
-            const main=db.records.find(r=>r.id===id);if(!main)return false;
+            if(base!==S.stableStringify(db.records.filter(r=>r.id===id||r.parentId===id)))throw Error()
+            const main=db.records.find(r=>r.id===id);if(!main)throw Error();
             db.records.filter(r=>r.type==='photo'&&r.parentId===id).forEach(r=>paths.push(r.photoPath));
             if(main.photoPath)paths.push(main.photoPath);
             db.records=db.records.filter(r=>r.id!==id&&!(r.type==='photo'&&r.parentId===id));
@@ -310,6 +328,7 @@ Page({
         paths.forEach(path=>{if(path&&!S.load().records.some(r=>r.photoPath===path))
           S.deletePhotoFile(path).then(ok=>{if(!ok)C.enqueue(path);});});
         this.draw();tip('已删除');
+        })
       }});
   },
   draw(){

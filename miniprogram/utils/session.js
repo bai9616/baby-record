@@ -13,7 +13,7 @@ async function call(op,session,fields={}) {
   return result
 }
 
-let current=null, selected=false, verified=false
+let current=null, selected=false, verified=false, associated=false
 const memoryKey='tinyjar-session-v2'
 function stored(){
   try{
@@ -30,6 +30,7 @@ function remember(token,closing=false,optIn=false){
 function set(token,number){
   require('./localScope').identity(number)
   if(current!==token){
+    associated=false
     verified=false
     selected=false
     try{if(number)selected=wx.getStorageSync?.('tj-selected:'+number)===true}catch(_){}
@@ -37,7 +38,8 @@ function set(token,number){
   current=token
 }
 function confirmFamily(h){
-  verified=!!(current&&h?.member&&h.baby&&!h.stopped&&h.role!=='pending')
+  associated=!!(current&&h&&(h.member||h.stopped||h.role==="pending"))
+  verified=!!(current&&h?.member&&typeof h.baby==="string"&&h.baby.trim()&&!h.stopped&&h.role!=='pending')
   select(verified)
   return verified
 }
@@ -124,4 +126,4 @@ function flush(){
   }).finally(()=>{flushing=null})
   return flushing
 }
-module.exports={confirmFamily,familyVerified:()=>verified,invalidate,clearSaved,queueLogout,flush,pending,babySuggestion,set,call,request,stored,remember,token:()=>current,selected:()=>selected,select}
+module.exports={confirmFamily,associated:()=>associated,familyVerified:()=>verified,invalidate,clearSaved,queueLogout,flush,pending,babySuggestion,set,call,request,stored,remember,token:()=>current,selected:()=>selected,select}

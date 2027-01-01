@@ -122,7 +122,7 @@ module.exports={
       const relation=r.code?this.data.relation:available[0]||'家人'
       this.setData({family,busy:false,startDay:this.data.startDay||today(),invite:r.code||'',baby:auth.babySuggestion(family),code,preview,
         available:available.length?available:['家人'],relation,name:preview?.relation||'',expanded:'',manage:false})
-      if(family.member)auth.confirmFamily(family)
+      auth.confirmFamily(family)
       if(r.code)this.watchUntil=Date.now()+900000
       if(command==='cancelInvite')this.watchUntil=0
       this.watchRequests(ticket)

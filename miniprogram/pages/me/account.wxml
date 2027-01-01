@@ -1,5 +1,6 @@
 <block wx:if="{{accountMode}}">
-  <view class="hero-big" wx:if="{{profile}}">我的<text class="familyHeadline">{{familyHeadline}}</text></view>
+  <view class="hero-big" wx:if="{{profile||restoring}}">我的<text class="familyHeadline">{{familyHeadline}}</text></view>
+  <view wx:if="{{restoring&&!profile}}" class="card familyCard" aria-label="正在核对家庭"><view class="familyName">宝宝与家庭</view><view class="tjSkeleton"></view></view>
   <view class="card familyCard" wx:if="{{profile&&!checking}}">
     <view class="familyName">{{familyTitle||'宝宝与家庭'}}</view>
     <view class="hint" wx:if="{{familyCount}}">{{familyCount}} 位家人</view>

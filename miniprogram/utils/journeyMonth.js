@@ -26,7 +26,7 @@ module.exports.agenda=function agenda(dates,groups,filter){
     for(const date of dates.slice().sort()){
       const source=(groups[date][key]||[]).slice()
       if(kind==='todo')source.sort((a,b)=>String(a.time).localeCompare(String(b.time)))
-      for(const item of source)rows.push({date,text:kind==='todo'?(item.done?'✓ ':'')+(item.time||'')+' '+item.title:kind==='watch'?item.name:item})
+      for(const item of source)rows.push({date,...(kind==='todo'&&item.id?{id:item.id}:{}),text:kind==='todo'?(item.done?'✓ ':'')+(item.time||'')+' '+item.title:kind==='watch'?item.name:item})
     }
     if(rows.length)result.push({kind,title,rows})
   }
