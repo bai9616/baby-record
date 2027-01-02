@@ -124,7 +124,7 @@ function open(scope){
   return {read,inspect,discardIsolated,add,drop,updateFeeding,pause:paused=>save({...raw(),paused})}
 }
 async function sync(state,valid,status){
-  const me=status?.scope?status:await auth.request('status')
+  const me=status?.scope?status:await auth.request('status',{startup:'timeline'})
   if(!valid())return
   if(!me.member||me.stopped||!me.baby||!me.scope||state.scope&&state.scope!==me.scope){
     const message=me.stopped?'家庭共享已暂停，请由所有者恢复':
@@ -145,6 +145,11 @@ async function sync(state,valid,status){
   const queue=open(me.scope)
   const box=queue.read()
   state.problem=''
+  const cache=require('./familyReadCache')
+  if(!state.cursor&&!box.items.length){
+    const rows=cache.read(me)
+    if(rows){state.rows=new Map(rows.map(r=>[r.id,r]));state.cursor=me.seq}
+  }
   if(!box.items.length&&me.seq===state.cursor)return
   if(me.write&&!box.paused){
     for(const item of box.items){
@@ -175,9 +180,12 @@ async function sync(state,valid,status){
       queue.drop(item.opId)
     }
   }
+  let initial=!state.cursor&&!box.items.length?me.initialCare:null
   do{
-    const r=await auth.request('pull',{scope:me.scope,cursor:state.cursor})
+    const r=initial||await auth.request('pull',{scope:me.scope,cursor:state.cursor})
     if(!valid())return
+    initial=null
+    if(r.more&&r.cursor<=state.cursor)throw Error('记录未读完，请重试')
     for(const row of r.rows){
       if(row.deleted)state.rows.delete(row.id)
       else state.rows.set(row.id,row)
@@ -185,5 +193,6 @@ async function sync(state,valid,status){
     state.cursor=r.cursor
     if(!r.more)break
   }while(valid())
+  if(valid())cache.save(me,[...state.rows.values()],state.cursor)
 }
 module.exports={view,summary,open,sync,day,time,dateTime,start,describe,DAY,prefix}

@@ -101,7 +101,7 @@ function render(p){
   if(recent)feeding.amounts.formula=recent
   const lastDiaper=rows.filter(x=>x.type==='diaper'&&(currentDay||L.day(x.ts)===p.data.sharedDay)&&!x.deleted&&!x.review).sort((a,b)=>b.ts-a.ts)[0]
   p.setData({feeding,lastDiaper:lastDiaper?diaper(lastDiaper.value):''})
-  const presets=p.customPresets||[...new Set([recent,...(p.personalPresets||[]),60,90,120,150,180].filter(Boolean))].slice(0,5)
+  const presets=p.customPresets||require("../../utils/insights").commonAmounts(rows,[recent,...(p.personalPresets||[]),60,90,120,150,180].filter(Boolean)).slice(0,5)
   const sharedView=L.view(rows,p.data.sharedDay,s.me)
   for(const x of [sharedView.week,sharedView.month])if(x){
     x.sleepText=display.fmt(x.sleep)

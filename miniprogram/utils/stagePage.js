@@ -2,7 +2,7 @@ const S=require('./store')
 const T=require('./stageTools')
 const scope=require('./localScope')
 function context(db){
-  if(scope.current()&&!scope.owner()&&scope.key(S.KEY)===S.KEY)throw Error('请先确认本机档案归属，再使用私人入口')
+  if(scope.current()&&!scope.owner()&&scope.key(S.KEY)===S.KEY)throw Object.assign(Error('请先确认档案归属'),{unbound:true})
   return JSON.stringify([scope.current(),scope.key(S.KEY),db.stage,db.baby?.id,db.baby?.birth])
 }
 function loadStageTools(day,db){
@@ -14,7 +14,7 @@ function loadStageTools(day,db){
     this.setData({stageTools:T.view(db,day||T.dayOf(Date.now())),...(changed?{stageError:'',stageSaved:''}:{})})
   }catch(err){
     this.stageContext=null
-    this.setData({stageTools:null,stageError:err.message,stageSaved:''})
+    this.setData({stageTools:null,stageError:err.unbound?'':err.message,stageSaved:''})
   }
 }
 function onStage({detail:e}){

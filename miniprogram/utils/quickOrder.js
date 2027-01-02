@@ -9,7 +9,7 @@ function read(){
 }
 function layout(list,offset={}){
   const styles={}
-  list.forEach((k,i)=>{styles[k]='order:'+i+';transform:translateY('+(offset[k]||0)+'px)'})
+  list.forEach((k,i)=>{styles[k]='order:'+i+(offset[k]?';transform:translateY('+offset[k]+'px)':'')})
   return styles
 }
 function preview(rows,id,y){

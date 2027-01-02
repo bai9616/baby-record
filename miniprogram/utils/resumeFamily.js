@@ -20,7 +20,7 @@ async function restore(token,startup){
   return {...identity,family}
 }
 
-let flight
+let flight,launch
 function recover(token,startup){
   if(flight?.token===token)return flight.promise
   const job=flight={token}
@@ -63,7 +63,10 @@ function resume(page,ready,startup){
   return (async()=>{
     let family
     try{
-      const {profile,family:status}=await recover(token,startup)
+      const early=launch
+      launch=null
+      const reuse=early?.token===token&&early.page===startup&&Date.now()-early.started<12000
+      const {profile,family:status}=await (reuse?early.promise:recover(token,startup))
       if(!same())return stale()
       if(!/^[a-f0-9]{32}$/.test(profile?.number))throw Error('请重新登录')
       family=status
@@ -92,3 +95,15 @@ function resume(page,ready,startup){
   })().finally(()=>clearTimeout(hint))
 }
 module.exports=resume
+// Start the normal identity check during launch, before the first page is constructed.
+module.exports.preload=path=>{
+  if(!mode.dual||auth.token())return
+  const saved=auth.stored()
+  if(!saved||saved.closing)return
+  const page=path==='pages/timeline/timeline'?'timeline':'journey'
+  const promise=recover(saved.token,page)
+  launch={token:saved.token,page,promise,started:Date.now()}
+  promise.catch(()=>{if(launch?.promise===promise)launch=null})
+}
+
+module.exports.background=()=>{launch=null;flight=null}

@@ -47,8 +47,11 @@ function view(ctx,date,now=Date.now()){
     if(!hit)todos.push({id:p.id,item:item.id,hit:'',at:p.at,title:title(item),late:D.stamp(today,p.at)<now})
   }
   const last=date===today?rows[0]:onDay[0]
-  return {active:plans.length>0,tiles,todos,summary:onDay.map(r=>r.qty+r.unit).join(' · ')||'0 次',
-    last:last?D.time(last.ts)+' · '+title(last):'还没记过',rows:onDay.map(r=>({...r,title:title(r),time:D.time(r.ts),mine:r.author===ctx.member}))}
+  const scheduled=tiles.map(t=>t.name+(t.hit?' 已吃':' 未吃'))
+  for(const r of onDay)if(!tiles.some(t=>t.hit===r.id))scheduled.push(r.name+' 已吃')
+  const daySummary=scheduled.join(' · ')||(date===today?'今天不用吃':'当天未记')
+  return {active:plans.length>0,tiles,todos,daySummary,summary:onDay.map(r=>r.qty+r.unit).join(' · ')||'0 次',
+    last:last?(D.day(last.ts)===date?'':D.day(last.ts).slice(5)+' ')+D.time(last.ts)+' · '+title(last):'还没记过',rows:onDay.map(r=>({...r,title:title(r),time:D.time(r.ts),mine:r.author===ctx.member}))}
 }
 function protectRestore(db,old){
   if(db.supplementV1!==undefined)D.state(db.supplementV1)

@@ -63,7 +63,7 @@ async function main() {
   const good = (await BK.buildFullBackup(db, async () => JPG)).payload
   let committed = null, cleaned = [], written = []
   const deps = over => Object.assign({
-    uid: () => 'n' + Math.random().toString(36).slice(2, 8),
+    uid: () => 'restored-' + (written.length + 1),
     writePhoto: async id => { written.push(id); return '/test/photos/' + id + '.jpg' },
     decodeImage: async () => ({ width: 100, height: 100 }), // 模拟实际解码成像成功
     commit: d => { committed = d },
@@ -77,6 +77,23 @@ async function main() {
   assert.equal(committed.records.find(x => x.id === 'c').ml, 120) // 喂奶
   assert.equal(committed.reminders[0].title, '吃 AD')             // 自定义待办
   assert.ok(committed.records.filter(x => x.photoPath).every(x => !x.photoPath.includes('p1.jpg'))) // 独立位置
+
+  // Compare full destinations, including the two original paths and a suffix collision.
+  const checkLocations=()=>{
+    const photos=committed.records.filter(r=>r.photoPath)
+    assert.equal(photos.length,2)
+    assert.equal(new Set(photos.map(r=>r.photoPath)).size,2)
+    for(const row of photos){
+      assert.ok(!orig.records.some(r=>r.photoPath===row.photoPath))
+      assert.equal(row.photoPath,'/test/photos/'+row.photoId+'.jpg')
+      assert.ok(written.includes(row.photoId))
+    }
+  }
+  checkLocations()
+  written=[]
+  await BK.restoreBackup(copy(good),deps({uid:()=>written.length?'newp2':'newp1'}))
+  checkLocations()
+  assert.deepEqual(written,['newp1','newp2'])
 
   const missing = copy(good); delete missing.photos.p2
   committed = null; written = []

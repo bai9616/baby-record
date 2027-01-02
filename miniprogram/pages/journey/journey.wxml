@@ -1,10 +1,10 @@
-<view wx:if="{{resumeMessage==='pending'}}" aria-label="正在加载" class="wrap"><view class="hero-big">时光</view><view class="tjSkeleton" wx:for="{{[1,2,3]}}" wx:key="*this"></view><view class="hint" wx:if="{{slowResume}}">正在加载时光…</view></view>
+<view wx:if="{{resumeMessage==='pending'}}" aria-label="正在加载" class="wrap"><view class="hero-big">时光</view><view class="hint" wx:if="{{slowResume}}">正在加载时光…</view></view>
 <view wx:elif="{{resumeMessage}}" class="card">
   <view>{{resumeMessage}}</view>
   <navigator wx:if="{{resumeLogin}}" open-type="switchTab" url="/pages/me/me">重新登录</navigator>
   <button wx:if="{{resumeRetry}}" bindtap="retryResume">重试</button>
 </view>
-<view wx:elif="{{needsFamily}}" class="card"><view class="title">开启家庭时光</view><view>登录后创建或加入家庭。本机旧记录和照片由你决定是否共享。</view><button bindtap="joinFamily">宝宝与家庭</button></view>
+<view wx:elif="{{needsFamily}}" class="card"><view class="title">和家人一起记</view><view>以前的记录还在。微信登录后，和家人一起记录宝宝的每一天。</view><button bindtap="joinFamily">宝宝与家庭</button></view>
 <block wx:else>
 <canvas type="2d" id="pixels" style="position:fixed;left:-1000px;top:-1000px;width:2px;height:2px;pointer-events:none"/>
 <view class="page">
@@ -85,10 +85,7 @@
     <view wx:if="{{historyError}}" class="sub">{{historyError}}</view>
     <view wx:if="{{albumError}}" class="sub">{{albumError}}</view>
     <view wx:if="{{albumRange}}" class="sub">只读 · {{albumRange}}</view>
-    <view wx:if="{{album&&albumLoading}}" class="jarTools museTools" aria-label="正在加载">
-      <view wx:for="{{[1,2,3,4,5]}}" wx:key="*this" class="toolPlaceholder"></view>
-    </view>
-    <view wx:elif="{{!family}}" class="jarTools museTools">
+    <view wx:if="{{!family&&!albumLoading}}" class="jarTools museTools">
       <block wx:if="{{!album||albumWrite}}">
         <view aria-label="照片" class="{{jarPanel==='photos'||drafts.length?'selected':''}}" bindtap="photoMenu">📷</view>
         <view aria-label="待办" class="{{task?'selected':''}}" bindtap="startTask">📋</view>
@@ -174,7 +171,7 @@
           <text class="link" data-id="{{item.id}}" bindtap="edit" aria-label="编辑">✏️</text></view>
       </view>
       <view wx:for="{{selDetail.logs}}" wx:key="index" class="log" data-date="{{selDetail.date}}" data-index="{{index}}" bindtap="editLog">{{item}}<text wx:if="{{selDetail.logLinks[index]&&(!album||albumWrite)}}"> ›</text></view>
-      <view class="sub" wx:if="{{!selDetail.pics.length && !selDetail.logs.length && !selDetail.plans.length && !selDetail.milestones.length && !growthList.length}}">这一天还没有记录，用下方按钮补录，默认记到这一天。</view>
+      <view class="sub" wx:if="{{!albumLoading&&!selDetail.pics.length && !selDetail.logs.length && !selDetail.plans.length && !selDetail.milestones.length && !growthList.length}}">这一天还没有记录，用下方按钮补录，默认记到这一天。</view>
     </view>
     <view wx:if="{{!family && !canAdd && !olderHistory && !empty}}" class="sub">这个阶段还没到，暂时不能补录（疫苗计划可看未来安排）。</view>
     <view wx:if="{{!family && pendingCleanups.length}}" class="sub">有 {{pendingCleanups.length}} 张照片副本未清理。<text class="link" bindtap="retryCleanup">重试清理</text></view>
@@ -183,7 +180,7 @@
       <view wx:for="{{actions}}" wx:key="k" class="act-{{item.k}}" bindtap="add" data-k="{{item.k}}">{{item.title}}</view>
     </view>
 
-    <view class="card welcome" wx:if="{{empty&&!albumError&&!albumLoading}}">{{family?'还没有选给家人看的照片':futureStage?'这个阶段还没到':'还没有记录，导入照片或记一笔吧'}}<view wx:if="{{!family&&canAdd}}" class="link" bindtap="goRecord">去记录</view></view>
+    <view class="card welcome" wx:if="{{empty&&!albumError&&!albumLoading&&!albumMore}}">{{family?'还没有选给家人看的照片':futureStage?'这个阶段还没到':'还没有记录，导入照片或记一笔吧'}}<view wx:if="{{!family&&canAdd}}" class="link" bindtap="goRecord">去记录</view></view>
 
     <block wx:if="{{calendar&&!family}}">
       <view class="agendaSection" wx:for="{{agenda}}" wx:key="kind" wx:for-item="section">
@@ -193,7 +190,7 @@
       </view>
       <view wx:if="{{cards.length}}" class="title">{{legend==='photo'?'照片':legend==='record'?'记录':'记录和照片'}}</view>
     </block>
-    <view wx:if="{{albumLoading&&!cards.length}}" class="tjSkeleton"></view>
+    <view wx:if="{{albumLoading&&!cards.length}}" class="sub">正在同步时光…</view>
     <view class="tl" wx:if="{{!selectedDay}}">
     <view bindtouchstart="pinchStart" bindtouchmove="pinchMove" bindtouchend="pinchEnd" bindtouchcancel="pinchEnd" class="day {{card.big?'big':''}} {{card.date===today?'currentDay':''}}" wx:for="{{cards}}" wx:key="date" wx:for-item="card">
       <view class="row dh {{card.open?'':'compactDay'}}" bindtap="toggleDay" data-date="{{card.date}}">

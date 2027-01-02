@@ -1,11 +1,11 @@
 <page-meta page-style="{{night?'background:#1E1713':'background:#FDFBF7'}}" />
-<view wx:if="{{resumeMessage==='pending'}}" aria-label="正在加载" class="wrap"><view class="hero-big">记录</view><view class="tjSkeleton" wx:for="{{[1,2,3]}}" wx:key="*this"></view><view class="hint" wx:if="{{slowResume}}">正在加载记录…</view></view>
+<view wx:if="{{resumeMessage==='pending'}}" aria-label="正在加载" class="wrap"><view class="hero-big">记录</view><view class="hint" wx:if="{{slowResume}}">正在加载记录…</view></view>
 <view wx:elif="{{resumeMessage}}" class="card">
   <view>{{resumeMessage}}</view>
   <navigator wx:if="{{resumeLogin}}" open-type="switchTab" url="/pages/me/me">重新登录</navigator>
   <button wx:if="{{resumeRetry}}" bindtap="retryResume">重试</button>
 </view>
-<view wx:elif="{{needsFamily}}" class="card"><view class="section-name">和家人一起记</view><view class="hint">请先登录并创建或加入家庭。旧记录会保留，合并前由你确认。</view><button bindtap="joinFamily">宝宝与家庭</button></view>
+<view wx:elif="{{needsFamily}}" class="card"><view class="section-name">和家人一起记</view><view class="hint">以前的记录还在。微信登录后，和家人一起记。</view><button bindtap="joinFamily">宝宝与家庭</button></view>
 <block wx:else>
 <view class="wrap paper {{night?'night':''}}">
 
@@ -16,14 +16,11 @@
   <picker class="recordDayPicker" mode="date" disabled="{{familyLoading}}" value="{{selectedDay}}" start="1900-01-01" end="{{sharedMode?sharedToday:'2099-12-31'}}" bindchange="pickDay"><view class="hint recordDate">{{isToday?'今天':'记录日'}} · {{selectedDay}} <text class="dayArrow">⌄</text></view></picker>
   <view class="row hint" wx:if="{{accountFeature&&!familyLoading&&(sharedMode||historyError)}}">
     <text wx:if="{{sharedMode&&pendingCount}}" bindtap="goModule" data-url="/pages/family/family" class="link">待批准 ({{pendingCount}})</text>
-    <text wx:if="{{sharedMode}}">{{house.offline?'待同步':house.baby||'家庭'}}{{house?(house.write?' · 可记录':' · 只读'):''}}</text>
+    <text wx:if="{{house.offline||house&&!house.write}}">{{house.offline?'待同步':'只读'}}</text>
 
     <text wx:if="{{historyError}}">{{historyError}}</text>
   </view>
-  <view wx:if="{{familyLoading}}" class="loadingCards" aria-label="正在加载记录">
-    <view class="card loadingSummary"></view>
-    <view wx:for="{{[1,2,3]}}" wx:key="*this" class="card loadingQuick"></view>
-  </view>
+  <view wx:if="{{familyLoading}}" class="hint">正在同步记录…</view>
   <view wx:if="{{sharedMode}}" class="coop">
   <view class="warn" wx:if="{{sharedError}}">{{sharedError}}</view>
   <view class="card entrybox" wx:if="{{canStartSharing}}">
@@ -82,15 +79,15 @@
     <view class="today metrics matrix">
       <view bindtap="openDetail" data-type="feed"><view class="today-lbl"><text class="summaryIcon">🍼</text>喂奶</view><view class="today-num" wx:if="{{summary.knownMl === null && summary.breastMin}}">{{breastText}}<text class="unit"> 亲喂</text></view><view class="today-num" wx:else>{{summary.feedMl}}<text class="unit"> ml</text></view></view>
       <view bindtap="openDetail" data-type="diaper"><view class="today-lbl"><text class="summaryIcon">🧷</text>尿布</view><view class="today-num">{{summary.diaperTotal}}<text class="unit"> 次</text></view></view>
-      <view bindtap="openDetail" class="{{sup.active?'':'spanBoth'}}" data-type="sleep"><view class="today-lbl"><text class="summaryIcon">😴</text>睡眠</view><view class="duration">{{isToday ? sleepToday : daySleep}}</view></view>
-      <view wx:if="{{sup.active}}" bindtap="openDetail" data-type="supp"><view class="today-lbl">🍋 补剂</view><scroll-view scroll-x class="supTotal">{{sup.summary}}</scroll-view></view>
+      <view bindtap="openDetail" class="{{sup.active?'':'spanBoth'}}" data-type="sleep"><view class="today-lbl"><text class="summaryIcon">😴</text>{{isToday?'今天共睡':'当天共睡'}}</view><view class="duration">{{isToday ? sleepToday : daySleep}}</view></view>
+      <view wx:if="{{sup.active}}" bindtap="openDetail" data-type="supp"><view class="today-lbl">🍋 补剂</view><scroll-view scroll-x class="supTotal">{{sup.daySummary||sup.summary}}</scroll-view></view>
     </view>
     </view>
     <view class="row sleep-line">
       <view class="recap recapCard">
         <view class="recapItem"><text class="recapIcon">🍼</text><text class="recapLabel">上次喂奶</text><text class="recapValue">{{lastFeedShort||'未登记'}}</text></view>
         <view class="recapItem"><text class="recapIcon">🧷</text><text class="recapLabel">上次尿布</text><text class="recapValue">{{lastDiaperShort||'未登记'}}</text></view>
-        <view class="recapItem"><text class="recapIcon">😴</text><text class="recapLabel">上次睡眠</text><text wx:if="{{isToday&&sleeping}}" class="recapValue"><text wx:if="{{sleepStartTime}}">{{sleepStartTime}}入睡 · </text>已睡{{sleepingDur}}</text><text wx:else class="recapValue">{{lastSleepShort||'未登记'}}</text></view>
+        <view class="recapItem"><text class="recapIcon">😴</text><text class="recapLabel">{{isToday&&sleeping?'这一觉':'上次睡眠'}}</text><text wx:if="{{isToday&&sleeping}}" class="recapValue"><text wx:if="{{sleepStartTime}}">{{sleepStartTime}}入睡 · </text>已睡{{sleepingDur}}</text><text wx:else class="recapValue">{{lastSleepShort||'未登记'}}</text></view>
         <view wx:if="{{sup.active}}" class="recapItem"><text class="recapIcon">🍋</text><text class="recapLabel">上次补剂</text><text class="recapValue">{{sup.last}}</text></view>
         <view wx:if="{{summary.missingMl}}" class="hint">{{summary.missingMl}} 次奶量未计</view>
       </view>
@@ -113,14 +110,14 @@
   </view>
   <view class="quickStack" wx:if="{{!sharedMode||(house.write&&!sharedForm)}}">
   <view data-id="sleep" style="{{quickStyle.sleep}}" class="quickSortable {{movingQuick==='sleep'?'dragActive':''}} card jarSleep">
-    <view class="row top-line"><view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="sleep" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text><text aria-label="快捷睡眠">😴 睡眠</text></view><text class="hint">{{isToday?(sleeping ? '已睡 '+sleepingDur : lastWake):daySleep}}</text></view>
+    <view class="row top-line"><view class="section-name"><text class="quickGrip" aria-label="长按拖动排序" data-id="sleep" bindlongpress="beginQuick" bindtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text><text aria-label="快捷睡眠">😴 睡眠</text></view><text class="hint">{{isToday?(sleeping ? '已睡 '+sleepingDur : lastWake):daySleep}}</text></view>
     <view class="moon" wx:if="{{isToday}}" bindtap="toggleSleep" data-action="{{sleeping ? 'end' : 'start'}}">{{sleeping ? '☾　结束睡眠' : '☾　开始睡眠'}}</view>
     <view class="hint" wx:else>从顶部＋补录添加睡眠</view>
   </view>
   <view wx:if="{{feeding.mode!=='formula'&&feeding.mode!=='mixed'}}" style="{{quickStyle.feed}}"><view wx:if="{{isToday&&repeatFeed&&(repeatFeed.kind==='母乳'||repeatFeed.kind==='母乳瓶喂')}}" class="repeatMilk" bindtap="repeatLast">按上次记 <text>{{repeatFeed.kind}} {{repeatFeed.amount}} {{repeatFeed.unit}}</text></view><view class="link" data-k="feedKind" data-v="喝水" bindtap="openDrink">💧 喝水</view></view>
   <view wx:else data-id="feed" style="{{quickStyle.feed}}" class="quickSortable {{movingQuick==='feed'?'dragActive':''}} card fast">
     <view class="row top-line">
-      <view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="feed" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text><text aria-label="快捷喂奶">🍼 喂奶</text> <text class="unit">ml</text></view>
+      <view class="section-name"><text class="quickGrip" aria-label="长按拖动排序" data-id="feed" bindlongpress="beginQuick" bindtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text><text aria-label="快捷喂奶">🍼 喂奶</text> <text class="unit">ml</text></view>
       <text class="hint">{{isToday?'今天':'当天'}} {{summary.feedCount}} 次</text>
     </view>
     <view class="row" wx:if="{{!sharedMode||house.write}}"><view class="link" data-k="feedKind" data-v="喝水" bindtap="openDrink">💧 喝水</view><view class="link" data-k="feedKind" data-v="水奶" bindtap="openDrink">🍼 水奶</view></view>
@@ -155,7 +152,7 @@
 
     </view>
   <view data-id="diaper" style="{{quickStyle.diaper}}" class="quickSortable {{movingQuick==='diaper'?'dragActive':''}} card fast jarDiaper">
-    <view class="row top-line"><view class="section-name"><text class="quickGrip" aria-label="拖动排序" data-id="diaper" bindtouchstart="beginQuick" catchtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text><text aria-label="快捷尿布">🧷 尿布</text></view><text class="hint">{{isToday?'今天':'当天'}} {{summary.diaperTotal}} 次</text></view>
+    <view class="row top-line"><view class="section-name"><text class="quickGrip" aria-label="长按拖动排序" data-id="diaper" bindlongpress="beginQuick" bindtouchmove="moveQuick" bindtouchend="endQuick" bindtouchcancel="cancelQuick">⠿</text><text aria-label="快捷尿布">🧷 尿布</text></view><text class="hint">{{isToday?'今天':'当天'}} {{summary.diaperTotal}} 次</text></view>
     <view wx:if="{{lastDiaper}}" class="repeatMilk" bindtap="quickChange" data-kind="{{lastDiaper}}">按上次记 · {{lastDiaper==='尿'?'尿湿':lastDiaper==='便'?'便便':lastDiaper}}</view>
     <view class="seg">
       <view class="seg-btn {{pendingDiaper === '尿' ? 'on' : ''}}" bindtap="quickChange" data-kind="尿">💧 尿湿</view>
@@ -198,7 +195,7 @@
     </block>
     <view class="hint" style="text-align:center;margin-top:20rpx;" wx:if="{{!sharedMode||house.write}}">{{sharedMode?'长按可编辑的记录可以撤销':'长按一条记录可以删除'}}</view>
   </block>
-  <view class="card" wx:else><view class="empty">{{sharedMode&&!house.write?'这一天还没有记录':'还没有记录，点上方按钮记第一笔吧'}}</view></view>
+  <view class="card" wx:elif="{{!familyLoading&&summary}}"><view class="empty">{{sharedMode&&!house.write?'这一天还没有记录':'还没有记录，点上方按钮记第一笔吧'}}</view></view>
 
 
   <view class="card toolbox">
@@ -280,7 +277,7 @@
         <block wx:else>
           <view class="row">
             <view class="plotLegend"><text wx:for="{{detail.plot.tracks}}" wx:key="name"><text style="color:{{item.color}}">● </text>{{item.name}}　</text></view>
-            <view class="plotSwitch" bindtap="flipChart" aria-label="{{detail.line?'当前折线图，切换柱状图':'当前柱状图，切换折线图'}}">{{detail.line?'📈':'📊'}}</view>
+            <view class="plotSwitch" bindtap="flipChart" aria-label="{{detail.line?'当前折线图，切换柱状图':'当前柱状图，切换折线图'}}">{{detail.line?'📈 折线图':'📊 柱状图'}}</view>
           </view>
           <scroll-view scroll-x wx:if="{{detail.rows.length}}">
             <view class="plotArea" style="width:{{detail.plot.width}}px">

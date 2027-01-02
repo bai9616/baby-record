@@ -10,6 +10,11 @@ function plot(rows,type,from,to,period){
     const map=series.get(label)
     map.set(key,(map.get(key)||0)+value)
   }
+  const doses=new Map()
+  if(type==='supp')for(const r of rows){
+    const value=r.qty+r.unit
+    doses.set(r.name,doses.has(r.name)&&doses.get(r.name)!==value?null:value)
+  }
   for(const r of rows){
     if(type==='sleep'){
       const begin=Math.max(from,r.startTs),end=Math.min(to,r.endTs)
@@ -25,7 +30,10 @@ function plot(rows,type,from,to,period){
     }else if(type==='diaper'){
       add('小便',r.ts,Number(['尿','尿湿','混合'].includes(r.kind)))
       add('大便',r.ts,Number(['便','便便','混合'].includes(r.kind)))
-    }else if(type==='supp')add(r.name+' · '+r.qty+r.unit,r.ts,1)
+    }else if(type==='supp'){
+      const sameDose=doses.get(r.name)!==null
+      add(r.name+(sameDose?' · '+r.qty+r.unit:' · 次'),r.ts,1)
+    }
     else if(!['喝水','辅食'].includes(r.kind)){
       const ml=r.items?require('./feeding').summary([{...r,type:'feed'}]).ml:r.mlMissing?0:r.ml
       add('奶量 ml',r.ts,Number(ml)||0)

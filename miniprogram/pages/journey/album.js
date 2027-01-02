@@ -101,10 +101,15 @@ async function refresh(p,page,status){
     }
     p.warm=null
     s.scope=me.scope
-    await require('../../utils/pastView').load(s,me,()=>valid(p,s))
+    // History and the current family ledger are independent reads under the same permission epoch.
     if(!valid(p,s))return
     if(p.data.calendar)page=undefined
     const calendar=!!p.data.calendar
+    const displayCache=require('../../utils/familyReadCache')
+    if(!s.cursor){
+      const cached=displayCache.read(me)
+      if(cached){s.care=cached;s.cursor=me.seq}
+    }
     const pull=async()=>{
       if(me.seq&&s.cursor!==me.seq){
         const cache=new Map((s.care||[]).map(r=>[r.id,r]))
@@ -113,19 +118,23 @@ async function refresh(p,page,status){
           const result=first&&!cursor&&me.initialCare?me.initialCare:await auth.request('pull',{scope:s.scope,cursor})
           if(!valid(p,s))return
           for(const row of result.rows)row.deleted?cache.delete(row.id):cache.set(row.id,row)
+          if(result.more&&result.cursor<=cursor)throw Error('时光还没读完，请刷新')
           cursor=result.cursor
           if(!result.more)break
         }
         s.care=[...cache.values()]
         s.cursor=cursor
+        displayCache.save(me,s.care,cursor)
       }
     }
-    // Wait for both reads before clearing state or retrying.
+    // Wait for all reads before clearing state or retrying.
     const settle=promise=>promise.then(value=>({value}),error=>({error}))
-    const [care,moments]=await Promise.all([
+    const [past,care,moments]=await Promise.all([
+      settle(require('../../utils/pastView').load(s,me,()=>valid(p,s))),
       settle(pull()),
-      settle(first&&!calendar&&me.initialMoments?Promise.resolve(me.initialMoments):auth.request('moments',page===undefined?{scope:s.scope,...(p.data.calendar?{indexOnly:true}:{})}:{scope:s.scope,page}))
+      settle(first&&!calendar&&me.initialMoments?Promise.resolve(me.initialMoments):auth.request('moments',{scope:s.scope,...(p.data.calendar?{indexOnly:true}:{})}))
     ])
+    if(past.error)throw past.error
     if(care.error||moments.error)throw care.error||moments.error
     if(calendar!==!!p.data.calendar){s.again=true;return}
     const r=moments.value
@@ -144,15 +153,35 @@ async function refresh(p,page,status){
         posts.push(...chunk.posts.map(post=>({...post,page:indexed?post.page:n})))
       }
     }
+    // Keep newer days when paging backwards. A changed revision invalidates all previously read pages.
+    let oldest=r.page
+    if(!full&&Number.isInteger(page)){
+      const target=Math.max(0,Math.min(r.page,page))
+      for(let n=r.page-1;n>=target;n--){
+        if(s.revision!==undefined&&s.revision===r.revision&&s.page<=n&&s.latest>=n){
+          posts.push(...s.posts.filter(x=>x.page===n))
+        }else{
+          const chunk=await auth.request('moments',{scope:s.scope,page:n})
+          if(!valid(p,s))return
+          if(chunk.revision!==r.revision)throw Error('时光已更新，请刷新')
+          posts.push(...chunk.posts.map(post=>({...post,page:n})))
+        }
+        oldest=n
+      }
+    }
+    if(!valid(p,s))return
+    if(calendar!==!!p.data.calendar){s.again=true;return}
+    s.revision=full?undefined:r.revision
+    s.latest=r.page
     s.fullRevision=full?r.revision:undefined
     s.fullScope=s.scope
     s.posts=posts
-    s.page=r.page
+    s.page=oldest
     s.requested=full?undefined:page
     s.supplementV1=me.supplementV1
     s.verified=Date.now()
     p.setData({albumLoading:false,familyHeadline:require('../../utils/familyHeadline')(me.baby),archiveScope:s.scope,albumRange:me.startDay?me.startDay+' 至 '+(me.endDay||'不限'):'',albumWrite:r.write,
-      albumMore:!full&&r.page>0,albumOlder:!full&&page!==undefined,albumError:'',today:day(me.serverTime||Date.now())})
+      albumMore:!full&&oldest>0,albumOlder:!full&&page!==undefined,albumError:'',today:day(me.serverTime||Date.now())})
     p.draw()
     if(browse?.scrollTop>0&&browse.scope===me.scope&&browse.token===s.token){
       const restore=()=>{if(valid(p,s))wx.pageScrollTo?.({scrollTop:browse.scrollTop,duration:0})}

@@ -4,7 +4,7 @@ function resetViews(){
   if(typeof wx.reLaunch==='function')wx.reLaunch({url:'/pages/me/me'})
 }
 const {call}=auth
-const empty = {familyHeadline:'',previewAvailable:false,pendingCount:0,feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,sessionPersistent:null,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
+const empty = {accountLabel:'',familyHeadline:'',previewAvailable:false,pendingCount:0,feedbackOpen:false,feedbackText:'',copying:false,familyTitle:"",familyCount:0,sessionPersistent:null,details:false,profile:null,editing:false,nickname:'',avatar:'',busy:false,error:'',security:false,checking:false,pending:[]}
 module.exports = {
   data:{...empty,restoring:true,accountMode:true,dualFamily:!!require('../../utils/accountMode').dual,avatars:['🌱','🌻','🍊','🐳','🐻','🐰']},
   async previewAccess(op){
@@ -58,7 +58,7 @@ module.exports = {
     this.setData({busy:true,error:''})
     try {
       const login=op==='register'||op==='login'
-      const r=await call(op,this.session||'',fields)
+      const r=await call(op,this.session||'',op==='read'&&require('../../utils/accountMode').dual?{...fields,startup:'timeline'}:fields)
       if(ticket!==this.ticket)return
       if(r.loggedOut){
         auth.set(null);this.session=null;this.setData(empty)
@@ -99,6 +99,11 @@ module.exports = {
         this.session=token
         if(login&&!h)auth.remember(token)
         auth.set(token,r.profile.number)
+      }
+      if(r.profile){
+        const nick=r.profile.nickname
+        const who=h?.name||(nick&&nick!=='小陶罐用户'?nick:'微信账号')
+        this.setData({accountLabel:who+' · 尾号 '+String(r.profile.number).slice(-4)})
       }
       if(h){
         const active=auth.confirmFamily(h)

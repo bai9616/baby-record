@@ -6,10 +6,20 @@ function dayStart(day) { return new Date(day + "T00:00:00").getTime(); }
 function addDays(day, n) { const d = new Date(day + "T00:00:00"); d.setDate(d.getDate() + n); return dayStr(d.getTime()); }
 function inDay(ts, day) { const s = dayStart(day); return ts >= s && ts < s + 864e5; }
 const DEFAULT_FEED_PRESETS = [60, 90, 120, 150];
+function commonAmounts(rows, defaults) {
+  const counts = new Map()
+  for (const r of rows || []) {
+    if (r.deleted || r.review || r.mlMissing) continue
+    const ml = r.type === 'milk' ? r.value : r.type === 'feed' && r.kind !== '喝水' ? r.ml : null
+    if (Number.isInteger(ml) && ml > 0 && ml <= 2000) counts.set(ml, (counts.get(ml)||0)+1)
+  }
+  return [...new Set([...defaults,...counts.keys()])].sort((a,b)=>(counts.get(b)||0)-(counts.get(a)||0))
+}
 function feedPresets(db) {
   const raw = db && Array.isArray(db.feedPresets) ? db.feedPresets : DEFAULT_FEED_PRESETS;
   const out = [];
   for (const v of raw) { const n = Math.round(+v); if (n > 0 && n <= 2000 && !out.includes(n)) out.push(n); }
+  if (db && !Array.isArray(db.feedPresets) && db.records) return commonAmounts(db.records,out).slice(0,4);
   return out.length ? out.slice(0, 8) : DEFAULT_FEED_PRESETS.slice();
 }
 function sleepOverlapMin(r, from, to) {
@@ -198,7 +208,7 @@ function footprints(records, birth, opts) {
     .map(r => ({ id: r.id, day: dayStr(r.ts), title: r.text || (r.type === "birth" ? "宝宝出生了" : "里程碑"),
       monthAge: birth ? ageMonths(birth, dayStr(r.ts)) : null }));
 }
-module.exports = { pad, dayStr, addDays, inDay, DEFAULT_FEED_PRESETS, feedPresets,
+module.exports = { commonAmounts, pad, dayStr, addDays, inDay, DEFAULT_FEED_PRESETS, feedPresets,
   sleepMinutes, sleepDayNight, sleepTrend, daySummary, growthSeries, growthChart, monthGroups,
   handover, reminderBuckets, report, reportRange, shiftAnchor, keepsakePhotos, validKeepsake,
   footprints, ageMonths };

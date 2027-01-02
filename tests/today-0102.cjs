@@ -21,6 +21,8 @@ async function main(){
  const value=structuredClone(plan);Object.assign(value.items[0],{qty:'3',unit:'片'})
  const z=D.apply(y,{...add,value,rev:2},'m',now)
  a.equal(v(z).summary,'1粒')
+ a.equal(v(x).daySummary,'AD 未吃')
+ a.equal(v(y).daySummary,'AD 已吃')
  const removed=D.apply(z,{action:'remove',target:'p',rev:3},'m',now)
  a.equal(v(removed).active,false);a.equal(v(removed).rows[0].title,'AD 1粒')
  const old={baby:{name:'test',birth:''},records:[],unknown:{key:5}}

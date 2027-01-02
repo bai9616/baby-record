@@ -781,7 +781,7 @@ Page({
     wx.pageScrollTo({scrollTop:0,duration:0})
   },
   onReachBottom(){if(!this.data.calendar&&(this.data.more||this.data.albumMore)&&!this.data.albumLoading&&!this.data.family)this.older()},
-  older(){if(this.data.album&&!this.data.more&&this.data.albumMore)return album.refresh(this,this.albumState.page-1);this.setData({limit:this.data.limit+14});this.draw()},
+  older(){if(this.data.album&&!this.data.more&&this.data.albumMore){this.setData({limit:this.data.limit+14});return album.refresh(this,this.albumState.page-1)}this.setData({limit:this.data.limit+14});this.draw()},
   preview(e){
     if(this.data.album)return album.preview(this,e.currentTarget.dataset.id)
     // 第十一轮同类审计：家人预览大图按最新库复验，改私密后旧卡片不得再打开；

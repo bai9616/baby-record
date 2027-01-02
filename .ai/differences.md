@@ -132,3 +132,4 @@
 |journey-extra-9|空日去记录|已实现待验证|待逐项独立复验，涉及原生能力见 device.md|
 |journey-extra-10|选照片|已实现待验证|待独立逐项复验与设备确认|
 |journey-extra-11|成长录入|已实现待验证|待独立逐项复验与设备确认|
+上午合并版 14 项差异与状态见 [morning14](acceptance/morning14.md)。
